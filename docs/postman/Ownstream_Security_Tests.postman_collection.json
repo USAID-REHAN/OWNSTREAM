@@ -1,0 +1,703 @@
+{
+  "info": {
+    "name": "Ownstream security tests",
+    "description": "Security tests T03, T04, T16 and T17 with two accounts (SCRUM-59). Run the requests in order; the whole run takes about 11 minutes because T04 waits for a pairing code to expire. Environment variables: baseUrl, supabaseUrl, anonKey, user1Email, user1Password, user2Email, user2Password. Never commit the environment.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "Server health",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"The server answers (200)\", () => pm.response.to.have.status(200));",
+              "pm.test(\"The database is up\", () => pm.expect(pm.response.json().db).to.eql(\"up\"));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Login as User 1",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"User 1 is logged in (200)\", () => pm.response.to.have.status(200));",
+              "pm.environment.set(\"token1\", pm.response.json().access_token);",
+              "pm.environment.unset(\"t17Count\");"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{anonKey}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{user1Email}}\",\n  \"password\": \"{{user1Password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{supabaseUrl}}/auth/v1/token?grant_type=password",
+          "host": [
+            "{{supabaseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "v1",
+            "token"
+          ],
+          "query": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Login as User 2",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"User 2 is logged in (200)\", () => pm.response.to.have.status(200));",
+              "pm.environment.set(\"token2\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{anonKey}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{user2Email}}\",\n  \"password\": \"{{user2Password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{supabaseUrl}}/auth/v1/token?grant_type=password",
+          "host": [
+            "{{supabaseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "v1",
+            "token"
+          ],
+          "query": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T04 step 1: make a code and keep it for later",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"A new code is made (201)\", () => pm.response.to.have.status(201));",
+              "pm.environment.set(\"oldCode\", pm.response.json().code);",
+              "pm.environment.set(\"oldCodeMadeAt\", Date.now());"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/host/pairing-code",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "host",
+            "pairing-code"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"hostName\": \"T04 PC\",\n  \"hostOs\": \"Windows 11\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T03 step 1: make a new code",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"A new code is made (201)\", () => pm.response.to.have.status(201));",
+              "pm.environment.set(\"code\", pm.response.json().code);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/host/pairing-code",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "host",
+            "pairing-code"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"hostName\": \"T03 PC\",\n  \"hostOs\": \"Windows 11\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T03 step 2: User 1 claims the code",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"User 1 claims the code (201)\", () => pm.response.to.have.status(201));",
+              "pm.test(\"The reply says claimed\", () => pm.expect(pm.response.json().status).to.eql(\"claimed\"));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token1}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/devices/pair",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "devices",
+            "pair"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"{{code}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T03 step 3: User 2 tries the same code",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"A used code is refused (404)\", () => pm.response.to.have.status(404));",
+              "pm.test(\"The reply says not found or expired\", () => pm.expect(pm.response.json().message).to.include(\"not found or expired\"));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token2}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/devices/pair",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "devices",
+            "pair"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"{{code}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T16 step 1: User 1 adds a game",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"User 1's game is added (201)\", () => pm.response.to.have.status(201));",
+              "pm.environment.set(\"gameId\", pm.response.json().id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token1}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/games",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "games"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Mafia Definitive Edition\",\n  \"launch\": \"exe\",\n  \"launchTarget\": \"C:\\\\Games\\\\Mafia\\\\mafiadefinitiveedition.exe\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T16 step 2: User 2 lists games",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"User 2's list loads (200)\", () => pm.response.to.have.status(200));",
+              "pm.test(\"User 1's game is not in User 2's list\", () => {",
+              "  pm.expect(pm.response.json().map((g) => g.id)).to.not.include(pm.environment.get(\"gameId\"));",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token2}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/games",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "games"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T16 step 3: User 2 edits User 1's game",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Editing another user's game is refused (404)\", () => pm.response.to.have.status(404));",
+              "pm.test(\"The reply says Game not found\", () => pm.expect(pm.response.json().message).to.eql(\"Game not found\"));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token2}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "PATCH",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/games/{{gameId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "games",
+            "{{gameId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"notes\": \"Mine now\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T16 step 4: User 2 deletes User 1's game",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"Deleting another user's game is refused (404)\", () => pm.response.to.have.status(404));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token2}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/games/{{gameId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "games",
+            "{{gameId}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T16 step 5: User 1 still has the game, unchanged",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const game = pm.response.json().find((g) => g.id === pm.environment.get(\"gameId\"));",
+              "pm.test(\"The game is still in User 1's list\", () => pm.expect(game).to.be.an(\"object\"));",
+              "pm.test(\"User 2's edit did not change it\", () => pm.expect(game.notes).to.not.eql(\"Mine now\"));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token1}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/games",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "games"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T04 step 2: User 1 tries the code after 11 minutes",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "// Codes last 10 minutes. Wait until the code from T04 step 1 is 11 minutes old.",
+              "const waitMs = Number(pm.environment.get(\"oldCodeMadeAt\")) + 11 * 60 * 1000 - Date.now();",
+              "if (waitMs > 0) setTimeout(() => {}, waitMs);"
+            ],
+            "type": "text/javascript"
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"An expired code is refused (404)\", () => pm.response.to.have.status(404));",
+              "pm.test(\"The reply says not found or expired\", () => pm.expect(pm.response.json().message).to.include(\"not found or expired\"));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token1}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/devices/pair",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "devices",
+            "pair"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"{{oldCode}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "T17: pairing code requests in one minute (sent 6 times)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "// Only 5 codes a minute are allowed from one address. This request runs 6 times in a row.",
+              "const n = Number(pm.environment.get(\"t17Count\") || 0) + 1;",
+              "pm.environment.set(\"t17Count\", n);",
+              "if (n <= 5) {",
+              "  pm.test(\"Request \" + n + \" of 6 is allowed (201)\", () => pm.response.to.have.status(201));",
+              "  postman.setNextRequest(pm.info.requestName);",
+              "} else {",
+              "  pm.test(\"Request 6 in the same minute is refused (429)\", () => pm.response.to.have.status(429));",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/host/pairing-code",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "host",
+            "pairing-code"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"hostName\": \"T17 PC\",\n  \"hostOs\": \"Windows 11\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Clean up: User 1 deletes the test game",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test(\"The test game is deleted (204)\", () => pm.response.to.have.status(204));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{token1}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/games/{{gameId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "games",
+            "{{gameId}}"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

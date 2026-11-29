@@ -1,6 +1,7 @@
 # Postman collection
 
-`Ownstream_API.postman_collection.json` holds every backend request (54 requests), grouped by module:
+`Ownstream_API.postman_collection.json` holds every backend request (54 requests). The security tests with two
+accounts are in their own collection (see the end of this page). The main collection is grouped by module:
 Login, F1 Profile, F2 Host (no login), F2 Devices, F3 Games, F4 Stream profiles, F5 Sessions, F6 Conversations,
 F7 Personas, F8 Agent tasks, F9 Alert rules, F9 Telegram and F10 Access rules.
 
@@ -56,3 +57,25 @@ installed on. For **POST /sessions**, replace `<id from GET /games>` with a game
 
 Delete what you created (games, rules, tasks, sessions, the test device) so the next test starts clean.
 Deleting the test device also deletes its sessions, conversations and agent tasks.
+
+## Security tests with two accounts (SCRUM-59)
+
+`Ownstream_Security_Tests.postman_collection.json` runs tests T03, T04, T16 and T17 from the test plan with two users.
+Every request checks its own reply, so a run shows pass or fail for each step.
+
+| Test | What it does | Expected |
+|---|---|---|
+| T03 | User 1 claims a pairing code, then User 2 tries the same code | 201 for User 1, then 404 *Pairing code not found or expired* |
+| T04 | A code made at the start is tried after 11 minutes (codes last 10) | 404 *Pairing code not found or expired* |
+| T16 | User 1 adds a game; User 2 lists, edits and deletes it | User 2 does not see it, edit and delete give 404 *Game not found*, User 1 still has it unchanged |
+| T17 | The same pairing code request 6 times in a row | 201 five times, then 429 (5 codes a minute) |
+
+It needs an environment with `baseUrl`, `supabaseUrl`, `anonKey`, `user1Email`, `user1Password`, `user2Email` and
+`user2Password`. Run the requests in order with the collection runner, or from the command line with Newman, Postman's
+command line runner:
+
+```
+npx newman run docs/postman/Ownstream_Security_Tests.postman_collection.json -e <your environment file>
+```
+
+The run takes about 12 minutes because T04 waits for its code to expire. The last request deletes the test game.

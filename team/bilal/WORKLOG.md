@@ -41,6 +41,16 @@ Add each entry yourself and push it from your own GitHub account.
 - Database screenshots: the Neon tables, rows of `audit_log`, the `devices` columns (the device token is kept only as a hash), and the Supabase users and profiles (SCRUM-60). They go in the final zip.
 - Jira cards: SCRUM-53, 60, 62, 64, 65, 88
 
+## Sun 29 Nov 2026
+
+- Security tests with two accounts (SCRUM-59): a Postman collection, `docs/postman/Ownstream_Security_Tests.postman_collection.json`, where every request checks its own reply. Ran it with Newman against the Render server: 20 requests, 27 checks, none failed.
+  - T03: a pairing code claimed by User 1 gives 404 to User 2.
+  - T04: a code tried after 11 minutes gives 404.
+  - T16: User 2 cannot see, edit or delete User 1's game (404), and User 1's game is unchanged.
+  - T17: the sixth pairing code request in a minute gets 429.
+- No bugs found, so no bug reports were needed. The report screenshots go in the final zip.
+- Jira cards: SCRUM-59
+
 ## Deliverable 3 summary
 
 | Card | What |
@@ -52,6 +62,7 @@ Add each entry yourself and push it from your own GitHub account.
 | SCRUM-47 | Access rules module, checked with the same rules the session check uses |
 | SCRUM-52 | Alert rules module |
 | SCRUM-61 | README: how to run, settings, endpoints and tests |
+| SCRUM-59 | Security tests with two accounts (T03, T04, T16, T17), all passing on the Render server |
 | SCRUM-60, 62 | Database screenshots, Docker on a second PC |
 | SCRUM-64, 65 | Jira upkeep and this work log |
 
