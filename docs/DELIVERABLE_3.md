@@ -30,6 +30,7 @@ Team: M. Usaidullah Rehan (241815) and M. Bilal (241914).
 | Wed 25 Nov | 3 commits: games and RAWG, agent tasks and approvals, rules engine | 3 commits: access rules, alert rules, Postman for F3, F8, F9, F10 |
 | Thu 26 Nov | 6 commits: sessions, Telegram, audit log, rate limits, integration tests, Docker check | 1 commit: README |
 | Fri 27 Nov | Integration test setup message, this summary | Postman for sessions and Telegram, Jira commit map, work log |
+| Sun 29 Nov | Test results added to this summary | Security test collection for T03, T04, T16 and T17, with its results |
 
 ## What the backend does
 
@@ -68,6 +69,7 @@ All routes start with `/api` and need a Supabase login unless noted. The full li
 | Live checks | Each day the new features were also run against the real Neon and Supabase projects, with a simulated home PC on the socket for the realtime features |
 | Docker | The server image builds and runs with `docker compose up --build`, checked on both members' PCs (SCRUM-58, SCRUM-62) |
 | Postman | 54 requests in `docs/postman`, run against the server |
+| Security tests with two accounts | A separate Postman collection for T03, T04, T16 and T17, run with Newman against the Render server: 20 requests and 27 checks, none failed, so no bug reports were needed (SCRUM-59) |
 | Deployed server | Running on Render at https://ownstream-server.onrender.com with the Neon database. A test PC on the socket triggered all four Telegram alerts (PC online, session started, stream ended, PC offline) and each reached a phone. Telegram is blocked on the development network, so this is checked on Render (SCRUM-88). |
 
 ## Not in this deliverable
