@@ -8,6 +8,7 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,11 +19,12 @@ jobs:
       - run: npm run build:shared
       - run: npm run lint
       - run: npm test
-      - run: npm run build:server
+      - run: npm run build
 
   # Integration tests (SCRUM-57): the whole server against a throwaway Postgres built from db/neon_schema.sql.
   integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -48,8 +50,37 @@ jobs:
       - run: npm ci
       - run: npm run test:e2e
 
+  # System tests: the website in Chrome, the server and the host app together.
+  system:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: build-test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ownstream
+          POSTGRES_PASSWORD: ownstream
+          POSTGRES_DB: ownstream
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ownstream -d ownstream"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:system
+
   docker-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: [build-test, integration]
     steps:
       - uses: actions/checkout@v4
@@ -61,3 +92,17 @@ jobs:
           file: apps/server/Dockerfile
           push: false
           tags: ownstream-server:ci
+      - name: Build website image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          load: true
+          tags: ownstream-web:ci
+      # One image works for every environment, because its settings are read when it starts.
+      - name: Check the settings of a running website container
+        run: |
+          docker run -d --name web -p 4173:4173 -e VITE_API_URL=https://api.example.com ownstream-web:ci
+          for i in $(seq 20); do curl -fs http://localhost:4173/env.js && break; sleep 1; done
+          curl -fs http://localhost:4173/env.js | grep -q 'https://api.example.com'

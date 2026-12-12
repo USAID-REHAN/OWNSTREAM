@@ -59,3 +59,15 @@ One entry per working day: what was done, which Jira cards, and which commits.
 - Ran every test again before packaging: 214 unit tests and 13 integration tests pass.
 - Checked that a zip built from the repository holds no keys and no `node_modules`. The instructor wants the whole project submitted together at the end of December, so the zip is built then (SCRUM-63).
 - Jira cards: SCRUM-63
+
+## Sat 12 Dec 2026
+
+- Planned the rest of the project in `docs/BUILD_PLAN.md`, with Sprint 2 (website, host app, AI) and Sprint 3 (streaming, tests, submission) on the Jira board.
+- Shared package: the messages inside the encrypted chat and agent events, launch targets, and the messages of the built in stream.
+- Backend gaps: pairing codes last 5 minutes, a deleted account disconnects its PC and its browser tabs at once, a queued agent task starts when the PC returns to AI mode, the PC can answer an approval too, the PC hears when a browser tab is closed, and the connection setup of the stream is relayed for the owner of an active session.
+- Website: app shell, API and realtime clients, encrypted connection with a safety code (SCRUM-66), runtime settings and Docker image (SCRUM-67), AI chat (SCRUM-68), agent tasks (SCRUM-69), dashboard (SCRUM-70).
+- Windows host app: window, tray, pairing and encrypted token (SCRUM-77), realtime client with readings (SCRUM-78), Ollama and the two modes (SCRUM-79), encrypted chat (SCRUM-80), agent with approvals (SCRUM-81), game launcher and Pause sharing (SCRUM-82).
+- Bonus: Pro mode with Sunshine (SCRUM-97), built in video (SCRUM-99), sound, keyboard and mouse (SCRUM-100), quality change and statistics (SCRUM-101). The stream works, but a 4K screen is captured at only 13 to 21 pictures a second.
+- CI with system tests and both Docker images (SCRUM-85), installer workflow (SCRUM-86), security checklist (SCRUM-90), demo script (SCRUM-93).
+- Tests: 29 shared, 225 server, 14 integration, 57 website, 184 host app, 15 system and 5 stream tests pass.
+- Jira cards: SCRUM-66 to 70, 77 to 82, 85, 86, 90, 93, 97, 99, 100, 101, 104
