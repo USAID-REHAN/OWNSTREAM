@@ -1,0 +1,30 @@
+# Security checklist
+
+The 24 checks of the Implementation Plan (section 14), how each one is met, and how it was checked.
+
+| # | Check | How it is met | Checked by |
+|---|---|---|---|
+| 1 | Every Neon query filters by the logged in user | Every service takes the user ID from the verified login and uses it in the `where` of each query | Code review, unit tests of every service |
+| 2 | A user cannot reach another user's record | Another user's ID answers 404, the same as an unknown one | `security.e2e-spec.ts` with two accounts |
+| 3 | The Supabase service role key exists only on the server | It is read in `apps/server/src/config`; the website and the host app have no variable for it | Search in both builds |
+| 4 | Device tokens are random, long and stored as a hash | 32 random bytes, stored as HMAC-SHA-256 with a secret pepper | `device-token` tests, system test |
+| 5 | Pairing codes expire in 5 minutes, work once and are rate limited | 5 minute limit, a row lock on collection, 5 codes and 10 claims per minute | `pairing.service.spec.ts`, `rate-limits.e2e-spec.ts`, T03 |
+| 6 | Unpairing revokes access at once | The token row is deleted and the socket is closed in the same call | `security.e2e-spec.ts`, `realtime.gateway.spec.ts`, T18 |
+| 7 | Realtime events are checked for ownership | Every event uses the identity of the socket, and ownership is read from the database | `realtime.gateway.spec.ts`, `rtc.gateway.spec.ts` |
+| 8 | CORS allows only the website | One origin from `PUBLIC_WEB_URL`, for REST and Socket.IO. Every request also needs a token in its header, never a cookie | System test, against the started server |
+| 9 | Helmet, validation and throttling are on | Set globally in `main.ts` and `app.module.ts` | System test (headers), `security.e2e-spec.ts` (validation), `rate-limits.e2e-spec.ts` |
+| 10 | No secrets in Git history | `.env` files are ignored | Search of the full history (see `TESTING.md`) |
+| 11 | The host app stores its token with safeStorage | `apps/host/src/main/safe-storage-vault.ts`; it refuses to save without encryption | Host app run, file on disk is not readable |
+| 12 | Ollama listens only on 127.0.0.1 | Default of Ollama; the host app refuses any other address | `config.test.ts` |
+| 13 | Agent tools cannot leave the folder | The real path of every file is checked, also through links | `agent-files.test.ts`, T13 |
+| 14 | Pause sharing works | Pausing ends the session, closes the chats and disconnects the PC | `mode.test.ts` |
+| 15 | The Telegram webhook checks the secret header | Constant time comparison; a wrong one gets 401 | `telegram.service.spec.ts`, `security.e2e-spec.ts`, live check in November |
+| 16 | The audit log records the important actions | Pairing, unpairing, sessions, rule changes, refused access, Telegram linking and account deletion | `audit` tests, `security.e2e-spec.ts` |
+| 17 | Passwords are handled only by Supabase | The server never receives a password | Code review |
+| 18 | Errors do not reveal internals | One exception filter; unknown errors answer "Internal server error" | `all-exceptions.filter.spec.ts` |
+| 19 | Dependencies are checked with npm audit | See `TESTING.md` for the result | `npm audit` |
+| 20 | Users are warned that a session gives control of the PC | The text is in the dialog that starts a session | Website |
+| 21 | No secrets are built into a Docker image | `.dockerignore` keeps `.env` files out; values are given when a container starts | Search in both images |
+| 22 | The relay never logs, stores or decrypts payloads | It forwards `iv` and `ct` only and has no key | T21, all tables searched for the chat text in T11 |
+| 23 | Fresh keys for each channel, a new IV for each message | `packages/shared/src/e2e.ts` | `e2e.test.ts`, `realtime.test.ts` (T22) |
+| 24 | The website image holds no secrets | `env.js` has only the three public values | T24, search in the image |

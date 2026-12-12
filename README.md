@@ -15,12 +15,26 @@ Full Stack Web Development Lab, BSCS 5 A, Fall 2026. Team: M. Usaidullah Rehan (
 |---|---|
 | `apps/server` | NestJS API and realtime gateway (deployed to Render) |
 | `apps/server/test` | Integration tests: the whole server against a local Postgres |
+| `apps/web` | React website: dashboard, devices, games, stream, AI chat, agent tasks, alerts and rules, settings |
+| `apps/host` | Ownstream Host, the Windows app (Electron) that runs on the home PC next to Ollama |
+| `tests/system` | System tests: website, server and host app together, in a real browser |
 | `packages/shared` | Types, constants and the end-to-end encryption helpers used by every app |
 | `db` | SQL schemas for Neon (app data) and Supabase (users) |
-| `docs` | Proposal, Implementation Plan, Requirements and Design document (version 3), decisions log and the Postman collection |
-| `.github` | CI workflow and pull request template |
+| `docs` | Proposal, Implementation Plan, Requirements and Design document (version 3), user guide, test results, security checklist, deployment guide, decisions log and the Postman collection |
+| `.github` | CI workflow, host app release workflow and pull request template |
 
-The React website (`apps/web`) and the Windows host app (`apps/host`) come in later sprints.
+How the parts work together:
+
+```
+browser (apps/web)  <--- encrypted chat, WebRTC video --->  home PC (apps/host + Ollama + games)
+        \                                                     /
+         \---- HTTPS and Socket.IO ---- server (apps/server) /
+                                            |
+                              Neon (app data), Supabase (logins)
+```
+
+The server knows who owns what and passes messages on. Chat text, file contents and agent logs travel encrypted
+between the browser and the PC, and are saved only on the PC.
 
 ## Run the server locally
 
@@ -39,20 +53,47 @@ You need Node.js 22 or newer.
    ```
 5. Open http://localhost:3000/api/health. It should return `{"status":"ok","db":"up"}`.
 
+### Run the website
+
+1. Copy `apps/web/.env.example` to `apps/web/.env` and fill in the three public values.
+2. Start it with `npm run dev:web` and open http://localhost:5173. The server must have `PUBLIC_WEB_URL=http://localhost:5173`.
+
+### Run the host app
+
+Ownstream Host runs on Windows 10 and 11. It needs [Ollama](https://ollama.com) on the same PC; the app can download the
+model itself. Users install it from the release page. To run it from the source code against the local server:
+
+```bash
+npm run build:shared
+npm run dev:host
+```
+
+`npm run package:host` builds the installer into `apps/host/release`. Optional settings (environment variables):
+
+| Variable | Default | What it is |
+|---|---|---|
+| `OWNSTREAM_SERVER_URL` | the Render server in the installed app, `http://localhost:3000` from source | Address of the server |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` | Address of Ollama. Only an address on the same PC is accepted |
+| `DEFAULT_MODEL` | `qwen2.5:3b` | Model that is loaded in AI mode |
+| `OWNSTREAM_DATA_DIR` | the app's own folder in AppData | Where chats, logs and approved scripts are kept |
+
 ### With Docker
 
-With Docker Desktop installed, this starts a local Postgres (with the Neon schema) and the server together:
+With Docker Desktop installed, this starts a local Postgres (with the Neon schema), the server and the website
+(http://localhost:4173) together:
 
 ```bash
 docker compose up --build
 ```
 
-The server still reads `apps/server/.env` for Supabase and the other keys, but uses the local database instead of Neon.
+The containers read `apps/server/.env` and `apps/web/.env` for Supabase and the other keys, but use the local database instead of Neon.
 To start again from an empty database, run `docker compose down -v` and then `docker compose up --build`.
 
 ## Environment variables
 
-Set in `apps/server/.env` locally and in the Render dashboard in production. Never commit real values.
+Set in `apps/server/.env` locally and in the Render dashboard in production. Never commit real values. The website has only
+`VITE_API_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, which are public. Its container reads them when it starts,
+so one image works for every environment.
 
 | Variable | Needed | What it is |
 |---|---|---|
@@ -82,7 +123,8 @@ Another user's record always answers 404. Ready-made requests are in `docs/postm
 | F1 Profile | `DELETE /me` | Delete the account and all its data |
 | F2 Host app | `POST /host/pairing-code` | Host gets a six digit code and a pairing secret (no login) |
 | F2 Host app | `GET /host/pairing-status/:code` | Host checks the code with `X-Pairing-Secret`; gets its device token once (no login) |
-| F2 Host app | `GET /host/device` | Host checks its saved token (`Authorization: Device <token>`) |
+| F2 Host app | `GET /host/device` | Host checks its saved token (`Authorization: Device <token>`); also says whose account it is |
+| F2 Host app | `DELETE /host/device` | Host unpairs itself (device token) |
 | F2 Devices | `POST /devices/pair` | User types the code shown on the host |
 | F2 Devices | `GET /devices`, `PATCH /devices/:id`, `DELETE /devices/:id` | List, rename, unpair (unpairing revokes the token at once) |
 | F3 Games | `GET /games/search?q=` | Search RAWG through the server |
@@ -91,6 +133,7 @@ Another user's record always answers 404. Ready-made requests are in `docs/postm
 | F5 Sessions | `POST /sessions` | Ask the PC for a session: ownership, access rules, then the PC approves and launches the game |
 | F5 Sessions | `GET /sessions`, `GET /sessions/:id` | History, filters `status`, `hostDeviceId`, `limit` |
 | F5 Sessions | `PATCH /sessions/:id` | `{ "action": "end" }` ends it; `{ "note": "..." }` adds a note |
+| F5 Sessions | `GET /sessions/:id/ice-servers` | STUN and TURN servers for the stream of an active session |
 | F5 Sessions | `DELETE /sessions/:id` | Delete an ended session from the history |
 | F6 Conversations | `POST`, `GET /conversations`, `PATCH`, `DELETE /conversations/:id` | Chat metadata only; message text stays on the home PC |
 | F7 Personas | `POST`, `GET /personas`, `PATCH`, `DELETE /personas/:id` | System prompt and creativity presets |
@@ -111,6 +154,7 @@ Another user's record always answers 404. Ready-made requests are in `docs/postm
 | `e2e:*`, `chat:*`, `agent:step`, `agent:log_fetch` | Browser and host, through the server | Encrypted chat and agent logs; the server never reads them |
 | `agent:run`, `agent:approval`, `agent:decision`, `agent:finished` | Server and host | Agent tasks and their approval steps |
 | `session:request`, `session:approve`, `session:reject`, `session:end`, `session:ready` | Server, host and browser | Session control |
+| `rtc:offer`, `rtc:answer`, `rtc:ice` | Browser and host, through the server | Connection setup of the built in stream. Video, sound and input go directly between the two |
 
 ### Rate limits
 
@@ -122,14 +166,30 @@ deletion. Over the limit the server answers 429.
 
 | Command | What it does |
 |---|---|
-| `npm test` | Builds the shared package, then runs every unit test |
+| `npm test` | Builds the shared package, then runs every unit test (shared, server, website, host app) |
 | `npm run test:e2e` | Integration tests against a local Postgres: start it first with `docker compose up -d postgres` |
+| `npm run test:system` | Builds everything, then uses the website in Edge or Chrome with the real server and the real host app. Needs the same local Postgres |
+| `npm run test:stream` | The built in stream with the real screen and sound of this PC, shown in Edge. Windows only |
 | `npm run lint` | Lints every workspace |
-| `npm run build:server` | Compiles the server to `apps/server/dist` |
+| `npm run build` | Builds the shared package, the server, the website and the host app |
 
-The integration tests build their own `ownstream_e2e` database from `db/neon_schema.sql` and refuse to run against
-anything other than localhost, so they never touch Neon. CI runs the unit tests, the integration tests and the Docker
-build on every push to `main`.
+The integration tests build their own `ownstream_e2e` database from `db/neon_schema.sql`, the system tests an
+`ownstream_system` database. Both refuse to run against anything other than localhost, so they never touch Neon. In the
+system tests only Supabase and Ollama are replaced by small stand-ins. CI runs them on Linux, without the few that need
+Windows, and builds both Docker images on every push to `main`. Results are in `docs/TESTING.md`.
+
+## Documents
+
+| File | What |
+|---|---|
+| `docs/USER_GUIDE.md` | How to use Ownstream, with pictures |
+| `docs/DEPLOYMENT.md` | How to put the server, the website and the installer online |
+| `docs/TESTING.md` | Results of all tests, measurements and fixed problems |
+| `docs/SECURITY_CHECKLIST.md` | The 24 security checks and how each one is met |
+| `docs/CHANGES_AND_DECISIONS.md` | What differs from the first plan, and why |
+| `docs/DEMO_SCRIPT.md` | The demonstration, step by step |
+| `docs/BUILD_PLAN.md` | What was built in which order in December |
+| `docs/postman` | Requests for every route |
 
 ## Telegram bot
 

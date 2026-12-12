@@ -134,3 +134,46 @@ Related corrections:
 - Audit interceptor: routes marked `@Audited` write one `audit_log` row after a successful call (user, action, record ID, IP; never the request body). Covered: access and alert rule changes, session requests, notes and deletes, device rename, Telegram link codes and unlinking. Pairing, unpairing, account deletion, session start and end, and refused sessions are logged by the services themselves.
 - Rate limits per signed-in user (per IP address on routes without login), per minute: 100 for ordinary routes; 5 for `POST /api/host/pairing-code` and `POST /api/telegram/link-code`; 10 for `POST /api/devices/pair` and `POST /api/sessions`; 30 for `GET /api/host/pairing-status/:code` and `GET /api/games/search`; 3 for `DELETE /api/me`; 300 for the Telegram webhook. The health check has none.
 - Integration tests (`npm run test:e2e`) run the whole server against a local Postgres built from `db/neon_schema.sql`, with only Supabase login faked. They use a separate `ownstream_e2e` database and refuse to run against any host other than localhost, so they can never touch Neon. CI runs them with a Postgres service container.
+
+## 8. Changes made while building the website, the host app and streaming (December)
+
+**Server**
+
+- Pairing codes expire after 5 minutes, as item 5 of the security checklist says. Before, it was 10.
+- Deleting an account disconnects its PC and every open browser tab at once.
+- Switching the PC back to AI mode starts the next queued agent task. The time a task waits for an approval does not count towards its time limit.
+- The PC can also send `agent:decision`, so a step can be approved at the PC itself, as the mockup shows.
+- Added `DELETE /api/host/device`, so the PC can unpair itself. `GET /api/host/device` also returns the name of the owner, which the host app shows.
+- Added `e2e:closed`: the server tells the PC when a browser tab with an encrypted channel is gone, so it stops writing an answer that nobody reads.
+- Added `rtc:offer`, `rtc:answer` and `rtc:ice`. The browser tab sends the offer. The server checks in the database that the session is active and belongs to the user, and remembers which tab is watching; answers go only to that tab. `GET /api/sessions/:id/ice-servers` gives the STUN and TURN servers to the browser, and the server adds the same list to the offer for the PC.
+- The rules for game launch targets moved to `packages/shared`, so the website, the server and the host app check the same thing.
+
+**Encrypted messages**
+
+- `packages/shared/src/secure.ts` describes every message inside the encrypted chat and agent events. The website shows a six digit safety code for each encrypted connection, and the host app shows the same one. Equal codes prove that nobody in between, including the server, replaced a key.
+- A reply is sent in numbered pieces with the total at the end, so the website can tell when a piece was lost.
+- The host ignores a message that arrives a second time, because every message has its own random IV.
+
+**Website**
+
+- The PC shows the pairing code and the user types it on the website. The mockup had it the other way round; this way a code can only be used by somebody who can see the PC.
+- Pictures in an answer are shown as text. A model could otherwise be tricked into leaking a chat through the address of a picture.
+- Each user has a separate data cache, so nothing of one account stays visible after another one signs in.
+
+**Host app**
+
+- Chats, agent logs and settings are stored in one SQLite file in the app's own folder. They are deleted when the PC is unpaired or the account is deleted.
+- The device token is encrypted with Electron's `safeStorage` (Windows DPAPI). Without it the app refuses to save the token.
+- A program that is started by an `exe` path or a command has to be allowed once at the PC. Steam and Epic links are not asked for, because they can only start installed games.
+- The agent may not work inside Windows, Program Files, AppData or the app's own folder.
+
+**Streaming (bonus)**
+
+- Result of the capture test in section 10.4 on the Dell XPS 15 7590 (GeForce GTX 1650, 3840 x 2160 screen): the graphics card encodes a 1920 x 1080 picture in about 12 ms (`NVIDIA H.264 Encoder MFT`), which is enough for 60 FPS, and the sound of the PC is captured with it. The limit is the capture: with the 4K screen it reached between 13 and 21 FPS, with other programs running on the PC at the same time. A smaller output size did not make it faster, so the time goes into reading the screen.
+- The zero-copy capture of Chromium was tried too. It reached up to 36 FPS in two runs and only 4 and 17 FPS in two others, and the time for one picture in the encoder went up from 12 ms to between 26 ms and 2.2 seconds. A likely reason is that the screen is connected to the Intel graphics and the encoder is on the NVIDIA card; this was not proven. It stays off because it is not reliable.
+- The screen of the PC should be set to 1920 x 1080 before playing, which is a quarter of the data to read. This should help, but it is not measured yet. It is measured with real games in SCRUM-103.
+- The `quality` message carries the numbers (size, frame rate, bitrate) and not a profile ID, because the PC has no access to the profiles.
+- Mouse movement is always relative (Pointer Lock), for games and for the desktop. Input is only sent while the mouse is locked to the picture, and everything that is held down is released when the lock, the focus or the connection is lost.
+- A session ends when the browser is silent for 15 seconds, and also when no browser connects within a minute.
+- Controllers are not supported. The plan made them optional, and no maintained virtual controller driver was found.
+- Pro mode starts only when Sunshine is running on the PC. The first pairing of Moonlight is done at the PC. Ownstream does not know the password of Sunshine, so it does not fill in the PIN, and ending the session does not close Moonlight.
