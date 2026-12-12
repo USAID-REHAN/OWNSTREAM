@@ -52,6 +52,41 @@ Cards without a commit are hands-on tasks done in a dashboard or on a PC; the la
 | [SCRUM-64](https://ownstream.atlassian.net/browse/SCRUM-64) | Jira upkeep for Deliverable 3: card status, links to pull requests | Bilal | This file, committed on Fri 27 Nov |
 | [SCRUM-65](https://ownstream.atlassian.net/browse/SCRUM-65) | Work log for Deliverable 3 | Bilal | `team/usaid/WORKLOG.md` and `team/bilal/WORKLOG.md`, updated every day |
 
+## Sprint 2: website, host app and deployment
+
+Cards without a commit (SCRUM-83, 84, 87, 89, 91, 92, 95, 96, 98, 102 and 103) are installations, tests, rehearsals and
+the demo video. Their results go into the comments of the cards. The code of SCRUM-102 came with SCRUM-54.
+
+| Card | Task | Assigned | Commits |
+|---|---|---|---|
+| [SCRUM-66](https://ownstream.atlassian.net/browse/SCRUM-66) | React app shell: routing, auth flow, API and socket clients | Usaid | [`9c5035f`](https://github.com/USAID-REHAN/OWNSTREAM/commit/9c5035fa955656560a1373e2d0326827f1b51a39), [`0286047`](https://github.com/USAID-REHAN/OWNSTREAM/commit/028604756d08615d60b1abf077a4ddfc2741010f) Sat 12 Dec |
+| [SCRUM-67](https://ownstream.atlassian.net/browse/SCRUM-67) | Runtime settings (env.js) and website Dockerfile with entrypoint | Usaid | [`9f7e301`](https://github.com/USAID-REHAN/OWNSTREAM/commit/9f7e301fc5b48f21b44b023a1dd4b0f3a56102d3) Sat 12 Dec |
+| [SCRUM-68](https://ownstream.atlassian.net/browse/SCRUM-68) | AI chat screen with encrypted streaming replies | Usaid | [`dd17da0`](https://github.com/USAID-REHAN/OWNSTREAM/commit/dd17da01a47c926641a5a85bd5c6c46ff62983a4) Sat 12 Dec |
+| [SCRUM-69](https://ownstream.atlassian.net/browse/SCRUM-69) | Agent tasks screen with live encrypted log and approvals | Usaid | [`1df1b91`](https://github.com/USAID-REHAN/OWNSTREAM/commit/1df1b916f1aa1ab3c2b4c261bfba581ee32908d9) Sat 12 Dec |
+| [SCRUM-70](https://ownstream.atlassian.net/browse/SCRUM-70) | Dashboard with live host status and mode switch | Usaid | [`26ee2ba`](https://github.com/USAID-REHAN/OWNSTREAM/commit/26ee2ba207e72d5f08f49ad68bb2250ec7b1dc05) Sat 12 Dec |
+| [SCRUM-71](https://ownstream.atlassian.net/browse/SCRUM-71) | Login and register screens | Bilal | [`f188620`](https://github.com/USAID-REHAN/OWNSTREAM/commit/f18862033bbefd532c96d2d5c406a104cc1256bc), [`5fd7959`](https://github.com/USAID-REHAN/OWNSTREAM/commit/5fd7959df75c8f0698f8759c2a8759963a00f233) Sat 12 Dec |
+| [SCRUM-72](https://ownstream.atlassian.net/browse/SCRUM-72) | Devices and pairing screen | Bilal | [`f5be9c3`](https://github.com/USAID-REHAN/OWNSTREAM/commit/f5be9c380b532f3c875f4f2b6d6574dad96b1ba8) Sat 12 Dec |
+| [SCRUM-73](https://ownstream.atlassian.net/browse/SCRUM-73) | Game library screen with RAWG search | Bilal | [`a64f247`](https://github.com/USAID-REHAN/OWNSTREAM/commit/a64f247ce13a532d145f2667b830b62d90688e83) Sat 12 Dec |
+| [SCRUM-74](https://ownstream.atlassian.net/browse/SCRUM-74) | Stream profiles and session history screens | Bilal | [`a185c3b`](https://github.com/USAID-REHAN/OWNSTREAM/commit/a185c3bbdc7bb02218f77685d9e49638c1502d59) Sat 12 Dec |
+| [SCRUM-75](https://ownstream.atlassian.net/browse/SCRUM-75) | Alerts and access rules screens | Bilal | [`9d22e90`](https://github.com/USAID-REHAN/OWNSTREAM/commit/9d22e901cc4d8cacf03267bbed658ea96674d25e) Sat 12 Dec |
+| [SCRUM-76](https://ownstream.atlassian.net/browse/SCRUM-76) | Settings and delete account screen | Bilal | [`2c28ff1`](https://github.com/USAID-REHAN/OWNSTREAM/commit/2c28ff171d4ed97ab0f0f3e09b2828643ffe1181) Sat 12 Dec |
+| [SCRUM-77](https://ownstream.atlassian.net/browse/SCRUM-77) | Electron host skeleton: tray, pairing window, safeStorage token | Usaid | [`b337a57`](https://github.com/USAID-REHAN/OWNSTREAM/commit/b337a5710dc61149cfe4a2d997a72b666e099f9b) Sat 12 Dec |
+| [SCRUM-78](https://ownstream.atlassian.net/browse/SCRUM-78) | Host realtime client and heartbeats with system stats | Usaid | [`b337a57`](https://github.com/USAID-REHAN/OWNSTREAM/commit/b337a5710dc61149cfe4a2d997a72b666e099f9b) Sat 12 Dec (with SCRUM-77) |
+| [SCRUM-79](https://ownstream.atlassian.net/browse/SCRUM-79) | Ollama service (load, unload, streaming) and the mode machine | Usaid | [`12806a1`](https://github.com/USAID-REHAN/OWNSTREAM/commit/12806a16782d86118a6078ff85be1101e98eafa4) Sat 12 Dec |
+| [SCRUM-80](https://ownstream.atlassian.net/browse/SCRUM-80) | Host relay client: key exchange, decrypt questions, encrypt reply chunks | Usaid | [`2680f3f`](https://github.com/USAID-REHAN/OWNSTREAM/commit/2680f3f9bee73bb65e51351611d560e665e699eb) Sat 12 Dec |
+| [SCRUM-81](https://ownstream.atlassian.net/browse/SCRUM-81) | Agent runner with safe tools, path checks, step and time limits | Usaid | [`7f05c8a`](https://github.com/USAID-REHAN/OWNSTREAM/commit/7f05c8a4c938fac03b3b80d384ef136a5bb6a7df) Sat 12 Dec |
+| [SCRUM-82](https://ownstream.atlassian.net/browse/SCRUM-82) | Game launcher, session approval prompt and Pause sharing | Usaid | [`1f5ac81`](https://github.com/USAID-REHAN/OWNSTREAM/commit/1f5ac8135f257a7e4d7c64f5738d57bfdfce3099) Sat 12 Dec |
+| [SCRUM-85](https://ownstream.atlassian.net/browse/SCRUM-85) | CI pipeline with Docker image builds for server and website | Usaid | [`529f6f0`](https://github.com/USAID-REHAN/OWNSTREAM/commit/529f6f0c90cd88b0a9f9fe178d1cd36e8796c906) Sat 12 Dec |
+| [SCRUM-86](https://ownstream.atlassian.net/browse/SCRUM-86) | Host installer release workflow (GitHub Releases) | Usaid | [`9829585`](https://github.com/USAID-REHAN/OWNSTREAM/commit/9829585fb400510d490067ff67dae3d05bef6a26) Sat 12 Dec |
+| [SCRUM-90](https://ownstream.atlassian.net/browse/SCRUM-90) | Security checklist review (24 items) | Usaid | [`a16fe7c`](https://github.com/USAID-REHAN/OWNSTREAM/commit/a16fe7c4ccb4d51dd6b0bef01d7c9b1aaccbc369) Sat 12 Dec |
+| [SCRUM-93](https://ownstream.atlassian.net/browse/SCRUM-93) | Demo script and architecture walkthrough | Usaid | [`a16fe7c`](https://github.com/USAID-REHAN/OWNSTREAM/commit/a16fe7c4ccb4d51dd6b0bef01d7c9b1aaccbc369) Sat 12 Dec (with SCRUM-90) |
+| [SCRUM-94](https://ownstream.atlassian.net/browse/SCRUM-94) | Final report formatting and user guide with screenshots | Bilal | [`8dda55c`](https://github.com/USAID-REHAN/OWNSTREAM/commit/8dda55c6b956ae547db028c845b00dd2536d76e7), [`37891eb`](https://github.com/USAID-REHAN/OWNSTREAM/commit/37891ebca16201e92610df01ea99766563868460) Sat 12 Dec |
+| [SCRUM-97](https://ownstream.atlassian.net/browse/SCRUM-97) | Pro mode: Sunshine service and website switch | Usaid | [`eebeed0`](https://github.com/USAID-REHAN/OWNSTREAM/commit/eebeed08ad46a3edab343fe5d909f3273002c920) Sat 12 Dec (with SCRUM-99) |
+| [SCRUM-99](https://ownstream.atlassian.net/browse/SCRUM-99) | Capture spike and Built in WebRTC video | Usaid | [`eebeed0`](https://github.com/USAID-REHAN/OWNSTREAM/commit/eebeed08ad46a3edab343fe5d909f3273002c920) Sat 12 Dec |
+| [SCRUM-100](https://ownstream.atlassian.net/browse/SCRUM-100) | Game audio and keyboard and mouse input | Usaid | [`eebeed0`](https://github.com/USAID-REHAN/OWNSTREAM/commit/eebeed08ad46a3edab343fe5d909f3273002c920) Sat 12 Dec (with SCRUM-99) |
+| [SCRUM-101](https://ownstream.atlassian.net/browse/SCRUM-101) | Live quality change and stats overlay | Usaid | [`2843ed0`](https://github.com/USAID-REHAN/OWNSTREAM/commit/2843ed0725325ab1f8409b2a2986b315b6075e2a) Sat 12 Dec |
+| [SCRUM-104](https://ownstream.atlassian.net/browse/SCRUM-104) | Shared secure message contract and backend gaps found before the website | Usaid | [`dfb3910`](https://github.com/USAID-REHAN/OWNSTREAM/commit/dfb39101ba1492f04d0ee557379a91ac79e2ce3c) Sat 12 Dec |
+
 ## Commits without a card
 
 | Commit | By | Day | What |
@@ -62,7 +97,7 @@ Cards without a commit are hands-on tasks done in a dashboard or on a PC; the la
 | [`e211519`](https://github.com/USAID-REHAN/OWNSTREAM/commit/e211519ab5260fbaed9eb542e8dac75d2a0b74f8) | Usaid | Tue 24 Nov | Grant profiles table access for new Supabase projects |
 | [`d6c1939`](https://github.com/USAID-REHAN/OWNSTREAM/commit/d6c1939cc891c57fbf2cf6773c78bf69f4da3b7a) | Bilal | Tue 24 Nov | Add work log entry for 24 Nov |
 
-## Commits per member
+## Commits per member, Sprint 1
 
 | Member | Commits up to Thu 26 Nov |
 |---|---|
