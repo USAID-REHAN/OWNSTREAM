@@ -1,0 +1,594 @@
+/* Colours of the proposal's window (Figure 12). */
+:root {
+  --page: #10141f;
+  --bar: #0a0d15;
+  --card: #182038;
+  --input: #202b47;
+  --border: #2a3656;
+  --teal: #22d3c5;
+  --text: #e8ecf6;
+  --muted: #8b96b3;
+  --green: #4ade80;
+  --amber: #f5a524;
+  --red: #ff5c6c;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--page);
+  color: var(--text);
+  font: 14px/1.45 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  cursor: default;
+}
+
+h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+h3 {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+.strong,
+strong {
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ok {
+  color: var(--green);
+}
+
+.warn {
+  color: var(--amber);
+}
+
+.bad,
+.problem {
+  color: var(--red);
+}
+
+.problem {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Frame ---- */
+
+.titlebar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 18px;
+  background: var(--bar);
+  -webkit-app-region: drag;
+}
+
+.titlebar h1 {
+  color: var(--teal);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px 18px;
+  overflow-y: auto;
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* The log takes the space that is left when the window is tall. */
+#main-view {
+  flex: 1 0 auto;
+}
+
+#approvals:empty {
+  display: none;
+}
+
+footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.last {
+  margin-left: auto;
+}
+
+/* ---- Buttons and inputs ---- */
+
+button {
+  min-height: 34px;
+  padding: 6px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  transition: filter 120ms;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.15);
+}
+
+button:active:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+button:disabled {
+  opacity: 0.55;
+}
+
+button.primary,
+.switch button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--teal);
+  color: #08211f;
+}
+
+/* Dark text: white on this red is hard to read. */
+button.danger {
+  border-color: transparent;
+  background: var(--red);
+  color: #2b0508;
+}
+
+:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+button.primary:focus-visible,
+button.danger:focus-visible,
+.switch button[aria-pressed='true']:focus-visible {
+  outline-color: var(--text);
+}
+
+input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--teal);
+}
+
+/* ---- Cards ---- */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.row > :last-child {
+  flex: none;
+}
+
+.notice {
+  padding: 10px 14px;
+  border: 1px solid var(--amber);
+  border-radius: 8px;
+  background: #2a2417;
+}
+
+.notice-bad {
+  border-color: var(--red);
+  background: #2d1a24;
+}
+
+.server {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.facts dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.switch button {
+  padding: 6px 4px;
+}
+
+.switch button[aria-pressed='false'] {
+  color: var(--muted);
+}
+
+.switch button:disabled {
+  opacity: 0.75;
+}
+
+progress {
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--input);
+  overflow: hidden;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--input);
+}
+
+progress::-webkit-progress-value {
+  background: var(--teal);
+}
+
+/* Someone is connected. This has to be easy to see. */
+.banner {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  border-color: var(--green);
+  background: #16302f;
+}
+
+/* ---- Questions ---- */
+
+.question {
+  border-color: var(--amber);
+  background: #241f1c;
+}
+
+.question .top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.question h2 {
+  color: var(--amber);
+}
+
+pre {
+  max-height: 220px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--text);
+  font: 13px/1.45 Consolas, 'Cascadia Mono', monospace;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  scrollbar-width: thin;
+  user-select: text;
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ---- Lists ---- */
+
+.codes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.codes li {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input);
+}
+
+.codes b {
+  margin-right: 8px;
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+}
+
+.codes:empty,
+.log:empty,
+.programs:empty {
+  display: none;
+}
+
+.grow {
+  flex: 1 0 auto;
+}
+
+.log {
+  flex: 1 1 0;
+  min-height: 112px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  font-size: 13px;
+}
+
+.log li {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px;
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.log time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+summary {
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+details.card {
+  display: block;
+}
+
+details[open] > :not(summary) {
+  margin-top: 12px;
+}
+
+.setting,
+.programs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+small {
+  display: block;
+  font-size: 12px;
+}
+
+.setting button {
+  flex: none;
+}
+
+.programs li {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.programs span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+/* ---- Pairing ---- */
+
+.pairing {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.pairing h2 {
+  margin-bottom: 4px;
+  font-size: 20px;
+}
+
+.code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  text-align: center;
+}
+
+.label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.code {
+  min-height: 66px;
+  color: var(--teal);
+  font-size: 50px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 4px;
+  line-height: 66px;
+  user-select: text;
+}
+
+/* Shown in place of the code while there is none. */
+.code.waiting {
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  padding-left: 34px;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  width: 22px;
+  border-radius: 50%;
+  background: var(--input);
+  color: var(--teal);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+}
+
+/* ---- Dialog ---- */
+
+dialog {
+  width: min(400px, calc(100vw - 40px));
+  margin: auto;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(5 7 12 / 70%);
+}
+
+dialog h2 {
+  font-size: 16px;
+}
+
+dialog p {
+  margin: 8px 0 16px;
+}
+
+/* A short window gives the log its smallest size and scrolls as a whole. */
+@media (max-width: 500px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+
+  footer button {
+    padding: 6px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .banner {
+    animation: arrive 300ms ease-out;
+  }
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* Windows high contrast removes the colours, so the pressed button needs another sign. */
+@media (forced-colors: active) {
+  .switch button[aria-pressed='true'] {
+    border: 3px solid Highlight;
+  }
+}

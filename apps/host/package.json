@@ -1,0 +1,59 @@
+{
+  "name": "@ownstream/host",
+  "productName": "Ownstream Host",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Ownstream Host: the Windows app that runs on the home gaming PC",
+  "author": "M. Usaidullah Rehan and M. Bilal",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit && node build.mjs",
+    "dev": "npm run build && electron .",
+    "headless": "npm run build && node dist/headless.js",
+    "icons": "node scripts/make-icons.mjs",
+    "package": "npm run build && electron-builder --win --publish never",
+    "lint": "eslint src test",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@ownstream/shared": "*",
+    "@types/node": "^22.20.8",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "socket.io": "^4.8.3",
+    "socket.io-client": "^4.8.4",
+    "systeminformation": "^5.33.34",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "koffi": "^3.5.0"
+  },
+  "build": {
+    "appId": "pk.edu.au.ownstream.host",
+    "productName": "Ownstream Host",
+    "directories": {
+      "output": "release"
+    },
+    "electronVersion": "45.7.0",
+    "npmRebuild": false,
+    "files": [
+      "dist/**",
+      "!dist/headless*",
+      "assets/**",
+      "package.json",
+      "!**/*.map"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Ownstream-Host-Setup-${version}.exe"
+    }
+  }
+}

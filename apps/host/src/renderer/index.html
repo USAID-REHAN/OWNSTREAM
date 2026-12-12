@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Ownstream Host</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="renderer.js" defer></script>
+  </head>
+  <body>
+    <header class="titlebar"><h1>Ownstream Host</h1></header>
+
+    <main id="content">
+      <p id="notice" class="notice" role="status" hidden></p>
+      <p id="error" class="notice notice-bad" role="alert" hidden></p>
+
+      <section id="pairing-view" class="pairing" aria-labelledby="pairing-title" hidden>
+        <div>
+          <h2 id="pairing-title">Pair this PC with your account</h2>
+          <p class="muted">You only do this once. The code proves that you are in front of this PC.</p>
+        </div>
+
+        <div class="code-box">
+          <p id="code-label" class="label">Pairing code</p>
+          <p id="code" class="code"></p>
+          <p id="code-time" class="muted"></p>
+          <button id="new-code" type="button" class="primary" hidden>Show a new code</button>
+        </div>
+        <p id="pairing-problem" class="problem" role="status" hidden></p>
+
+        <ol class="steps">
+          <li>Open the Ownstream website on any device and sign in.</li>
+          <li>Go to <strong>Devices</strong> and find <strong>Pair a PC</strong>.</li>
+          <li>Type the six digits and choose <strong>Pair PC</strong>.</li>
+        </ol>
+        <p class="muted small">Never give this code to anyone else. Whoever uses it can reach this PC.</p>
+      </section>
+
+      <div id="main-view" class="stack" hidden>
+        <p id="server" class="server" role="status"><span class="dot" aria-hidden="true"></span><span id="server-text"></span></p>
+
+        <dl class="facts">
+          <div>
+            <dt>Device name</dt>
+            <dd id="device-name"></dd>
+          </div>
+          <div>
+            <dt>Paired with</dt>
+            <dd id="owner-name"></dd>
+          </div>
+        </dl>
+
+        <div id="approvals" class="stack" role="region" aria-label="Questions for you" aria-live="assertive"></div>
+
+        <section id="session" class="card banner" aria-label="Session" hidden>
+          <div>
+            <p id="session-title" class="strong"></p>
+            <p id="session-text" class="muted small"></p>
+          </div>
+          <button id="end-session" type="button" class="danger">End session</button>
+        </section>
+
+        <div class="columns">
+          <section class="card" aria-labelledby="mode-title">
+            <h2 id="mode-title">Mode</h2>
+            <div class="switch" role="group" aria-labelledby="mode-title">
+              <button id="mode-streaming" type="button">Streaming</button>
+              <button id="mode-ai" type="button">AI mode</button>
+            </div>
+            <p id="mode-note" class="muted small"></p>
+          </section>
+
+          <section class="card" aria-labelledby="services-title">
+            <h2 id="services-title">Services</h2>
+            <div class="row">
+              <span>Ollama</span>
+              <span id="ollama-state"></span>
+            </div>
+            <div class="row">
+              <span id="model-name" class="cut"></span>
+              <span id="model-state"></span>
+            </div>
+            <progress id="download-bar" max="100" aria-label="Download of the model" hidden></progress>
+            <p id="ollama-problem" class="problem small" role="status" hidden></p>
+            <button id="get-ollama" type="button" hidden>Get Ollama</button>
+            <button id="download-model" type="button" hidden>Download model</button>
+          </section>
+        </div>
+
+        <section id="agent" class="card" aria-labelledby="agent-title" hidden>
+          <h2 id="agent-title">Agent task</h2>
+          <div class="row">
+            <span id="agent-name" class="cut"></span>
+            <span id="agent-state"></span>
+          </div>
+        </section>
+
+        <section id="browsers" class="card" aria-labelledby="browsers-title">
+          <h2 id="browsers-title">Connected browsers</h2>
+          <p id="browsers-text" class="muted small"></p>
+          <ul id="browser-list" class="codes"></ul>
+        </section>
+
+        <section class="card grow" aria-labelledby="activity-title">
+          <h2 id="activity-title">Activity log</h2>
+          <p id="activity-empty" class="muted small">Nothing has happened yet.</p>
+          <ul id="activity-list" class="log" tabindex="0" aria-labelledby="activity-title"></ul>
+        </section>
+
+        <details id="settings" class="card">
+          <summary>Settings</summary>
+          <label class="check">
+            <input id="autostart" type="checkbox" />
+            <span>Start with Windows<small id="autostart-note" class="muted"></small></span>
+          </label>
+          <div class="setting">
+            <span>Agent scripts<small class="muted">Agent tasks can only run the scripts you list in this folder.</small></span>
+            <button id="open-scripts" type="button">Open scripts folder</button>
+          </div>
+          <h3>Programs the website may start</h3>
+          <p id="programs-empty" class="muted small">None yet. You are asked the first time.</p>
+          <ul id="program-list" class="programs"></ul>
+          <p id="version" class="muted small"></p>
+        </details>
+      </div>
+    </main>
+
+    <footer>
+      <button id="pause" type="button" class="danger" hidden>Pause sharing</button>
+      <button id="resume" type="button" class="primary" hidden>Resume sharing</button>
+      <button id="unpair" type="button" hidden>Unpair</button>
+      <button id="minimise" type="button" class="last">Minimise to tray</button>
+    </footer>
+
+    <dialog id="unpair-dialog" aria-labelledby="unpair-title" aria-describedby="unpair-text">
+      <h2 id="unpair-title">Unpair this PC?</h2>
+      <p id="unpair-text" class="muted">
+        The website can no longer reach this PC. Your chats and agent logs are deleted from this PC. You can pair it again with a new code.
+      </p>
+      <p id="unpair-problem" class="problem small" role="alert" hidden></p>
+      <div class="buttons">
+        <button id="unpair-no" type="button">Keep it paired</button>
+        <button id="unpair-yes" type="button" class="danger">Unpair</button>
+      </div>
+    </dialog>
+  </body>
+</html>
