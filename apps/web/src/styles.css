@@ -1,0 +1,118 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/red-hat-text';
+@import '@fontsource-variable/red-hat-display';
+
+@theme {
+  --font-sans: 'Red Hat Text Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Red Hat Display Variable', 'Segoe UI', system-ui, sans-serif;
+
+  --color-ground: #10141f;
+  --color-rail: #131929;
+  --color-panel: #182038;
+  --color-field: #202b47;
+  --color-line: #2a3656;
+  --color-text: #e8ecf6;
+  --color-muted: #9ca8c6;
+  --color-teal: #22d3c5;
+  --color-teal-ink: #06201e;
+  --color-good: #4ade80;
+  --color-warn: #f5b04a;
+  --color-bad: #ff7a86;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-ground font-sans text-[0.9375rem] leading-relaxed text-text antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-bold text-balance;
+  }
+  h1 {
+    @apply tracking-tight;
+  }
+  /* Wide content, such as a table, scrolls inside its own column instead of making the page wider. */
+  .grid > * {
+    min-width: 0;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-teal) 35%, transparent);
+  }
+}
+
+/* The line between this browser and the PC. Data travels along it only while the encrypted link is open. */
+@keyframes link-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.link-flow {
+  animation: link-flow 1.6s linear infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.caret {
+  animation: blink 1s steps(2) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Replies from the model, written as Markdown. */
+.reply > * + * {
+  margin-top: 0.7em;
+}
+.reply ul {
+  list-style: disc;
+  padding-left: 1.3em;
+}
+.reply ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+.reply h1,
+.reply h2,
+.reply h3 {
+  font-size: 1.05rem;
+}
+.reply a {
+  color: var(--color-teal);
+  text-decoration: underline;
+}
+.reply code {
+  @apply rounded bg-ground px-1 py-0.5 font-mono text-[0.85em];
+}
+.reply pre {
+  @apply overflow-x-auto rounded-lg border border-line bg-ground p-3;
+}
+.reply pre code {
+  @apply bg-transparent p-0;
+}
+.reply table {
+  @apply block overflow-x-auto;
+}
+.reply th,
+.reply td {
+  @apply border border-line px-2.5 py-1 text-left;
+}
