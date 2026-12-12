@@ -1,5 +1,5 @@
 # Render blueprint. Secret values are entered in the Render dashboard (sync: false).
-# The website service is added when apps/web exists (Implementation Plan v3, section 17.2).
+# PUBLIC_WEB_URL of the server must be the address of the website, and VITE_API_URL the address of the server.
 services:
   - type: web
     name: ownstream-server
@@ -38,4 +38,19 @@ services:
       - key: TURN_USERNAME
         sync: false
       - key: TURN_CREDENTIAL
+        sync: false
+
+  - type: web
+    name: ownstream-web
+    runtime: docker
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /env.js
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
         sync: false
