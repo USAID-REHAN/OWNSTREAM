@@ -10,7 +10,7 @@ import { FakeOllama } from './fake-ollama';
 import { FakeServer } from './fake-server';
 
 /** Waits until something becomes true. Fails with a readable message. */
-export async function until(check: () => boolean, what: string, timeoutMs = 8_000): Promise<void> {
+export async function until(check: () => boolean, what: string, timeoutMs = 30_000): Promise<void> {
   const end = Date.now() + timeoutMs;
   while (!check()) {
     if (Date.now() > end) throw new Error(`Waited too long for ${what}`);

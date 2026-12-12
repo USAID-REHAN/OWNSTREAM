@@ -177,15 +177,15 @@ describe('agent tasks', () => {
   it('stops at the time limit, but time spent waiting for the user does not count', async () => {
     host = await startHost();
     host.ollama.script(useTool('write_note', NOTE), { text: 'ok' });
-    const patient = add({ timeLimitSeconds: 0.4 });
+    const patient = add({ timeLimitSeconds: 2 });
     await question(host, 'agent');
-    await sleep(600);
+    await sleep(2_200);
     await host.server.decide(patient, 'approve');
     await ended(patient);
     expect(task(patient).status).toBe('done');
 
     host.ollama.script({ hang: true });
-    const slow = add({ timeLimitSeconds: 0.3 });
+    const slow = add({ timeLimitSeconds: 2 });
     await ended(slow);
     expect(task(slow)).toMatchObject({ status: 'failed', summary: expect.stringMatching(/time limit/) });
     await until(() => host.ollama.aborted === 1, 'the model call to stop');
@@ -277,7 +277,7 @@ describe('agent tasks', () => {
   it('reports the end of a task again after a lost connection', async () => {
     host = await startHost();
     host.ollama.script({ hang: true }, { text: 'ok' });
-    const id = add({ timeLimitSeconds: 0.3 });
+    const id = add({ timeLimitSeconds: 2 });
     await until(() => host.ollama.chats.length === 1, 'the model call');
     // The server restarts: the task is still running in its database, as with the real one.
     const { port } = host.server;

@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     environment: 'node',
-    testTimeout: 15_000,
+    // Only a limit for a test that hangs. The disk of a CI machine can stall for seconds.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
   },
 });

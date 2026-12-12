@@ -68,6 +68,9 @@ describe('local store', () => {
   });
 
   it('keeps only the latest activity', () => {
+    // In memory, because each entry is written to the disk on its own and this test needs 510 of them.
+    store.close();
+    store = new SqliteStore(':memory:');
     for (let i = 0; i < 510; i++) store.addActivity('2026-12-12T10:00:00.000Z', `entry ${i}`);
     const all = store.activity(1000);
     expect(all).toHaveLength(500);
