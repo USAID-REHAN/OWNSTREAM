@@ -23,3 +23,6 @@ Thumbs.db
 
 # Submission zips are built from the repository, never committed
 submission/
+
+# Folders made by the system tests
+tests/system/.work-*/

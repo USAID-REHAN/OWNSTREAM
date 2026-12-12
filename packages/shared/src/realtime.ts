@@ -14,6 +14,7 @@ export const RealtimeEvent = {
 
   E2eHello: 'e2e:hello',
   E2eWelcome: 'e2e:welcome',
+  E2eClosed: 'e2e:closed',
   ChatMsg: 'chat:msg',
   ChatChunk: 'chat:chunk',
   ChatDone: 'chat:done',
@@ -64,6 +65,11 @@ export interface E2eHelloPayload {
 export interface E2eWelcomePayload {
   channelId: string;
   publicKey: string;
+}
+
+/** Server to host: the browser tab of this channel is gone. */
+export interface E2eClosedPayload {
+  channelId: string;
 }
 
 export interface RelayedPayload extends SealedMessage {
@@ -117,7 +123,10 @@ export interface AgentApprovalPayload {
   tool: 'write_note' | 'run_script';
 }
 
-/** Server to host: the user's answer, or a cancel. */
+/**
+ * Server to host: the user's answer, or a cancel.
+ * Host to server: approve or reject, when the step is answered at the PC itself.
+ */
 export interface AgentDecisionPayload {
   taskId: string;
   decision: 'approve' | 'reject' | 'cancel';
@@ -161,8 +170,29 @@ export interface SessionEndPayload {
   avgLatencyMs?: number;
 }
 
+/**
+ * Built in streaming (bonus). The server relays these between the browser tab and the host of an active session.
+ * The browser tab sends rtc:offer, the host answers with rtc:answer, and both send rtc:ice.
+ */
+export interface RtcDescriptionPayload {
+  sessionId: string;
+  sdp: string;
+}
+
+export type IceServers = { urls: string | string[]; username?: string; credential?: string }[];
+
+/** rtc:offer as the host gets it: the server adds the same ICE servers that the browser uses. */
+export interface RtcOfferToHostPayload extends RtcDescriptionPayload {
+  iceServers: IceServers;
+}
+
+export interface RtcIcePayload {
+  sessionId: string;
+  candidate: { candidate: string; sdpMid: string | null; sdpMLineIndex: number | null };
+}
+
 /** Server to browser: the session is active; ICE servers for the bonus WebRTC stream. */
 export interface SessionReadyPayload {
   sessionId: string;
-  iceServers: { urls: string | string[]; username?: string; credential?: string }[];
+  iceServers: IceServers;
 }
