@@ -1,8 +1,8 @@
 # Postman collection
 
-`Ownstream_API.postman_collection.json` holds every backend request (54 requests). The security tests with two
+`Ownstream_API.postman_collection.json` holds every backend request (58 requests). The security tests with two
 accounts are in their own collection (see the end of this page). The main collection is grouped by module:
-Login, F1 Profile, F2 Host (no login), F2 Devices, F3 Games, F4 Stream profiles, F5 Sessions, F6 Conversations,
+Health, Login, F1 Profile, F2 Host (no login), F2 Devices, F3 Games, F4 Stream profiles, F5 Sessions, F6 Conversations,
 F7 Personas, F8 Agent tasks, F9 Alert rules, F9 Telegram and F10 Access rules.
 
 ## How to use it
@@ -16,6 +16,7 @@ F7 Personas, F8 Agent tasks, F9 Alert rules, F9 Telegram and F10 Access rules.
    | `supabaseUrl` | the Supabase Project URL |
    | `anonKey` | the Supabase anon (publishable) key |
    | `token` | leave empty; the Login request fills it |
+   | `deviceToken` | the token of a test host, from step 3 of "Pairing a test host" |
 
 3. Start the server (`npm run dev:server` from the repository root).
 4. Run **Login** with a test user's email and password. Every other request then sends `Authorization: Bearer {{token}}`.
@@ -30,6 +31,8 @@ The environment is not committed because it holds keys. Never put keys or passwo
 3. Run **GET /host/pairing-status/:code** with the code and the `X-Pairing-Secret` header. The reply holds `deviceId` and
    the device token, shown only once. Before step 2 the same request only says `pending`.
 4. The device now shows in **GET /devices**.
+5. Copy the device token into `deviceToken`. **GET /host/device** then shows what the host app sees, and
+   **DELETE /host/device** unpairs the test host from its own side.
 
 **POST /sessions**, **POST /conversations** and **POST /agent-tasks** need `hostDeviceId`: replace
 `<id from GET /devices>` with the `deviceId` from step 3. **POST /games** can take it too, to say which PC the game is
@@ -45,6 +48,8 @@ installed on. For **POST /sessions**, replace `<id from GET /games>` with a game
 | POST /games (Exe) | 201 | A launch target that does not fit the launch type gives 400. |
 | POST /sessions | 201, status `requested` | Needs the host app online in streaming mode; without it the reply is 409 *Your PC is offline* or *Switch to streaming mode first*. An access rule can refuse it with 403 and the reason. More than 10 a minute gives 429. |
 | PATCH /sessions/:id | 200 | `{ "action": "end" }` ends the session; `{ "note": "..." }` adds a note. DELETE works only on an ended session (409 otherwise). |
+| GET /sessions/:id/ice-servers | 200 while the session runs | The STUN and TURN servers for the stream. 404 when the session is not active or belongs to another user. |
+| GET or DELETE /host/device | 200 or 204 | Uses the device token, not the login. 401 after the host was unpaired. |
 | POST /telegram/link-code | 201 | A 6 digit code for 10 minutes; send `/start CODE` to the bot. 503 if the server has no bot token. |
 | POST /agent-tasks | 201 | The task stays `queued` until the host app is online in AI mode. |
 | PATCH /agent-tasks/:id (approve or reject) | 409 while queued | Approve and reject work only while the task is `waiting_approval`, which needs the host app running. Cancel works on any open task. |
@@ -52,6 +57,8 @@ installed on. For **POST /sessions**, replace `<id from GET /games>` with a game
 | POST /alert-rules or /access-rules twice for the same event or type | 409 | One alert per event and one rule per type. |
 | POST /access-rules with bad settings | 400 | For example idle timeout `minutes` above 240. |
 | Any `:id` that belongs to another user | 404 | The server never shows another user's data. |
+
+`DELETE /me` is not in the collection on purpose: a run of the whole collection would delete the account of the test user.
 
 ## Clean up after testing
 
@@ -66,7 +73,7 @@ Every request checks its own reply, so a run shows pass or fail for each step.
 | Test | What it does | Expected |
 |---|---|---|
 | T03 | User 1 claims a pairing code, then User 2 tries the same code | 201 for User 1, then 404 *Pairing code not found or expired* |
-| T04 | A code made at the start is tried after 11 minutes (codes last 10) | 404 *Pairing code not found or expired* |
+| T04 | A code made at the start is tried after 11 minutes (codes last 5) | 404 *Pairing code not found or expired* |
 | T16 | User 1 adds a game; User 2 lists, edits and deletes it | User 2 does not see it, edit and delete give 404 *Game not found*, User 1 still has it unchanged |
 | T17 | The same pairing code request 6 times in a row | 201 five times, then 429 (5 codes a minute) |
 

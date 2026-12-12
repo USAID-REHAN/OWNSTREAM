@@ -15,6 +15,26 @@
   },
   "item": [
     {
+      "name": "GET /health",
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
       "name": "Login",
       "event": [
         {
@@ -181,6 +201,60 @@
                   "key": "code",
                   "value": ""
                 }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /host/device",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Device {{deviceToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/host/device",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "host",
+                "device"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /host/device",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Device {{deviceToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/host/device",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "host",
+                "device"
               ]
             }
           },
@@ -659,6 +733,31 @@
               "path": [
                 "sessions",
                 ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /sessions/:id/ice-servers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/sessions/:id/ice-servers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sessions",
+                ":id",
+                "ice-servers"
               ],
               "variable": [
                 {
