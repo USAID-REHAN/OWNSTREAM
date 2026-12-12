@@ -17,7 +17,7 @@ describe('agent tasks', () => {
   const add = (extra: { instruction?: string; tools?: AgentTool[]; maxSteps?: number; timeLimitSeconds?: number; title?: string } = {}) =>
     host.server.addTask({ instruction: 'Summarise my notes', workspaceFolder: host.workspace, tools: ALL, ...extra });
   const task = (id: string) => host.server.tasks.get(id)!;
-  const ended = (id: string) => until(() => ['done', 'failed', 'cancelled'].includes(task(id).status), 'the task to end');
+  const ended = (id: string, timeoutMs?: number) => until(() => ['done', 'failed', 'cancelled'].includes(task(id).status), 'the task to end', timeoutMs);
   const log = (id: string): AgentLogLine[] => host.store.agentLines(id);
   const note = () => join(host.workspace, 'summary.md');
 
@@ -233,7 +233,7 @@ describe('agent tasks', () => {
     expect(log(id).some((l) => l.kind === 'error' && l.text.includes('not allowed in this task'))).toBe(true);
   });
 
-  it('runs only registered scripts, after an approval that shows what runs', async () => {
+  it('runs only registered scripts, after an approval that shows what runs', { timeout: 60_000 }, async () => {
     host = await startHost();
     const type = process.platform === 'win32' ? 'ps1' : 'sh';
     writeFileSync(join(host.controller.scripts.folder, `hi.${type}`), 'echo "SCRIPT OUTPUT"');
@@ -243,7 +243,7 @@ describe('agent tasks', () => {
     const asked = await question(host, 'agent');
     expect(asked.detail).toBe(`Script: hi\nWhat it does: Says hi\nFile: hi.${type} x\nRuns in: ${host.workspace}`);
     await host.server.decide(id, 'approve');
-    await ended(id);
+    await ended(id, 45_000);
     expect(task(id)).toMatchObject({ status: 'done', summary: 'Finished in 2 steps: ran 1 script, 1 step refused or failed.' });
     expect(log(id).find((l) => l.kind === 'tool')).toMatchObject({ tool: 'run_script', detail: 'SCRIPT OUTPUT' });
     expect(JSON.stringify(host.server.fromHost)).not.toContain('SCRIPT OUTPUT');

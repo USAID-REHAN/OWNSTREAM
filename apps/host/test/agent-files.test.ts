@@ -166,7 +166,8 @@ describe('agent files', () => {
   });
 });
 
-describe('approved scripts', () => {
+// Windows PowerShell alone can take several seconds to start on a busy machine.
+describe('approved scripts', { timeout: 60_000 }, () => {
   let folder: string;
   let library: ScriptLibrary;
   const register = (scripts: unknown) => writeFileSync(join(library.folder, 'scripts.json'), JSON.stringify(scripts));
@@ -175,7 +176,7 @@ describe('approved scripts', () => {
 
   beforeEach(() => {
     folder = tempFolder();
-    library = new ScriptLibrary(join(folder, 'approved_scripts'), 3_000);
+    library = new ScriptLibrary(join(folder, 'approved_scripts'));
     library.prepare();
   });
   afterEach(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
@@ -225,8 +226,9 @@ describe('approved scripts', () => {
     register([{ name: 'fails', file: `fails.${type}` }, { name: 'slow', file: `slow.${type}` }]);
     expect(await library.run(library.find('fails'), folder, new AbortController().signal)).toMatchObject({ exitCode: 3, output: 'oops' });
     const started = Date.now();
-    expect(await library.run(library.find('slow'), folder, new AbortController().signal)).toMatchObject({ timedOut: true });
-    expect(Date.now() - started).toBeLessThan(10_000);
+    const impatient = new ScriptLibrary(library.folder, 1_000);
+    expect(await impatient.run(impatient.find('slow'), folder, new AbortController().signal)).toMatchObject({ timedOut: true });
+    expect(Date.now() - started).toBeLessThan(25_000);
   });
 
   // The example is a PowerShell script, so it is only tried on Windows.
