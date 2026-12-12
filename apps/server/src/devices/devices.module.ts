@@ -7,6 +7,7 @@ import { DeviceTokenService } from './device-token.service';
 import { DeviceGuard } from './device.guard';
 import { DevicesController } from './devices.controller';
 import { DevicesService } from './devices.service';
+import { HostDeviceService } from './host-device.service';
 import { HostController } from './host.controller';
 import { PairingService } from './pairing.service';
 
@@ -14,7 +15,7 @@ import { PairingService } from './pairing.service';
 @Module({
   imports: [TypeOrmModule.forFeature([DeviceEntity, PairingCodeEntity])],
   controllers: [HostController, DevicesController],
-  providers: [DeviceTokenService, DeviceAuthService, DeviceGuard, DeviceEvents, PairingService, DevicesService],
+  providers: [DeviceTokenService, DeviceAuthService, DeviceGuard, DeviceEvents, PairingService, DevicesService, HostDeviceService],
   exports: [DeviceTokenService, DeviceAuthService, DeviceGuard, DeviceEvents],
 })
 export class DevicesModule {}

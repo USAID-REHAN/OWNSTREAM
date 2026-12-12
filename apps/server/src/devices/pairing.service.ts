@@ -15,7 +15,7 @@ import { DeviceTokenService } from './device-token.service';
 import { CreatePairingCodeDto } from './dto/create-pairing-code.dto';
 
 /** How long a new code can be claimed on the website. */
-export const PAIRING_CODE_TTL_MS = 10 * 60_000;
+export const PAIRING_CODE_TTL_MS = 5 * 60_000;
 /** After the user claims a code, how long the host has to collect its device token. */
 export const PAIRING_PICKUP_WINDOW_MS = 2 * 60_000;
 /** The host polls the status route this often (30 per minute limit; section 9.3 of the plan). */

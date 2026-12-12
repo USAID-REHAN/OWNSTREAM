@@ -5,7 +5,7 @@ import { Repository } from 'typeorm';
 import { AgentTaskEntity, DeviceEntity } from '../database/entities';
 import { DeviceEvents } from '../devices/device-events.service';
 import { HostRegistry } from '../realtime/host-registry.service';
-import { parseApproval, parseFinished } from './agent-tasks.gateway';
+import { parseApproval, parseFinished, parseHostDecision } from './agent-tasks.gateway';
 import { AGENT_MAX_STEPS, AgentTaskEvent, AgentTasksService, canMove, MAX_OPEN_TASKS_PER_HOST } from './agent-tasks.service';
 import { workspaceFolderError } from './workspace-folder';
 
@@ -122,6 +122,32 @@ describe('AgentTasksService', () => {
     expect(hostSocket.emit).not.toHaveBeenCalled();
   });
 
+  it('sends a waiting task when the host switches back to AI mode', async () => {
+    registry.register({ deviceId: HOST, userId: 'user-1', socket: hostSocket as unknown as Socket, mode: 'streaming' });
+    await create();
+    expect(statusOf()).toBe('queued');
+
+    registry.setMode(HOST, 'ai');
+    events.hostChangedMode({ deviceId: HOST, userId: 'user-1', mode: 'ai' });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(statusOf()).toBe('running');
+    expect(hostSocket.emit).toHaveBeenCalledWith(RealtimeEvent.AgentRun, expect.objectContaining({ taskId: TASK }));
+    expect(toUser).toContainEqual(['user-1', RealtimeEvent.AgentRun, { taskId: TASK }]);
+  });
+
+  it('lets the person at the PC answer an approval, only once and only for their own task', async () => {
+    registry.register({ deviceId: HOST, userId: 'user-1', socket: hostSocket as unknown as Socket, mode: 'ai' });
+    await create();
+    await service.hostRequestsApproval(HOST, { taskId: TASK, tool: 'write_note' });
+
+    expect(await service.hostDecided('other-host', { taskId: TASK, decision: 'approve' })).toBe(false);
+    expect(await service.hostDecided(HOST, { taskId: TASK, decision: 'approve' })).toBe(true);
+    expect(statusOf()).toBe('running');
+    expect(toUser).toContainEqual(['user-1', RealtimeEvent.AgentDecision, { taskId: TASK, decision: 'approve' }]);
+    expect(await service.hostDecided(HOST, { taskId: TASK, decision: 'reject' })).toBe(false);
+  });
+
   it('runs the full approval flow: approval request, approve, finish', async () => {
     hostOnline();
     await create();
@@ -226,6 +252,9 @@ describe('agent task checks', () => {
   });
 
   it('checks host payloads', () => {
+    expect(parseHostDecision({ taskId: TASK, decision: 'approve', extra: 1 })).toEqual({ taskId: TASK, decision: 'approve' });
+    expect(parseHostDecision({ taskId: TASK, decision: 'cancel' })).toBeNull();
+    expect(parseHostDecision({ taskId: 'x', decision: 'reject' })).toBeNull();
     expect(parseApproval({ taskId: TASK, tool: 'write_note' })).toEqual({ taskId: TASK, tool: 'write_note' });
     expect(parseApproval({ taskId: TASK, tool: 'read_file' })).toBeNull();
     expect(parseFinished({ taskId: TASK, status: 'done', summary: 'ok', extra: 1 })).toEqual({ taskId: TASK, status: 'done', summary: 'ok' });

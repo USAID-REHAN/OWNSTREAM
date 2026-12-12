@@ -29,7 +29,10 @@ import { workspaceFolderError } from './workspace-folder';
 export const AGENT_MAX_STEPS = 8;
 export const AGENT_TIME_LIMIT_SECONDS = 300;
 export const MAX_OPEN_TASKS_PER_HOST = 20;
-/** A task still "running" this long after it started gets marked failed. */
+/**
+ * A task still "running" this long after it started gets marked failed. The clock starts again after
+ * an approval, because the time spent waiting for the user does not count.
+ */
 export const STALE_RUNNING_MS = 2 * AGENT_TIME_LIMIT_SECONDS * 1000;
 const SWEEP_INTERVAL_MS = 60_000;
 const MAX_SUMMARY = 1000;
@@ -114,6 +117,10 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
       this.deviceEvents.hostOffline$.subscribe(({ deviceId }) =>
         this.background(this.failActive({ hostDeviceId: deviceId }, 'The host went offline during the task')),
       ),
+      // A task created while the PC was in streaming mode waits here until it is back in AI mode.
+      this.deviceEvents.hostMode$.subscribe(({ deviceId, mode }) => {
+        if (mode === 'ai') this.background(this.dispatchNext(deviceId));
+      }),
     );
     this.timer = setInterval(() => this.background(this.failStale()), SWEEP_INTERVAL_MS);
     this.timer.unref();
@@ -167,7 +174,7 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
     if (dto.action === 'approve' || dto.action === 'reject') {
       if (task.status !== 'waiting_approval') throw new ConflictException('This task is not waiting for approval');
       if (!this.sendDecision(task, dto.action)) throw new ConflictException('The host is offline; try again when it is back');
-      await this.move(task, 'running');
+      await this.move(task, 'running', { startedAt: new Date() });
     } else if (dto.action === 'cancel') {
       if (!OPEN.includes(task.status)) throw new ConflictException('This task has already ended');
       if (ACTIVE.includes(task.status)) this.sendDecision(task, 'cancel');
@@ -203,6 +210,15 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
 
     this.hosts.emitToUser(task.userId, RealtimeEvent.AgentApproval, { taskId: task.id, tool: payload.tool });
     this.events.next({ kind: 'waiting_approval', userId: task.userId, taskId: task.id, title: task.title, status: 'waiting_approval' });
+    return true;
+  }
+
+  /** agent:decision from the PC: the person sitting at it approved or rejected the step there. */
+  async hostDecided(deviceId: string, payload: AgentDecisionPayload): Promise<boolean> {
+    const task = await this.tasks.findOneBy({ id: payload.taskId, hostDeviceId: deviceId });
+    if (!task || task.status !== 'waiting_approval') return false;
+    if (!(await this.move(task, 'running', { startedAt: new Date() }))) return false;
+    this.hosts.emitToUser(task.userId, RealtimeEvent.AgentDecision, { taskId: task.id, decision: payload.decision });
     return true;
   }
 
@@ -246,6 +262,8 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
       timeLimitSeconds: AGENT_TIME_LIMIT_SECONDS,
     };
     host.socket.emit(RealtimeEvent.AgentRun, run);
+    // Open browser tabs only learn that it started.
+    this.hosts.emitToUser(next.userId, RealtimeEvent.AgentRun, { taskId: next.id });
   }
 
   /** Changes the status only if it is still what we read, so two updates cannot both win. */

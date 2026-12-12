@@ -192,6 +192,15 @@ describe('RealtimeGateway (Socket.IO)', () => {
     expect(await viewerGotDone).toEqual(sealed(channelId));
   });
 
+  it('tells the PC when the browser tab of a channel is gone', async () => {
+    const host = await signedInHost();
+    const viewer = await signedInViewer();
+    const channelId = await openChannel(viewer, host);
+    const closed = next(host, RealtimeEvent.E2eClosed);
+    viewer.disconnect();
+    expect(await closed).toEqual({ channelId });
+  });
+
   it("keeps other users out of a user's host and channels", async () => {
     const host = await signedInHost();
     const owner = await signedInViewer('token-a');
@@ -271,6 +280,32 @@ describe('RealtimeGateway (Socket.IO)', () => {
 
     await hostDropped;
     expect(await offline).toEqual({ hostId: HOST_ID });
+  });
+
+  it('disconnects the host and every browser tab when the account is deleted, and nobody else', async () => {
+    const host = await signedInHost();
+    const tabs = [await signedInViewer(), await signedInViewer()];
+    const other = await signedInViewer('token-b');
+    const dropped = Promise.all([host, ...tabs].map((s) => next(s, 'disconnect')));
+
+    events.accountDeleted(USER_A);
+
+    await dropped;
+    expect(other.connected).toBe(true);
+  });
+
+  it('reports a mode change only when the mode really changed', async () => {
+    const modes: string[] = [];
+    events.hostMode$.subscribe((e) => modes.push(e.mode));
+    const host = await signedInHost();
+    const beat = { cpu: 1, gpu: null, ram: 1 };
+
+    await send(host, RealtimeEvent.HostHeartbeat, { ...beat, mode: 'ai' });
+    await send(host, RealtimeEvent.ModeChanged, { mode: 'streaming' });
+    await send(host, RealtimeEvent.HostHeartbeat, { ...beat, mode: 'streaming' });
+    await send(host, RealtimeEvent.ModeChanged, { mode: 'ai' });
+
+    expect(modes).toEqual(['streaming', 'ai']);
   });
 
   it('replaces an older connection of the same host without reporting it offline', async () => {

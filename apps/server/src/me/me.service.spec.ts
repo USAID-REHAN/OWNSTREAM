@@ -3,6 +3,7 @@ import { DataSource, getMetadataArgsStorage } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { AuthCache } from '../auth/auth-cache.service';
 import { ALL_ENTITIES } from '../database/entities';
+import { DeviceEvents } from '../devices/device-events.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { MeService } from './me.service';
 import { USER_DATA_DELETE_STEPS } from './user-data-deletion';
@@ -14,6 +15,7 @@ describe('MeService', () => {
   let deleteUser: jest.Mock;
   let audit: { log: jest.Mock };
   let cache: { evictUser: jest.Mock };
+  let deviceEvents: { accountDeleted: jest.Mock };
   let service: MeService;
 
   beforeEach(() => {
@@ -36,7 +38,14 @@ describe('MeService', () => {
     const supabase = { admin: { auth: { admin: { deleteUser } } } } as unknown as SupabaseService;
     audit = { log: jest.fn() };
     cache = { evictUser: jest.fn() };
-    service = new MeService(supabase, dataSource, audit as unknown as AuditService, cache as unknown as AuthCache);
+    deviceEvents = { accountDeleted: jest.fn() };
+    service = new MeService(
+      supabase,
+      dataSource,
+      audit as unknown as AuditService,
+      cache as unknown as AuthCache,
+      deviceEvents as unknown as DeviceEvents,
+    );
   });
 
   describe('deleteAccount', () => {
@@ -49,6 +58,7 @@ describe('MeService', () => {
       }
       expect(deleteUser).toHaveBeenCalledWith('user-1');
       expect(cache.evictUser).toHaveBeenCalledWith('user-1');
+      expect(deviceEvents.accountDeleted).toHaveBeenCalledWith('user-1');
       expect(audit.log).toHaveBeenCalledWith(null, 'account.deleted', 'account', null, '203.0.113.7');
     });
 

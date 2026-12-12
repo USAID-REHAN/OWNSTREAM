@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Ip, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import type { IceServers } from '@ownstream/shared';
 import { Audited } from '../audit/audited.decorator';
 import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -27,6 +28,12 @@ export class SessionsController {
   @Get(':id')
   get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<SessionView> {
     return this.sessions.get(user.id, id);
+  }
+
+  /** For the player page: only the owner of a running session gets them, because TURN has a password. */
+  @Get(':id/ice-servers')
+  iceServers(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string): Promise<{ iceServers: IceServers }> {
+    return this.sessions.iceServersFor(user.id, id);
   }
 
   /** { "action": "end" } ends the session; { "note": "..." } adds a note. */

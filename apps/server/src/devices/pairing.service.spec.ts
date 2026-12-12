@@ -75,6 +75,14 @@ describe('PairingService', () => {
       expect(JSON.stringify(stored)).not.toContain(created.pairingSecret);
     });
 
+    it('gives a code that lasts five minutes (security checklist item 5)', async () => {
+      const before = Date.now();
+      const { expiresAt } = await service.createCode({ hostName: 'Laptop' });
+
+      expect(expiresAt.getTime() - before).toBeGreaterThanOrEqual(5 * 60_000);
+      expect(expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(5 * 60_000);
+    });
+
     it('tries a new code when one is already taken', async () => {
       codes.insert.mockRejectedValueOnce({ driverError: { code: '23505' } });
 

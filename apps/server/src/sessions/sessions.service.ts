@@ -12,6 +12,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
+  IceServers,
   RealtimeEvent,
   SessionApprovePayload,
   SessionEndPayload,
@@ -113,7 +114,8 @@ type Ender = 'user' | 'host' | 'server';
 export class SessionsService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('Sessions');
   private readonly events = new Subject<SessionEvent>();
-  private readonly iceServers: SessionReadyPayload['iceServers'];
+  /** Addresses that help the browser and the PC to find each other (bonus streaming). */
+  readonly iceServers: IceServers;
   private subscription?: Subscription;
   private timer: NodeJS.Timeout | null = null;
 
@@ -284,6 +286,17 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
     const session = await this.sessions.findOneBy({ id: sessionId, userId });
     if (!session || !OPEN.includes(session.status)) return false;
     return this.finish(session, 'ended', 'user', this.cancelNote(session));
+  }
+
+  /** The active session of this user, for WebRTC signalling. Null for anyone else's, or one that is not active. */
+  async findActive(userId: string, sessionId: string): Promise<{ id: string; hostDeviceId: string } | null> {
+    const session = await this.sessions.findOneBy({ id: sessionId, userId, status: 'active' });
+    return session ? { id: session.id, hostDeviceId: session.hostDeviceId } : null;
+  }
+
+  async iceServersFor(userId: string, sessionId: string): Promise<{ iceServers: IceServers }> {
+    if (!(await this.findActive(userId, sessionId))) throw new NotFoundException('Unknown session, or it is not active');
+    return { iceServers: this.iceServers };
   }
 
   /** Open sessions of a user, for the Telegram /status command. */

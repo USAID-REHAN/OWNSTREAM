@@ -10,6 +10,7 @@ import { DataSource } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { AuthCache } from '../auth/auth-cache.service';
 import type { AuthUser } from '../auth/auth-user';
+import { DeviceEvents } from '../devices/device-events.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { UpdateMeDto } from './dto/update-me.dto';
 import { USER_DATA_DELETE_STEPS } from './user-data-deletion';
@@ -57,6 +58,7 @@ export class MeService {
     private readonly dataSource: DataSource,
     private readonly audit: AuditService,
     private readonly authCache: AuthCache,
+    private readonly deviceEvents: DeviceEvents,
   ) {}
 
   async getProfile(user: AuthUser): Promise<MeResponse> {
@@ -107,6 +109,7 @@ export class MeService {
     }
 
     this.authCache.evictUser(user.id);
+    this.deviceEvents.accountDeleted(user.id);
     await this.audit.log(null, 'account.deleted', 'account', null, ip);
   }
 

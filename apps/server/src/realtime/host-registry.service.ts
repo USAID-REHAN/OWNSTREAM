@@ -61,6 +61,11 @@ export class HostRegistry {
     this.server?.to(userRoom(userId)).emit(event, payload);
   }
 
+  /** Closes every browser tab of a user (account deletion). */
+  disconnectUser(userId: string): void {
+    this.server?.in(userRoom(userId)).disconnectSockets(true);
+  }
+
   emitToSocket(socketId: string, event: string, payload: unknown): boolean {
     const socket = this.server?.sockets.get(socketId);
     if (!socket) return false;

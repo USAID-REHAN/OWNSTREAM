@@ -59,7 +59,7 @@ const dataOf = socketData;
 @WebSocketGateway({ namespace: REALTIME_NAMESPACE })
 export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy {
   private readonly logger = new Logger('Realtime');
-  private revokedSubscription?: Subscription;
+  private readonly subscriptions: Subscription[] = [];
 
   constructor(
     private readonly deviceAuth: DeviceAuthService,
@@ -76,11 +76,14 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
 
   afterInit(server: Namespace): void {
     this.registry.attach(server);
-    this.revokedSubscription = this.deviceEvents.revoked$.subscribe((event) => this.onDeviceRevoked(event));
+    this.subscriptions.push(
+      this.deviceEvents.revoked$.subscribe((event) => this.onDeviceRevoked(event)),
+      this.deviceEvents.accountDeleted$.subscribe(({ userId }) => this.onAccountDeleted(userId)),
+    );
   }
 
   onModuleDestroy(): void {
-    this.revokedSubscription?.unsubscribe();
+    this.subscriptions.forEach((s) => s.unsubscribe());
   }
 
   handleConnection(client: Socket): void {
@@ -92,9 +95,13 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   }
 
   async handleDisconnect(client: Socket): Promise<void> {
-    this.relay.dropForSocket(client.id);
+    const dropped = this.relay.dropForSocket(client.id);
     const identity = dataOf(client).identity;
-    if (identity?.kind !== 'host') return;
+    if (identity?.kind !== 'host') {
+      // The PC can stop writing an answer that nobody will read.
+      for (const { channelId, hostSocketId } of dropped) this.registry.emitToSocket(hostSocketId, RealtimeEvent.E2eClosed, { channelId });
+      return;
+    }
 
     // Only the host's current socket marks it offline; a socket replaced by a newer one does not.
     const connection = this.registry.unregister(identity.deviceId, client.id);
@@ -285,6 +292,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     this.registry.setMode(deviceId, mode);
     // Leaving AI mode drops every open encrypted chat channel (section 10.3).
     if (mode !== 'ai') this.relay.dropForHost(deviceId);
+    if (previous !== mode) this.deviceEvents.hostChangedMode({ deviceId, userId, mode });
     if (announce || previous !== mode) {
       this.registry.emitToUser(userId, RealtimeEvent.ModeChanged, { hostId: deviceId, mode });
     }
@@ -297,6 +305,11 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     this.relay.dropForHost(deviceId);
     host.socket.disconnect(true);
     this.registry.emitToUser(userId, RealtimeEvent.HostOffline, { hostId: deviceId });
+  }
+
+  private onAccountDeleted(userId: string): void {
+    for (const host of this.registry.onlineFor(userId)) this.onDeviceRevoked({ deviceId: host.deviceId, userId });
+    this.registry.disconnectUser(userId);
   }
 
   private checkHelloAllowed(client: Socket): RealtimeAck | null {

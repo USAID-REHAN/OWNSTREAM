@@ -54,6 +54,18 @@ describe('Ownstream API with two accounts', () => {
     await t.http.get(`/api/host/pairing-status/${code}`).set('X-Pairing-Secret', 'wrong').expect(404);
   });
 
+  it('lets a PC remove itself, and its token stops working at once', async () => {
+    const { code, pairingSecret } = (await t.http.post('/api/host/pairing-code').send({ hostName: 'Spare PC' }).expect(201)).body;
+    await t.http.post('/api/devices/pair').set(bearer(a)).send({ code }).expect(201);
+    const pickup = await t.http.get(`/api/host/pairing-status/${code}`).set('X-Pairing-Secret', pairingSecret).expect(200);
+    const token = { Authorization: `Device ${pickup.body.deviceToken}` };
+
+    await t.http.get('/api/host/device').set(token).expect(200).expect((res) => expect(res.body.name).toBe('Spare PC'));
+    await t.http.delete('/api/host/device').set('Authorization', 'Device made-up').expect(401);
+    await t.http.delete('/api/host/device').set(token).expect(204);
+    await t.http.get('/api/host/device').set(token).expect(401);
+  });
+
   it('refuses an expired pairing code (T04)', async () => {
     const created = await t.http.post('/api/host/pairing-code').send({ hostName: 'Old PC' }).expect(201);
     await t.db.query(`UPDATE pairing_codes SET expires_at = now() - interval '1 minute' WHERE code = $1`, [created.body.code]);

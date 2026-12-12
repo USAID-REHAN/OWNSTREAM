@@ -1,4 +1,4 @@
-import type { SessionReadyPayload } from '@ownstream/shared';
+import type { IceServers } from '@ownstream/shared';
 
 export interface IceSettings {
   STUN_URLS?: string;
@@ -8,8 +8,8 @@ export interface IceSettings {
 }
 
 /** STUN and TURN details sent with session:ready (used only by the bonus WebRTC stream). */
-export function iceServersFrom(settings: IceSettings): SessionReadyPayload['iceServers'] {
-  const servers: SessionReadyPayload['iceServers'] = [];
+export function iceServersFrom(settings: IceSettings): IceServers {
+  const servers: IceServers = [];
   const stun = (settings.STUN_URLS ?? '')
     .split(',')
     .map((url) => url.trim())
