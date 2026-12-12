@@ -53,7 +53,7 @@ describe('pairing', () => {
 
   it('keeps the same code through a failed status request', async () => {
     host = await startHost({ paired: false, prepare: ({ server }) => server.httpErrors.push({ path: '/api/host/pairing-status', status: 500 }) });
-    await until(() => pairing().problem !== null, 'the message about the server problem');
+    await until(() => host.events.some((e) => e.event === 'problem'), 'the message about the server problem');
     const { code } = pairing();
     await until(() => pairing().problem === null, 'the next good answer');
     host.server.claimCode(code!);

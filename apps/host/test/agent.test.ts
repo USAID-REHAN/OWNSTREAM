@@ -294,11 +294,12 @@ describe('agent tasks', () => {
 
   it('gives up a report the server does not want any more', async () => {
     host = await startHost();
-    host.ollama.script(useTool('list_files', {}), { text: 'ok' });
-    host.server.statusDelayMs = 0;
+    // The server closes the task while the model is still answering.
+    host.ollama.answer = () => {
+      task(id).status = 'failed';
+      return { text: 'ok' };
+    };
     const id = add();
-    await until(() => host.ollama.chats.length === 1, 'the first call');
-    task(id).status = 'failed';
     await until(() => host.server.sent('agent:finished').length === 4, 'three more tries');
     await sleep(150);
     expect(host.server.sent('agent:finished')).toHaveLength(4);

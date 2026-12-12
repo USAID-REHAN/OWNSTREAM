@@ -227,7 +227,7 @@ describe('game sessions', () => {
   });
 
   it('ends with the game when it was started directly, but not when only a launcher closed', async () => {
-    await start({ prepare: ({ store }) => store.allowProgram('exe', EXE) });
+    await start({ prepare: ({ store }) => store.allowProgram('exe', EXE), timings: { minRunMs: 800 } });
     const launcher = host.server.requestSession({ game: host.server.game('exe', EXE) });
     await becomes(launcher, 'active');
     host.system.exits[0](0);
@@ -237,7 +237,7 @@ describe('game sessions', () => {
 
     const game = host.server.requestSession({ game: host.server.game('exe', EXE) });
     await becomes(game, 'active');
-    await sleep(100);
+    await sleep(900);
     host.system.exits[1](0);
     await becomes(game, 'ended');
   });

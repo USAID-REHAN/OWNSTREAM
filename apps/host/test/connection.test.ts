@@ -22,7 +22,7 @@ describe('connection to the server', () => {
   it('comes back after the server closes the connection', async () => {
     host = await startHost();
     host.server.host!.disconnect(true);
-    await until(() => host.controller.state.server === 'offline', 'the host to notice');
+    await until(() => host.events.some((e) => e.event === 'disconnected'), 'the host to notice');
     await until(() => host.server.hellos === 2 && host.controller.state.server === 'connected', 'the second hello');
   });
 
