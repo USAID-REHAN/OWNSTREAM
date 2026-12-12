@@ -51,6 +51,15 @@ Add each entry yourself and push it from your own GitHub account.
 - No bugs found, so no bug reports were needed. The report screenshots go in the final zip.
 - Jira cards: SCRUM-59
 
+## Sat 12 Dec 2026
+
+- Website: login, register and password pages (SCRUM-71), devices and pairing (SCRUM-72), game library with RAWG search (SCRUM-73), stream profiles and session history (SCRUM-74), alerts, access rules and Telegram linking (SCRUM-75), settings and delete account (SCRUM-76).
+- Postman: the new requests for the PC's own unpair button and for the stream servers, 58 requests now.
+- User guide with pictures in `docs/USER_GUIDE.md` (SCRUM-94, the report is still open).
+- The Telegram commands `/status` and `/stop` came with SCRUM-54 and have unit tests (SCRUM-102).
+- Still to do by hand: Render and Supabase settings (SCRUM-87), the installer on a clean Windows user (SCRUM-84), a classmate's test (SCRUM-91), Pro mode and games (SCRUM-98, 103), the video and the rehearsals (SCRUM-95, 96).
+- Jira cards: SCRUM-71 to 76, 94, 102
+
 ## Deliverable 3 summary
 
 | Card | What |
