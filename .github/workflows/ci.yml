@@ -106,3 +106,5 @@ jobs:
           docker run -d --name web -p 4173:4173 -e VITE_API_URL=https://api.example.com ownstream-web:ci
           for i in $(seq 20); do curl -fs http://localhost:4173/env.js && break; sleep 1; done
           curl -fs http://localhost:4173/env.js | grep -q 'https://api.example.com'
+          # The page must hold the settings itself, so it works when a second request fails.
+          curl -fs http://localhost:4173/ | grep -q '<script>window.__OWNSTREAM_ENV__ = .*https://api.example.com'

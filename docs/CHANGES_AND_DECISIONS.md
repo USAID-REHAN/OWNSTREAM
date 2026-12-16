@@ -90,6 +90,7 @@ The calendar is still 14 weeks: Sprint 0, then six two-week sprints, then a fina
 - `src/lib/env.ts` reads `window.__OWNSTREAM_ENV__` first. In local `npm run dev` it falls back to `import.meta.env`.
 - The website image starts with `docker-entrypoint.sh`. This script writes `dist/env.js` from the container's environment variables, then runs `serve -s dist -l ${PORT:-4173}`.
 - `serve.json` marks `env.js` as `no-store` so browsers never cache old settings.
+- Since 16 December the script writes the same settings into `index.html` too, in place of the tag that loads `env.js`. Before that, one failed request for `env.js` showed "The website is not set up yet" on a website that was set up. `env.js` stays for the health check of Render.
 - One image now works locally, in CI and on Render. These values are public by design (the API URL and the Supabase anon key), so exposing them is safe. The service-role key stays on the server only.
 
 Related corrections:

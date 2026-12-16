@@ -1,5 +1,5 @@
 /**
- * Public settings of the website. In Docker they come from /env.js, which is written when the
+ * Public settings of the website. In Docker they stand in index.html, written there when the
  * container starts, so one built image works for every environment. With "npm run dev" they come from .env.
  */
 const KEYS = ['VITE_API_URL', 'VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY'] as const;
