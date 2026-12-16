@@ -24,6 +24,10 @@ const SETTLE_MS = 600;
 const WALK_MS = 2600;
 const SLOW_FRAME_MS = 45;
 const JUDGED_FRAMES = 40;
+/** A very slow card is judged after this long, because 40 of its frames would take a minute. */
+const JUDGED_MS = 2_000;
+/** Drawing on the processor. Chrome on Linux does not call that a "major performance caveat". */
+const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 const WHITE = new T.Color('#fff');
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -107,7 +111,10 @@ export class Stage {
   constructor(private readonly options: StageOptions) {
     const { canvas, theme, mode, view, effects } = options;
     const context = canvas.getContext('webgl2', { antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
-    if (!context) throw new Error('No graphics for the 3D scene');
+    const info = context?.getExtension('WEBGL_debug_renderer_info');
+    if (!context || SOFTWARE.test(String(context.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : context.RENDERER)))) {
+      throw new Error('No graphics for the 3D scene');
+    }
     this.renderer = new T.WebGLRenderer({ canvas, context });
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -293,8 +300,9 @@ export class Stage {
   private judgeSpeed(passed: number): void {
     if (!this.moves || (this.options.framesPerSecond ?? 60) < 60) return;
     this.slowness.push(passed);
-    if (this.slowness.length < JUDGED_FRAMES) return;
-    const middle = this.slowness.sort((a, b) => a - b)[JUDGED_FRAMES / 2];
+    const count = this.slowness.length;
+    if (count < JUDGED_FRAMES && (count < 5 || this.slowness.reduce((sum, ms) => sum + ms, 0) < JUDGED_MS)) return;
+    const middle = this.slowness.sort((a, b) => a - b)[Math.floor(count / 2)];
     this.slowness = [];
     if (middle < SLOW_FRAME_MS) return;
     if (this.pixelRatio > 1) {
