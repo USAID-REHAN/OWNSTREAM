@@ -7,6 +7,8 @@ export interface OllamaView {
   /** The model the app suggests and downloads. */
   model: string;
   modelInstalled: boolean;
+  /** Every model on this PC. */
+  installed: string[];
   download: { percent: number | null } | null;
   problem: string | null;
 }
@@ -21,15 +23,21 @@ export class OllamaService {
 
   constructor(
     private readonly client: OllamaClient,
-    private readonly defaultModel: string,
+    private defaultModel: string,
     private readonly events: { onChange: () => void; log: (text: string) => void },
     private readonly isInstalled: () => boolean = ollamaIsInstalled,
   ) {
-    this.current = { state: 'checking', model: defaultModel, modelInstalled: false, download: null, problem: null };
+    this.current = { state: 'checking', model: defaultModel, modelInstalled: false, installed: [], download: null, problem: null };
   }
 
   get view(): OllamaView {
     return this.current;
+  }
+
+  /** The person at the PC chose another model on the Settings page. */
+  useModel(model: string): void {
+    this.defaultModel = model;
+    this.update({ model, modelInstalled: hasModel(this.current.installed, model), problem: null });
   }
 
   noteUsed(model: string): void {
@@ -40,9 +48,9 @@ export class OllamaService {
   async refresh(): Promise<void> {
     try {
       const [installed, loaded] = await Promise.all([this.client.models(), this.client.loaded().catch(() => [])]);
-      this.update({ state: loaded.length > 0 ? 'loaded' : 'ready', modelInstalled: hasModel(installed, this.defaultModel) });
+      this.update({ state: loaded.length > 0 ? 'loaded' : 'ready', modelInstalled: hasModel(installed, this.defaultModel), installed: installed.slice(0, 100) });
     } catch {
-      this.update({ state: this.isInstalled() ? 'not_running' : 'not_installed', modelInstalled: false });
+      this.update({ state: this.isInstalled() ? 'not_running' : 'not_installed', modelInstalled: false, installed: [] });
     }
   }
 
@@ -67,16 +75,17 @@ export class OllamaService {
   async downloadModel(): Promise<void> {
     if (this.pull) return;
     const pull = (this.pull = new AbortController());
+    const model = this.defaultModel;
     this.update({ download: { percent: null }, problem: null });
-    this.events.log(`Downloading the model ${this.defaultModel}`);
+    this.events.log(`Downloading the model ${model}`);
     try {
-      await this.client.pull(this.defaultModel, (percent) => this.update({ download: { percent } }), pull.signal);
+      await this.client.pull(model, (percent) => this.update({ download: { percent } }), pull.signal);
       this.update({ download: null });
-      this.events.log(`The model ${this.defaultModel} is ready`);
+      this.events.log(`The model ${model} is ready`);
     } catch (err) {
       const problem = pull.signal.aborted ? null : `The download failed. ${(err as Error).message}`;
       this.update({ download: null, problem });
-      if (problem) this.events.log(`The model ${this.defaultModel} could not be downloaded`);
+      if (problem) this.events.log(`The model ${model} could not be downloaded`);
     }
     this.pull = null;
     await this.refresh();

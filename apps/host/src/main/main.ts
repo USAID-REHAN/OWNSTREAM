@@ -1,10 +1,12 @@
-import { app, dialog, Notification, powerMonitor, shell } from 'electron';
+import { app, dialog, Notification, powerMonitor, powerSaveBlocker, shell } from 'electron';
 import { existsSync } from 'node:fs';
 import { hostname, version as osVersion } from 'node:os';
 import { join } from 'node:path';
-import { HostConfig, loadConfig } from '../core/config';
+import { HostConfig, loadConfig, PRODUCTION_SERVER_URL } from '../core/config';
+import { CoverCache } from '../core/games/covers';
+import { findGames, gameFromFile, placesOnThisPc } from '../core/games/game-finder';
 import { HostController } from '../core/host-controller';
-import type { HostCommand } from '../core/host-state';
+import type { HostCommand, HostState } from '../core/host-state';
 import { nodeSystemActions, SystemActions } from '../core/launcher';
 import { StatsReader } from '../core/stats';
 import { SqliteStore } from '../core/store';
@@ -13,10 +15,12 @@ import { createStreamEngine } from '../stream/stream-engine';
 import { SafeStorageVault } from './safe-storage-vault';
 import { HostTray } from './tray';
 import { HostWindow } from './window';
-import type { ShellAction } from './window-api';
+import type { HostAnswers, HostQuery, ShellAction } from './window-api';
 
 const APP_ID = 'pk.edu.au.ownstream.host';
 const OLLAMA_DOWNLOAD_PAGE = 'https://ollama.com/download';
+const WEBSITE = 'https://ownstream-7v2p.onrender.com';
+const DEVELOPMENT_WEBSITE = 'http://localhost:5173';
 /** Windows starts the app with this after a login, so it goes straight to the tray. */
 const HIDDEN = '--hidden';
 const QUIT_MS = 5_000;
@@ -59,10 +63,11 @@ async function run(config: HostConfig): Promise<void> {
       if (stopping) return;
       window.update();
       tray.update(state);
+      keepAwake(state);
     },
     onAttention: (approval) => {
       window.demandAttention();
-      notify(approval.title, approval.message);
+      if (controller.state.preferences.notifications) notify(approval.title, approval.message);
     },
   });
 
@@ -71,6 +76,8 @@ async function run(config: HostConfig): Promise<void> {
     state: () => ({ ...controller.state, version: app.getVersion(), startWithWindows: startsWithWindows() }),
     command,
     shell: doShellAction,
+    ask: answer,
+    closed: () => app.quit(),
   });
   const open = () => {
     window.show();
@@ -87,19 +94,57 @@ async function run(config: HostConfig): Promise<void> {
 
   async function doShellAction(action: ShellAction): Promise<string | null> {
     switch (action.action) {
-      case 'minimise':
-        window.hide();
-        return null;
       case 'get_ollama':
         await shell.openExternal(OLLAMA_DOWNLOAD_PAGE);
         return null;
       case 'open_scripts':
         return (await shell.openPath(controller.scripts.folder)) || null;
+      case 'open_data':
+        return (await shell.openPath(config.dataDir)) || null;
+      case 'open_website':
+        await shell.openExternal(config.serverUrl === PRODUCTION_SERVER_URL ? WEBSITE : DEVELOPMENT_WEBSITE);
+        return null;
       case 'start_with_windows':
         if (!app.isPackaged) return 'This works only in the installed app';
         app.setLoginItemSettings({ openAtLogin: action.enabled, args: [HIDDEN] });
         window.update();
         return null;
+    }
+  }
+
+  const covers = new CoverCache(join(config.dataDir, 'covers'));
+  const readGameFile = (path: string) => gameFromFile(path, (file) => shell.readShortcutLink(file));
+
+  async function answer(query: HostQuery): Promise<HostAnswers[HostQuery['ask']]> {
+    switch (query.ask) {
+      case 'find_games':
+        return findGames(await placesOnThisPc(controller.state.preferences.gameFolders));
+      case 'choose_game': {
+        const filters = [{ name: 'Games and shortcuts', extensions: ['exe', 'lnk', 'url', 'bat', 'cmd'] }];
+        // Otherwise Windows gives the program behind a shortcut, without its name and its options.
+        const path = await window.choose({ title: 'Choose a game', properties: ['openFile', 'noResolveAliases', 'dontAddToRecent'], filters });
+        return path && readGameFile(path);
+      }
+      case 'choose_folder':
+        return window.choose({ title: 'Choose a folder with games', properties: ['openDirectory'] });
+      case 'read_file':
+        return readGameFile(query.path);
+      case 'search':
+        return controller.library.search(query.text);
+      case 'cover':
+        return covers.get(query.url);
+    }
+  }
+
+  let blocker: number | null = null;
+  /** Keeps Windows from sleeping while the website can reach this PC, when the person wants that. */
+  function keepAwake({ preferences, server }: HostState): void {
+    const wanted = preferences.keepAwake && server === 'connected';
+    if (wanted === (blocker !== null)) return;
+    if (blocker === null) blocker = powerSaveBlocker.start('prevent-app-suspension');
+    else {
+      powerSaveBlocker.stop(blocker);
+      blocker = null;
     }
   }
 
@@ -131,6 +176,7 @@ async function run(config: HostConfig): Promise<void> {
 
   await controller.start();
   tray.update(controller.state);
+  keepAwake(controller.state);
   if (!process.argv.includes(HIDDEN)) window.show();
 }
 

@@ -9,6 +9,7 @@ import { ChannelManager } from './channels';
 import { ChatService } from './chat';
 import type { HostConfig } from './config';
 import { ConnectionStatus, ServerConnection } from './connection';
+import { GameLibrary } from './games/library';
 import type { HostCommand, HostEvent, HostState, ServerStatus } from './host-state';
 import { Launcher, SystemActions } from './launcher';
 import { ModeMachine } from './mode-machine';
@@ -16,10 +17,11 @@ import { OllamaClient } from './ollama';
 import { OllamaService } from './ollama-service';
 import { Outbox } from './outbox';
 import { PairingFlow } from './pairing';
+import { Preferences, readPreferences, savePreferences } from './preferences';
 import { parseConversationId, parseMode } from './payloads';
 import { ApiError, DeviceInfo, ServerApi } from './server-api';
 import { SessionManager } from './sessions';
-import type { StatsSource } from './stats';
+import type { StatsSource, SystemStats } from './stats';
 import type { HostStore } from './store';
 import { noStreamEngine, StreamEngineFactory } from './stream-engine';
 import type { TokenVault } from './token-vault';
@@ -64,7 +66,7 @@ export interface HostControllerDeps {
 
 const PAUSED = 'paused';
 const DEVICE = 'device';
-const STREAMING_MESSAGE = 'The PC switched to streaming mode';
+const STREAMING_MESSAGE = 'The PC switched to Play mode';
 const PAUSED_MESSAGE = 'Sharing was paused on the PC';
 /** Saying goodbye to the server must not hold up the person who pressed Pause or Quit. */
 const GOODBYE_MS = 4_000;
@@ -75,6 +77,7 @@ const GOODBYE_MS = 4_000;
  */
 export class HostController {
   readonly scripts: ScriptLibrary;
+  readonly library: GameLibrary;
   private readonly store: HostStore;
   private readonly activity: ActivityLog;
   private readonly api: ServerApi;
@@ -97,6 +100,8 @@ export class HostController {
   private slow = false;
   private connectionStatus: ConnectionStatus = 'stopped';
   private device: DeviceInfo;
+  private preferences: Preferences;
+  private readings: SystemStats | null = null;
   private notice: string | null = null;
   private connectedWaiters: (() => void)[] = [];
   private changeQueued = false;
@@ -109,6 +114,7 @@ export class HostController {
     this.store = store;
     this.paused = store.setting(PAUSED) === '1';
     this.device = readDevice(store.setting(DEVICE)) ?? { name: deps.hostName, ownerName: null };
+    this.preferences = readPreferences(store);
     const changed = () => this.changed();
     const log = (text: string) => this.activity.add(text);
 
@@ -122,7 +128,7 @@ export class HostController {
         serverUrl: config.serverUrl,
         // A heartbeat that still says "ai" while the PC is leaving would bring the next queued task here.
         mode: () => (this.leaving ? 'streaming' : this.modes.current),
-        stats: () => deps.stats.read(),
+        stats: () => this.readStats(),
         retryDelaysMs: timings.retryDelaysMs,
         heartbeatMs: timings.heartbeatMs,
         ackTimeoutMs: timings.ackTimeoutMs,
@@ -160,7 +166,7 @@ export class HostController {
     const ollamaClient = new OllamaClient(config.ollamaUrl);
     this.ollama = new OllamaService(
       ollamaClient,
-      config.defaultModel,
+      this.model,
       {
         onChange: () => {
           this.emit({ event: 'ollama', state: this.ollama.view.state, modelInstalled: this.ollama.view.modelInstalled });
@@ -199,10 +205,10 @@ export class HostController {
       channels: this.channels,
       approvals: this.approvals,
       outbox: this.outbox,
-      model: config.defaultModel,
+      model: () => this.model,
       send,
       whenConnected: (signal) => this.whenConnected(signal),
-      refusal: () => this.chatRefusal(),
+      refusal: () => (this.preferences.agent ? this.chatRefusal() : 'Agent tasks are turned off on the PC'),
       openWorkspace: (folder) => Workspace.open(folder, [config.dataDir], deps.checkWorkspace ?? workspaceFolderError),
       onModelUsed,
       onStatus: (taskId, status, summary) => this.emit({ event: 'agent', taskId, status, summary }),
@@ -216,18 +222,29 @@ export class HostController {
       emit: (event: string, payload: object) => void send(event, payload),
       endSession: (reason) => void this.sessions.end(reason),
     });
+    const launcher = new Launcher(deps.system);
+    this.library = new GameLibrary({
+      api: this.api,
+      store,
+      token: () => this.token,
+      needsPermission: (game) => launcher.needsPermission(game),
+      onChange: changed,
+      log,
+    });
     this.sessions = new SessionManager({
       store,
       approvals: this.approvals,
-      launcher: new Launcher(deps.system),
+      launcher,
       engine,
       outbox: this.outbox,
       send,
       refusal: () => {
         if (this.paused) return 'Sharing is paused on the PC';
-        return this.modes.is('streaming') ? null : 'Switch the PC to streaming mode first';
+        return this.modes.is('streaming') ? null : 'Switch the PC to Play mode first';
       },
       idleSeconds: deps.idleSeconds,
+      askAlways: () => this.preferences.askEverySession,
+      idleLimit: () => this.preferences.idleMinutes,
       onStatus: (sessionId, status, reason) => this.emit({ event: 'session', sessionId, status, reason }),
       onChange: changed,
       log,
@@ -236,12 +253,15 @@ export class HostController {
       idleCheckMs: timings.idleCheckMs,
     });
 
-    this.modes = new ModeMachine({
-      leaveAi: () => this.leaveAi(),
-      leaveStreaming: async () => void (await atMost(GOODBYE_MS, this.sessions.end('the PC switched to AI mode'))),
-      announce: (mode, didChange) => this.announceMode(mode, didChange),
-      onChange: changed,
-    });
+    this.modes = new ModeMachine(
+      {
+        leaveAi: () => this.leaveAi(),
+        leaveStreaming: async () => void (await atMost(GOODBYE_MS, this.sessions.end('the PC switched to AI mode'))),
+        announce: (mode, didChange) => this.announceMode(mode, didChange),
+        onChange: changed,
+      },
+      startMode(this.preferences),
+    );
   }
 
   // ---- For the shells -----------------------------------------------------------------------------
@@ -291,6 +311,9 @@ export class HostController {
       session: this.sessions.view,
       agent: this.agent.view,
       programs: this.store.allowedPrograms(),
+      library: this.library.view,
+      readings: this.readings,
+      preferences: this.preferences,
       activity: this.activity.list(),
     };
   }
@@ -323,6 +346,22 @@ export class HostController {
         this.store.forgetProgram(command.id);
         this.changed();
         return null;
+      case 'refresh_games':
+        await this.library.refresh();
+        return this.library.view.problem;
+      case 'add_game':
+        return this.library.add(command.game);
+      case 'change_game':
+        return this.library.change(command.id, command.change);
+      case 'remove_game':
+        return this.library.remove(command.id);
+      case 'clear_activity':
+        this.activity.clear();
+        this.changed();
+        return null;
+      case 'set':
+        this.prefer(command.preferences);
+        return null;
     }
   }
 
@@ -335,7 +374,9 @@ export class HostController {
   wake(): void {
     this.connection.wake();
     void this.ollama.refresh();
-    if (this.connection.connected) void this.refreshDevice();
+    if (!this.connection.connected) return;
+    void this.refreshDevice();
+    void this.library.refresh();
   }
 
   // ---- Pairing ------------------------------------------------------------------------------------
@@ -400,6 +441,7 @@ export class HostController {
     await atMost(GOODBYE_MS, this.agent.stopAll(message));
     this.outbox.clear();
     this.store.clearAccountData();
+    this.library.clear();
     this.store.setSetting(DEVICE, null);
     this.device = { name: this.deps.hostName, ownerName: null };
     this.setPaused(false);
@@ -420,6 +462,7 @@ export class HostController {
     this.outbox.flush();
     this.connectedWaiters.splice(0).forEach((resolve) => resolve());
     void this.refreshDevice();
+    void this.library.refresh();
     this.changed();
   }
 
@@ -495,14 +538,14 @@ export class HostController {
 
   private chatRefusal(): string | null {
     if (this.paused) return 'Sharing is paused on the PC';
-    return this.modes.is('ai') ? null : 'The PC is in streaming mode';
+    return this.modes.is('ai') ? null : 'The PC is in Play mode';
   }
 
   private async leaveAi(): Promise<void> {
     // The server sends the next queued task as soon as one is reported as finished. The report therefore
     // waits until the server knows about the new mode, or every waiting task would fail one by one.
     this.outbox.hold();
-    const stopped = [this.chat.cancelAll(STREAMING_MESSAGE), this.agent.stopAll('Stopped: the PC switched to streaming mode')];
+    const stopped = [this.chat.cancelAll(STREAMING_MESSAGE), this.agent.stopAll('Stopped: the PC switched to Play mode')];
     await atMost(GOODBYE_MS, Promise.all(stopped));
     this.channels.dropAll();
     await this.ollama.unloadAll();
@@ -510,12 +553,13 @@ export class HostController {
 
   private async announceMode(mode: AppMode, changed: boolean): Promise<void> {
     if (changed) {
-      this.activity.add(mode === 'ai' ? 'Switched to AI mode' : 'Switched to streaming mode');
+      this.activity.add(mode === 'ai' ? 'Switched to AI mode' : 'Switched to Play mode');
       this.emit({ event: 'mode', mode });
     }
     await this.connection.send(RealtimeEvent.ModeChanged, { mode });
     this.outbox.release();
-    if (changed && mode === 'ai') void this.ollama.preload();
+    if (changed) this.prefer({ lastMode: mode });
+    if (changed && mode === 'ai' && this.preferences.preloadModel) void this.ollama.preload();
   }
 
   // ---- Pause --------------------------------------------------------------------------------------
@@ -568,6 +612,27 @@ export class HostController {
     this.store.setSetting(PAUSED, paused ? '1' : null);
   }
 
+  // ---- Preferences --------------------------------------------------------------------------------
+
+  /** The model for agent tasks, and the one that is loaded after a game. */
+  private get model(): string {
+    return this.preferences.model ?? this.deps.config.defaultModel;
+  }
+
+  private prefer(change: Partial<Preferences>): void {
+    const before = this.model;
+    this.preferences = { ...this.preferences, ...change };
+    savePreferences(this.store, this.preferences);
+    if (this.model !== before) this.ollama.useModel(this.model);
+    this.changed();
+  }
+
+  private async readStats(): Promise<SystemStats> {
+    this.readings = await this.deps.stats.read();
+    this.changed();
+    return this.readings;
+  }
+
   // ---- State --------------------------------------------------------------------------------------
 
   private serverStatus(): ServerStatus {
@@ -603,6 +668,10 @@ export class HostController {
       if (!this.stopped) this.deps.onChange?.(this.state);
     });
   }
+}
+
+function startMode({ startMode, lastMode }: Preferences): AppMode {
+  return startMode === 'last' ? lastMode : startMode;
 }
 
 function readDevice(json: string | null): DeviceInfo | null {

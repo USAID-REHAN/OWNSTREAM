@@ -30,6 +30,17 @@ type Handler = (body: any) => RealtimeAck | Promise<RealtimeAck>;
 const ok = (data: object = {}): RealtimeAck => ({ ok: true, ...data });
 const fail = (error: string): RealtimeAck => ({ ok: false, error });
 
+/** A game as the server sends it to the host app. */
+export interface SavedGame {
+  id: string;
+  title: string;
+  coverUrl: string | null;
+  genres: string[];
+  released: string | null;
+  launch: string;
+  launchTarget: string | null;
+}
+
 /**
  * A small copy of the real server: the same events, acknowledgements, status rules and relay, without a
  * database. It keeps everything the host sent, so tests can check that nothing readable left the PC.
@@ -299,6 +310,9 @@ export class FakeServer {
 
   // ---- REST -------------------------------------------------------------------------------------------
 
+  readonly games: SavedGame[] = [];
+  searchResults: object[] = [];
+
   private async handleHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const path = req.url ?? '';
     if (!path.startsWith('/api/')) return;
@@ -339,7 +353,26 @@ export class FakeServer {
       }
       return json(res, 200, { id: this.hostId, name: 'Gaming laptop at home', ownerName: this.ownerName });
     }
+    if (path.startsWith('/api/host/games')) return this.handleGames(req, res, path, Buffer.concat(parts).toString());
     return json(res, 404, { message: 'Not found' });
+  }
+
+  private handleGames(req: IncomingMessage, res: ServerResponse, path: string, text: string): void {
+    if (req.headers.authorization !== `Device ${this.token}`) return json(res, 401, { message: 'Unknown or unpaired device' });
+    if (path.startsWith('/api/host/games/search')) return json(res, 200, { results: this.searchResults });
+    const body = JSON.parse(text || '{}') as Partial<SavedGame>;
+    if (req.method === 'GET') return json(res, 200, { games: this.games });
+    if (req.method === 'POST') {
+      if (this.games.some((game) => game.title === body.title)) return json(res, 409, { message: `This is already in your library as ${body.title}` });
+      const game: SavedGame = { id: randomUUID(), title: 'Untitled', coverUrl: null, genres: ['Action'], released: '2020-09-25', launch: 'exe', launchTarget: null, ...body };
+      this.games.push(game);
+      return json(res, 201, game);
+    }
+    const index = this.games.findIndex((game) => path.endsWith(game.id));
+    if (index < 0) return json(res, 404, { message: 'Game not found' });
+    if (req.method === 'PATCH') return json(res, 200, Object.assign(this.games[index], body));
+    this.games.splice(index, 1);
+    res.writeHead(204).end();
   }
 }
 

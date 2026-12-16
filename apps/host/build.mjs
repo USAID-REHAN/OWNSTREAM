@@ -9,7 +9,12 @@ const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const common = {
   bundle: true,
   absWorkingDir: here('.'),
-  alias: { '@ownstream/shared': here('../../packages/shared/src/index.ts') },
+  alias: {
+    '@ownstream/shared': here('../../packages/shared/src/index.ts'),
+    '@ownstream/look/stage': here('../../packages/look/src/scene/stage.ts'),
+    '@ownstream/look/look.css': here('../../packages/look/src/look.css'),
+    '@ownstream/look': here('../../packages/look/src/index.ts'),
+  },
   logLevel: 'warning',
   sourcemap: 'linked',
   target: 'es2023',
@@ -32,10 +37,12 @@ await Promise.all([
   build({ ...node, entryPoints: ['src/main/preload.ts'], outfile: 'dist/preload.js' }),
   build({ ...node, entryPoints: ['src/headless.ts'], outfile: 'dist/headless.js' }),
   build({ ...node, entryPoints: ['src/headless-stream.ts'], outfile: 'dist/headless-stream.js' }),
-  build({ ...common, platform: 'browser', format: 'iife', entryPoints: ['src/renderer/renderer.ts'], outfile: 'dist/renderer/renderer.js' }),
+  // The 3D scene makes this file big, so it is minified; the app reads it from the disk.
+  build({ ...common, platform: 'browser', format: 'iife', minify: true, entryPoints: ['src/renderer/renderer.ts'], outfile: 'dist/renderer/renderer.js' }),
+  // The page loads nothing from the internet, so the font comes with the app.
+  build({ ...common, entryPoints: ['src/renderer/styles.css'], outfile: 'dist/renderer/styles.css', loader: { '.woff2': 'file' }, assetNames: '[name]' }),
   build({ ...node, entryPoints: ['src/stream/stream-preload.ts'], outfile: 'dist/stream/stream-preload.js' }),
   build({ ...common, platform: 'browser', format: 'iife', entryPoints: ['src/stream/stream-window.ts'], outfile: 'dist/stream/stream-window.js' }),
   cp(here('src/stream/stream.html'), here('dist/stream/stream.html')),
   cp(here('src/renderer/index.html'), here('dist/renderer/index.html')),
-  cp(here('src/renderer/styles.css'), here('dist/renderer/styles.css')),
 ]);

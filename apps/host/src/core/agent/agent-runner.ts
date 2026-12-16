@@ -47,7 +47,8 @@ export interface AgentRunnerDeps {
   channels: Pick<ChannelManager, 'broadcast' | 'sendSealed'>;
   approvals: ApprovalDesk;
   outbox: Outbox;
-  model: string;
+  /** Read at the start of every task, because the person at the PC can choose another one. */
+  model: () => string;
   send: (event: string, payload: unknown) => Promise<RealtimeAck>;
   /** Resolves when there is a signed-in connection, or when the signal is aborted. */
   whenConnected: (signal: AbortSignal) => Promise<void>;
@@ -184,14 +185,15 @@ export class AgentRunner {
       { role: 'system', content: systemPrompt(payload) },
       { role: 'user', content: payload.instruction },
     ];
-    this.deps.onModelUsed(this.deps.model);
+    const model = this.deps.model();
+    this.deps.onModelUsed(model);
 
     let reminded = false;
     for (;;) {
       const stepsLeft = payload.maxSteps - task.steps;
       shorten(messages);
       const reply = await this.deps.ollama.chatOnce({
-        model: this.deps.model,
+        model,
         messages,
         tools: stepsLeft > 0 ? tools : [],
         options: { temperature: 0.2, num_ctx: AGENT_CONTEXT_TOKENS },

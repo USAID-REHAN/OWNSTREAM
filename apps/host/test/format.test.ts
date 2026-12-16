@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clock, countdown, grouped, showDirectionMarks } from '../src/renderer/format';
+import { clock, countdown, grouped, sameTitle, showDirectionMarks } from '../src/renderer/format';
 
 describe('texts in the window', () => {
   it('count down to zero and not further', () => {
@@ -22,5 +22,12 @@ describe('texts in the window', () => {
 
   it('split a code in two halves', () => {
     expect(grouped('482913')).toBe('482 913');
+  });
+
+  it('know the same game under a slightly different name', () => {
+    expect(sameTitle('Mafia: Definitive Edition', 'MAFIA  Definitive Edition™')).toBe(true);
+    expect(sameTitle('Pokémon', 'Pokemon')).toBe(true);
+    expect(sameTitle('Mafia', 'Mafia II')).toBe(false);
+    expect(sameTitle('', '!')).toBe(false);
   });
 });

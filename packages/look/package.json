@@ -1,0 +1,18 @@
+{
+  "name": "@ownstream/look",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The look that the website and the host app share: colours, font, basic controls and the 3D scene",
+  "scripts": {
+    "lint": "tsc -p tsconfig.json && eslint src"
+  },
+  "dependencies": {
+    "@fontsource-variable/mona-sans": "^5.3.1",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -83,6 +83,34 @@ export class ServerApi {
     await this.request('DELETE', '/api/host/device', { headers: { Authorization: `Device ${token}` } });
   }
 
+  // The answers are checked where they are used, in games/library.ts.
+
+  async games(token: string): Promise<unknown[]> {
+    return listIn((await this.request('GET', '/api/host/games', { headers: { Authorization: `Device ${token}` } })).body.games);
+  }
+
+  async searchGames(token: string, text: string): Promise<unknown[]> {
+    const path = `/api/host/games/search?q=${encodeURIComponent(text)}`;
+    return listIn((await this.request('GET', path, { headers: { Authorization: `Device ${token}` } })).body.results);
+  }
+
+  addGame(token: string, game: object): Promise<unknown> {
+    return this.sendGame('POST', '/api/host/games', token, game);
+  }
+
+  changeGame(token: string, id: string, change: object): Promise<unknown> {
+    return this.sendGame('PATCH', `/api/host/games/${encodeURIComponent(id)}`, token, change);
+  }
+
+  async removeGame(token: string, id: string): Promise<void> {
+    await this.request('DELETE', `/api/host/games/${encodeURIComponent(id)}`, { headers: { Authorization: `Device ${token}` } });
+  }
+
+  private async sendGame(method: string, path: string, token: string, game: object): Promise<unknown> {
+    const headers = { Authorization: `Device ${token}`, 'Content-Type': 'application/json' };
+    return (await this.request(method, path, { headers, body: JSON.stringify(game) })).body;
+  }
+
   private async request(
     method: string,
     path: string,
@@ -114,6 +142,8 @@ export class ServerApi {
     if (--this.slowRequests === 0) this.options.onSlow?.(false);
   }
 }
+
+const listIn = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
 function readJson(text: string): Json {
   try {

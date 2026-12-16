@@ -26,3 +26,9 @@ export function showDirectionMarks(text: string): string {
 export function grouped(code: string): string {
   return code.replace(/^(\d{3})(\d{3})$/, '$1 $2');
 }
+
+/** True for "Mafia II" and "MAFIA II™": the same letters and digits, whatever is between them. */
+export function sameTitle(a: string, b: string): boolean {
+  const key = (title: string) => title.normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  return key(a) !== '' && key(a) === key(b);
+}

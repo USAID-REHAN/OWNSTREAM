@@ -22,6 +22,11 @@ export class ActivityLog {
     this.onAdd(entry);
   }
 
+  clear(): void {
+    this.store.clearActivity();
+    this.entries = [];
+  }
+
   /** Newest first. */
   list(): readonly ActivityEntry[] {
     return this.entries;

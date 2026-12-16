@@ -14,7 +14,9 @@
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
     "paths": {
-      "@ownstream/shared": ["../../packages/shared/src/index.ts"]
+      "@ownstream/shared": ["../../packages/shared/src/index.ts"],
+      "@ownstream/look": ["../../packages/look/src/index.ts"],
+      "@ownstream/look/stage": ["../../packages/look/src/scene/stage.ts"]
     }
   },
   "include": ["src", "test", "vitest.config.mts"]

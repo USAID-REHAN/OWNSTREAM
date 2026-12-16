@@ -1,8 +1,10 @@
 import type { AppMode } from '@ownstream/shared';
 import type { AgentView } from './agent/agent-runner';
 import type { ApprovalKind, ApprovalResult, ApprovalView } from './approvals';
+import { GameChange, LibraryView, NewGame, parseGameChange, parseNewGame } from './games/library';
 import type { OllamaView } from './ollama-service';
 import type { PairingView } from './pairing';
+import { parsePreferences, Preferences } from './preferences';
 import type { SessionView } from './sessions';
 import type { ActivityEntry, AllowedProgram } from './store';
 
@@ -24,6 +26,10 @@ export interface HostState {
   session: SessionView | null;
   agent: AgentView | null;
   programs: AllowedProgram[];
+  library: LibraryView;
+  /** The last readings of this PC in percent, or null before the first one. */
+  readings: { cpu: number; gpu: number | null; ram: number } | null;
+  preferences: Preferences;
   activity: readonly ActivityEntry[];
 }
 
@@ -31,19 +37,38 @@ export interface HostState {
 export type HostCommand =
   | { cmd: 'mode'; mode: AppMode }
   | { cmd: 'approve' | 'reject'; id: string }
-  | { cmd: 'pause' | 'resume' | 'end_session' | 'unpair' | 'new_code' | 'download_model' }
+  | { cmd: 'pause' | 'resume' | 'end_session' | 'unpair' | 'new_code' | 'download_model' | 'refresh_games' | 'clear_activity' }
+  | { cmd: 'add_game'; game: NewGame }
+  | { cmd: 'change_game'; id: string; change: GameChange }
+  | { cmd: 'remove_game'; id: string }
+  | { cmd: 'set'; preferences: Partial<Preferences> }
   | { cmd: 'forget_program'; id: number };
+
+const isId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
 
 /** Returns a clean copy, or null when the command is not one of the list. */
 export function parseCommand(value: unknown): HostCommand | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { cmd, mode, id } = value as Record<string, unknown>;
+  const { cmd, mode, id, game: newGame, change: gameChange, preferences: chosen } = value as Record<string, unknown>;
   switch (cmd) {
     case 'mode':
       return mode === 'ai' || mode === 'streaming' ? { cmd, mode } : null;
     case 'approve':
     case 'reject':
-      return typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id) ? { cmd, id } : null;
+    case 'remove_game':
+      return isId(id) ? { cmd, id } : null;
+    case 'add_game': {
+      const game = parseNewGame(newGame);
+      return game && { cmd, game };
+    }
+    case 'change_game': {
+      const change = parseGameChange(gameChange);
+      return isId(id) && change ? { cmd, id, change } : null;
+    }
+    case 'set': {
+      const preferences = parsePreferences(chosen);
+      return preferences && { cmd, preferences };
+    }
     case 'forget_program':
       return typeof id === 'number' && Number.isInteger(id) ? { cmd, id } : null;
     case 'pause':
@@ -52,6 +77,8 @@ export function parseCommand(value: unknown): HostCommand | null {
     case 'unpair':
     case 'new_code':
     case 'download_model':
+    case 'refresh_games':
+    case 'clear_activity':
       return { cmd };
     default:
       return null;

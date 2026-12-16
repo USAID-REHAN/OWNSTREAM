@@ -15,11 +15,13 @@ export interface ModeSteps {
  * not fit in one laptop graphics card, so the PC does one or the other. Switches run one after another.
  */
 export class ModeMachine {
-  private mode: AppMode = 'ai';
   private target: AppMode | null = null;
   private queue: Promise<void> = Promise.resolve();
 
-  constructor(private readonly steps: ModeSteps) {}
+  constructor(
+    private readonly steps: ModeSteps,
+    private mode: AppMode = 'ai',
+  ) {}
 
   get current(): AppMode {
     return this.mode;

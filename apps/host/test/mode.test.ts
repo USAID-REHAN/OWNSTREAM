@@ -18,7 +18,7 @@ describe('modes', () => {
     await until(() => tab.chunks(requestId).length > 0, 'the first words');
 
     host.server.setMode('streaming');
-    expect(await tab.answer(requestId)).toMatchObject({ type: 'error', message: 'The PC switched to streaming mode' });
+    expect(await tab.answer(requestId)).toMatchObject({ type: 'error', message: 'The PC switched to Play mode' });
     await until(() => host.server.mode === 'streaming', 'the server to know');
     expect(host.ollama.loaded.size).toBe(0);
     expect(host.ollama.generates).toContainEqual({ model: 'qwen2.5:3b', keep_alive: 0, stream: false });
@@ -28,7 +28,7 @@ describe('modes', () => {
     tab.close();
   });
 
-  it('does not answer a browser in streaming mode', async () => {
+  it('does not answer a browser in Play mode', async () => {
     host = await startHost();
     await host.controller.run({ cmd: 'mode', mode: 'streaming' });
     const tab = await TestBrowser.connect(host.server);
@@ -48,7 +48,7 @@ describe('modes', () => {
 
     await host.controller.run({ cmd: 'mode', mode: 'streaming' });
     await until(() => host.server.tasks.get(running)!.status === 'failed', 'the report');
-    expect(host.server.tasks.get(running)!.summary).toBe('Stopped: the PC switched to streaming mode');
+    expect(host.server.tasks.get(running)!.summary).toBe('Stopped: the PC switched to Play mode');
     expect(host.server.tasks.get(waiting)!.status).toBe('queued');
     expect(state().approvals).toEqual([]);
 

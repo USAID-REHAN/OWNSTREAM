@@ -4,147 +4,130 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
     />
     <title>Ownstream Host</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="renderer.js" defer></script>
   </head>
   <body>
-    <header class="titlebar"><h1>Ownstream Host</h1></header>
+    <aside id="stage" aria-label="This PC">
+      <div class="room"><canvas id="scene" aria-hidden="true"></canvas></div>
+      <h1 class="logo">
+        <svg width="24" height="24" viewBox="0 0 27 27" aria-hidden="true" fill="none" stroke-width="4">
+          <circle cx="13.5" cy="13.5" r="10.5" stroke="#fff" />
+          <circle class="logo-light" cx="13.5" cy="13.5" r="10.5" stroke-dasharray="17 49" stroke-dashoffset="8" />
+        </svg>
+        Ownstream Host
+      </h1>
 
-    <main id="content">
-      <p id="notice" class="notice" role="status" hidden></p>
-      <p id="error" class="notice notice-bad" role="alert" hidden></p>
-
-      <section id="pairing-view" class="pairing" aria-labelledby="pairing-title" hidden>
-        <div>
-          <h2 id="pairing-title">Pair this PC with your account</h2>
-          <p class="muted">You only do this once. The code proves that you are in front of this PC.</p>
+      <div id="status" class="status" hidden>
+        <div role="status">
+          <h2 id="status-title"></h2>
+          <p id="status-text" class="soft"></p>
         </div>
-
-        <div class="code-box">
-          <p id="code-label" class="label">Pairing code</p>
-          <p id="code" class="code"></p>
-          <p id="code-time" class="muted"></p>
-          <button id="new-code" type="button" class="primary" hidden>Show a new code</button>
-        </div>
-        <p id="pairing-problem" class="problem" role="status" hidden></p>
-
-        <ol class="steps">
-          <li>Open the Ownstream website on any device and sign in.</li>
-          <li>Go to <strong>Devices</strong> and find <strong>Pair a PC</strong>.</li>
-          <li>Type the six digits and choose <strong>Pair PC</strong>.</li>
-        </ol>
-        <p class="muted small">Never give this code to anyone else. Whoever uses it can reach this PC.</p>
-      </section>
-
-      <div id="main-view" class="stack" hidden>
-        <p id="server" class="server" role="status"><span class="dot" aria-hidden="true"></span><span id="server-text"></span></p>
-
-        <dl class="facts">
-          <div>
-            <dt>Device name</dt>
-            <dd id="device-name"></dd>
-          </div>
-          <div>
-            <dt>Paired with</dt>
-            <dd id="owner-name"></dd>
-          </div>
+        <dl id="readings" class="readings">
+          <div><dt>Graphics</dt><dd id="reading-gpu">–</dd></div>
+          <div><dt>Processor</dt><dd id="reading-cpu">–</dd></div>
+          <div><dt>Memory</dt><dd id="reading-ram">–</dd></div>
         </dl>
-
-        <div id="approvals" class="stack" role="region" aria-label="Questions for you" aria-live="assertive"></div>
-
-        <section id="session" class="card banner" aria-label="Session" hidden>
-          <div>
-            <p id="session-title" class="strong"></p>
-            <p id="session-text" class="muted small"></p>
-          </div>
-          <button id="end-session" type="button" class="danger">End session</button>
-        </section>
-
-        <div class="columns">
-          <section class="card" aria-labelledby="mode-title">
-            <h2 id="mode-title">Mode</h2>
-            <div class="switch" role="group" aria-labelledby="mode-title">
-              <button id="mode-streaming" type="button">Streaming</button>
-              <button id="mode-ai" type="button">AI mode</button>
-            </div>
-            <p id="mode-note" class="muted small"></p>
-          </section>
-
-          <section class="card" aria-labelledby="services-title">
-            <h2 id="services-title">Services</h2>
-            <div class="row">
-              <span>Ollama</span>
-              <span id="ollama-state"></span>
-            </div>
-            <div class="row">
-              <span id="model-name" class="cut"></span>
-              <span id="model-state"></span>
-            </div>
-            <progress id="download-bar" max="100" aria-label="Download of the model" hidden></progress>
-            <p id="ollama-problem" class="problem small" role="status" hidden></p>
-            <button id="get-ollama" type="button" hidden>Get Ollama</button>
-            <button id="download-model" type="button" hidden>Download model</button>
-          </section>
+        <div id="mode" class="mode-switch" role="group" aria-label="What this PC does">
+          <button id="mode-ai" type="button">AI</button>
+          <button id="mode-streaming" type="button">Play</button>
         </div>
-
-        <section id="agent" class="card" aria-labelledby="agent-title" hidden>
-          <h2 id="agent-title">Agent task</h2>
-          <div class="row">
-            <span id="agent-name" class="cut"></span>
-            <span id="agent-state"></span>
-          </div>
-        </section>
-
-        <section id="browsers" class="card" aria-labelledby="browsers-title">
-          <h2 id="browsers-title">Connected browsers</h2>
-          <p id="browsers-text" class="muted small"></p>
-          <ul id="browser-list" class="codes"></ul>
-        </section>
-
-        <section class="card grow" aria-labelledby="activity-title">
-          <h2 id="activity-title">Activity log</h2>
-          <p id="activity-empty" class="muted small">Nothing has happened yet.</p>
-          <ul id="activity-list" class="log" tabindex="0" aria-labelledby="activity-title"></ul>
-        </section>
-
-        <details id="settings" class="card">
-          <summary>Settings</summary>
-          <label class="check">
-            <input id="autostart" type="checkbox" />
-            <span>Start with Windows<small id="autostart-note" class="muted"></small></span>
-          </label>
-          <div class="setting">
-            <span>Agent scripts<small class="muted">Agent tasks can only run the scripts you list in this folder.</small></span>
-            <button id="open-scripts" type="button">Open scripts folder</button>
-          </div>
-          <h3>Programs the website may start</h3>
-          <p id="programs-empty" class="muted small">None yet. You are asked the first time.</p>
-          <ul id="program-list" class="programs"></ul>
-          <p id="version" class="muted small"></p>
-        </details>
+        <button id="end-session" type="button" class="btn btn-danger" hidden>End session</button>
+        <button id="pause" type="button" class="btn btn-quiet" hidden>Pause sharing</button>
+        <button id="resume" type="button" class="btn" hidden>Resume sharing</button>
       </div>
-    </main>
+    </aside>
 
-    <footer>
-      <button id="pause" type="button" class="danger" hidden>Pause sharing</button>
-      <button id="resume" type="button" class="primary" hidden>Resume sharing</button>
-      <button id="unpair" type="button" hidden>Unpair</button>
-      <button id="minimise" type="button" class="last">Minimise to tray</button>
-    </footer>
+    <div id="panel">
+      <header class="bar">
+        <div id="tabs" role="tablist" aria-label="Pages" hidden>
+          <button id="tab-games" type="button" role="tab" aria-controls="page-games">Games</button>
+          <button id="tab-ai" type="button" role="tab" aria-controls="page-ai">AI model</button>
+          <button id="tab-activity" type="button" role="tab" aria-controls="page-activity">Activity</button>
+          <button id="tab-settings" type="button" role="tab" aria-controls="page-settings">Settings</button>
+        </div>
+      </header>
 
-    <dialog id="unpair-dialog" aria-labelledby="unpair-title" aria-describedby="unpair-text">
-      <h2 id="unpair-title">Unpair this PC?</h2>
-      <p id="unpair-text" class="muted">
-        The website can no longer reach this PC. Your chats and agent logs are deleted from this PC. You can pair it again with a new code.
-      </p>
-      <p id="unpair-problem" class="problem small" role="alert" hidden></p>
+      <main id="content">
+        <p id="notice" class="message" role="status" hidden></p>
+        <p id="error" class="message message-bad" role="alert" hidden></p>
+        <div id="approvals" role="region" aria-label="Questions for you" aria-live="assertive"></div>
+
+        <section id="pairing-view" aria-labelledby="pairing-title" hidden>
+          <h2 id="pairing-title" class="title">Pair this PC with your account</h2>
+          <p class="soft">You only do this once. The code proves that you are in front of this PC.</p>
+          <div class="code-box">
+            <p id="code-label" class="soft">Pairing code</p>
+            <p id="code" class="code"></p>
+            <p id="code-time" class="soft"></p>
+            <button id="new-code" type="button" class="btn" hidden>Show a new code</button>
+          </div>
+          <p id="pairing-problem" class="bad" role="status" hidden></p>
+          <ol class="steps">
+            <li>Open the Ownstream website on any device and sign in.</li>
+            <li>Go to <strong>Devices</strong> and find <strong>Pair a PC</strong>.</li>
+            <li>Type the six digits and choose <strong>Pair PC</strong>.</li>
+          </ol>
+          <button id="open-website" type="button" class="btn btn-quiet btn-small">Open the website</button>
+          <p class="soft small">Never give this code to anyone else. Whoever uses it can reach this PC.</p>
+        </section>
+
+        <section id="page-games" role="tabpanel" aria-labelledby="tab-games" hidden></section>
+
+        <section id="page-ai" role="tabpanel" aria-labelledby="tab-ai" hidden>
+          <h2 class="title">AI model</h2>
+          <p id="ollama-text" class="lead"></p>
+          <button id="get-ollama" type="button" class="btn" hidden>Get Ollama</button>
+          <div id="download" class="download" hidden>
+            <p id="download-text"></p>
+            <progress id="download-bar" max="100" aria-label="Download of the model"></progress>
+          </div>
+          <p id="ollama-problem" class="bad" role="status" hidden></p>
+          <button id="download-model" type="button" class="btn" hidden>Download model</button>
+
+          <fieldset id="models" class="models" hidden>
+            <legend>Model for agent tasks</legend>
+            <p class="soft small">For a chat you choose the model on the website.</p>
+            <div id="model-list"></div>
+          </fieldset>
+          <div id="ai-settings" class="rows"></div>
+        </section>
+
+        <section id="page-activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
+          <h2 class="title">Activity</h2>
+          <div id="agent" class="now" hidden>
+            <h3>Agent task</h3>
+            <p><span id="agent-name"></span> <span id="agent-state" class="soft"></span></p>
+          </div>
+          <div class="now">
+            <h3 id="browsers-title">Connected browsers</h3>
+            <p id="browsers-text" class="soft"></p>
+            <ul id="browser-list" class="codes" aria-labelledby="browsers-title"></ul>
+          </div>
+          <div class="head">
+            <h3 id="log-title">What happened</h3>
+            <button id="clear-activity" type="button" class="btn btn-quiet btn-small">Clear</button>
+          </div>
+          <p id="activity-empty" class="soft">Nothing has happened yet.</p>
+          <ul id="activity-list" class="log" aria-labelledby="log-title"></ul>
+        </section>
+
+        <section id="page-settings" role="tabpanel" aria-labelledby="tab-settings" hidden></section>
+      </main>
+    </div>
+
+    <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text" class="soft"></p>
+      <p id="confirm-problem" class="bad" role="alert" hidden></p>
       <div class="buttons">
-        <button id="unpair-no" type="button">Keep it paired</button>
-        <button id="unpair-yes" type="button" class="danger">Unpair</button>
+        <button id="confirm-no" type="button" class="btn btn-quiet">Cancel</button>
+        <button id="confirm-yes" type="button" class="btn btn-danger"></button>
       </div>
     </dialog>
+    <div id="drop" aria-hidden="true" hidden><p>Let go to add this game</p></div>
   </body>
 </html>

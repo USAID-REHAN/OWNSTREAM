@@ -43,6 +43,10 @@ export interface SessionManagerDeps {
   refusal: () => string | null;
   /** Seconds since the last key press or mouse move on this PC. */
   idleSeconds: () => number;
+  /** The person at the PC wants to be asked about every session. */
+  askAlways: () => boolean;
+  /** Minutes without a key press after which this PC ends a session by itself, or null. */
+  idleLimit: () => number | null;
   onStatus: (sessionId: string, status: 'asking' | 'starting' | 'active' | 'ended' | 'rejected', reason?: string) => void;
   onChange: () => void;
   log: (text: string) => void;
@@ -175,7 +179,7 @@ export class SessionManager {
       if (answer !== 'approve') throw new Refused(kind === 'session' ? 'Refused on the PC' : 'Starting this program was not allowed on the PC');
     };
 
-    if (request.needsApproval) {
+    if (request.needsApproval || this.deps.askAlways()) {
       await ask('session', 'Allow this session?', `Your website account wants to start: ${titleOf(request)}`);
     }
     if (game && this.deps.launcher.needsPermission(game) && !this.deps.store.isProgramAllowed(game.launch, game.launchTarget)) {
@@ -228,10 +232,11 @@ export class SessionManager {
     await this.deps.send(RealtimeEvent.SessionReject, payload);
   }
 
-  /** Ends a session nobody uses, when an access rule asks for it. */
+  /** Ends a session nobody uses, when an access rule or a setting of this PC asks for it. The shorter time counts. */
   private watchIdle(session: OpenSession): void {
-    const minutes = session.request.idleTimeoutMinutes;
-    if (!minutes) return;
+    const limits = [session.request.idleTimeoutMinutes, this.deps.idleLimit()].filter((limit) => typeof limit === 'number' && limit > 0);
+    const minutes = Math.min(...(limits as number[]));
+    if (!Number.isFinite(minutes)) return;
     session.idleTimer = setInterval(() => {
       // Time before the session started does not count as idle.
       const idleMs = Math.min(this.deps.idleSeconds() * 1000, Date.now() - (session.startedAt ?? Date.now()));

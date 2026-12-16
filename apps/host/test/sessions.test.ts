@@ -212,7 +212,7 @@ describe('game sessions', () => {
     await host.controller.run({ cmd: 'mode', mode: 'ai' });
     const third = host.server.requestSession();
     await becomes(third, 'rejected');
-    expect(session(third).note).toMatch(/streaming mode first/);
+    expect(session(third).note).toMatch(/Play mode first/);
   });
 
   it('ends a session nobody uses', async () => {

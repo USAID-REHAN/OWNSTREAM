@@ -1,7 +1,7 @@
 {
   "name": "@ownstream/host",
   "productName": "Ownstream Host",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Ownstream Host: the Windows app that runs on the home gaming PC",
   "author": "M. Usaidullah Rehan and M. Bilal",
@@ -16,6 +16,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
+    "@ownstream/look": "*",
     "@ownstream/shared": "*",
     "@types/node": "^22.20.8",
     "electron": "^45.7.0",

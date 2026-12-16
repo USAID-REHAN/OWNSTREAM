@@ -31,6 +31,7 @@ export interface HostStore {
   addActivity(at: string, text: string): ActivityEntry;
   /** Newest first. */
   activity(limit: number): ActivityEntry[];
+  clearActivity(): void;
 
   setting(key: string): string | null;
   setSetting(key: string, value: string | null): void;
@@ -162,6 +163,10 @@ export class SqliteStore implements HostStore {
       at: String(r.at),
       text: String(r.text),
     }));
+  }
+
+  clearActivity(): void {
+    this.run('DELETE FROM activity');
   }
 
   setting(key: string): string | null {

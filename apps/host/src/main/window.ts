@@ -1,15 +1,19 @@
-import { BrowserWindow, ipcMain, IpcMainEvent, IpcMainInvokeEvent, session } from 'electron';
+import { THEMES } from '@ownstream/look';
+import { BrowserWindow, dialog, ipcMain, IpcMainEvent, IpcMainInvokeEvent, OpenDialogOptions, session } from 'electron';
 import { join } from 'node:path';
 import { HostCommand, parseCommand } from '../core/host-state';
-import { Ipc, parseShellAction, ShellAction, WindowState } from './window-api';
+import { HostAnswers, HostQuery, Ipc, parseQuery, parseShellAction, ShellAction, WindowState } from './window-api';
 
 export interface WindowHandlers {
   state: () => WindowState;
   command: (command: HostCommand) => Promise<string | null>;
   shell: (action: ShellAction) => Promise<string | null>;
+  ask: (query: HostQuery) => Promise<HostAnswers[HostQuery['ask']]>;
+  /** Called instead of hiding the window when the person wants the app to end with its window. */
+  closed: () => void;
 }
 
-/** The one window of the app (Figure 12 of the proposal). Closing it only hides it; the app goes on in the tray. */
+/** The one window of the app. Closing it only hides it, unless the person chose otherwise on the Settings page. */
 export class HostWindow {
   private readonly window: BrowserWindow;
   private quitting = false;
@@ -19,16 +23,17 @@ export class HostWindow {
     private readonly handlers: WindowHandlers,
   ) {
     this.window = new BrowserWindow({
-      width: 560,
-      height: 720,
-      minWidth: 460,
-      minHeight: 520,
+      width: 1140,
+      height: 740,
+      minWidth: 820,
+      minHeight: 600,
       show: false,
       title: 'Ownstream Host',
       icon: join(assets, 'icon.ico'),
-      backgroundColor: '#10141f',
+      backgroundColor: THEMES[handlers.state().preferences.theme].base,
       titleBarStyle: 'hidden',
-      titleBarOverlay: { color: '#0a0d15', symbolColor: '#8b96b3', height: 36 },
+      // See-through, so the buttons of Windows stand on the page in every colour scheme.
+      titleBarOverlay: { color: '#00000000', symbolColor: '#c4cbd9', height: 48 },
       webPreferences: {
         preload: join(__dirname, 'preload.js'),
         contextIsolation: true,
@@ -44,7 +49,8 @@ export class HostWindow {
     this.window.on('close', (event) => {
       if (this.quitting) return;
       event.preventDefault();
-      this.window.hide();
+      if (handlers.state().preferences.closeToTray) this.window.hide();
+      else handlers.closed();
     });
     void this.window.loadFile(join(__dirname, 'renderer', 'index.html'));
   }
@@ -67,8 +73,10 @@ export class HostWindow {
     this.window.flashFrame(true);
   }
 
-  hide(): void {
-    this.window.hide();
+  /** A window of Windows to choose a file or folder. Null when it was closed without a choice. */
+  async choose(options: OpenDialogOptions): Promise<string | null> {
+    const { canceled, filePaths } = await dialog.showOpenDialog(this.window, options);
+    return canceled ? null : (filePaths[0] ?? null);
   }
 
   update(): void {
@@ -89,7 +97,7 @@ export class HostWindow {
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     session.defaultSession.webRequest.onBeforeRequest((details, answer) => {
-      const local = details.url.startsWith('file:') || details.url.startsWith('devtools:');
+      const local = /^(file|devtools|data|blob):/.test(details.url);
       answer({ cancel: details.webContentsId === webContents.id && !local });
     });
   }
@@ -108,6 +116,10 @@ export class HostWindow {
     ipcMain.handle(Ipc.Shell, (event, value: unknown) => {
       const action = isOurs(event) ? parseShellAction(value) : null;
       return action ? this.handlers.shell(action) : 'This command is not known';
+    });
+    ipcMain.handle(Ipc.Ask, (event, value: unknown) => {
+      const query = isOurs(event) ? parseQuery(value) : null;
+      return query ? this.handlers.ask(query) : null;
     });
   }
 }
