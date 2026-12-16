@@ -71,3 +71,13 @@ One entry per working day: what was done, which Jira cards, and which commits.
 - CI with system tests and both Docker images (SCRUM-85), installer workflow (SCRUM-86), security checklist (SCRUM-90), demo script (SCRUM-93).
 - Tests: 29 shared, 225 server, 14 integration, 57 website, 184 host app, 15 system and 5 stream tests pass.
 - Jira cards: SCRUM-66 to 70, 77 to 82, 85, 86, 90, 93, 97, 99, 100, 101, 104
+
+## Wed 16 Dec 2026
+
+- Games are now added only in the host app: it finds the installed games of Steam, Epic Games and GOG, takes a dropped game or shortcut, and looks up name and details (SCRUM-82). The server takes new games only from the paired PC (SCRUM-50).
+- Real covers with the name of the game: RAWG has only wide pictures, so the server looks up the cover on Steam (SCRUM-49).
+- New look for the website and the host app in a shared package, `packages/look`: the 3D PC, three colour themes, and another colour in Play mode (SCRUM-70, SCRUM-77).
+- New game shelf (SCRUM-73) and settings pages in both apps: colours, 3D picture, defaults for chat and playing, notifications, what the PC does after the start, who may reach it (SCRUM-76).
+- Found with the browser tests and fixed: the newest Edge and Chrome stopped the website when another page was opened (SCRUM-66).
+- Tests: 29 shared, 234 server, 15 integration, 66 website, 209 host app, 15 system and 5 stream tests pass (SCRUM-85). New pictures and text in the guides (SCRUM-94).
+- Jira cards: SCRUM-49, 50, 66, 70, 73, 76, 77, 82, 85, 94

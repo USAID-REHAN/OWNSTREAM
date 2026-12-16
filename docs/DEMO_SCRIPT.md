@@ -17,12 +17,12 @@ About ten minutes. Both members present; the other one answers questions while o
 |---|---|---|---|
 | 0:00 | Usaid | Sign in page | What the project does: your own PC as a private AI and game server, used from any browser |
 | 1:00 | Bilal | Devices: unpair and pair the PC again | The PC shows the code, so only somebody who sees the PC can pair it. The code works once, for five minutes |
-| 2:00 | Bilal | Dashboard | Live readings over WebSockets, and the two modes. One graphics card cannot run a game and a model well at the same time |
+| 2:00 | Bilal | Home | Live readings over WebSockets, and the two modes. One graphics card cannot run a game and a model well at the same time |
 | 3:00 | Usaid | AI chat with a persona | The model runs on the PC. Compare the safety code in the browser with the one in the host window |
 | 4:30 | Usaid | Render log next to the chat | Only event names and encrypted text pass through the server |
 | 5:30 | Usaid | Agent task on `D:\Notes` | It reads files freely, but has to ask before it writes. Approve it, then open the new file on the PC |
 | 7:00 | Bilal | Alerts and rules: set allowed hours in the past, then press Play | The server refuses, with the reason. Turn the rule off |
-| 8:00 | Bilal | Play a game and watch it in the browser | Mode change, launch on the PC, video and input over WebRTC, end the session |
+| 8:00 | Bilal | Add a game in the host app, see it appear on the website, then play it | Games are added only on the PC. Mode change, launch on the PC, video and input over WebRTC, end the session |
 | 9:30 | Bilal | Close Ownstream Host | The website shows offline and the phone gets a Telegram alert |
 
 ## Questions to expect
@@ -45,5 +45,5 @@ About ten minutes. Both members present; the other one answers questions while o
 ## If something fails
 
 - Server asleep or Render down: run `docker compose up` and use http://localhost:4173.
-- Ollama does not answer: the host window shows it under Services. Start Ollama and press the AI mode button again.
+- Ollama does not answer: the host window shows it under Services. Start Ollama and press AI again.
 - No second network: use a phone hotspot for the second computer.

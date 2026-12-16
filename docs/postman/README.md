@@ -2,7 +2,7 @@
 
 `Ownstream_API.postman_collection.json` holds every backend request (58 requests). The security tests with two
 accounts are in their own collection (see the end of this page). The main collection is grouped by module:
-Health, Login, F1 Profile, F2 Host (no login), F2 Devices, F3 Games, F4 Stream profiles, F5 Sessions, F6 Conversations,
+Health, Login, F1 Profile, F2 Host (no login), F2 Devices, F3 Games (host app and website), F4 Stream profiles, F5 Sessions, F6 Conversations,
 F7 Personas, F8 Agent tasks, F9 Alert rules, F9 Telegram and F10 Access rules.
 
 ## How to use it
@@ -35,18 +35,19 @@ The environment is not committed because it holds keys. Never put keys or passwo
    **DELETE /host/device** unpairs the test host from its own side.
 
 **POST /sessions**, **POST /conversations** and **POST /agent-tasks** need `hostDeviceId`: replace
-`<id from GET /devices>` with the `deviceId` from step 3. **POST /games** can take it too, to say which PC the game is
-installed on. For **POST /sessions**, replace `<id from GET /games>` with a game ID, or remove `gameId` to share the desktop.
+`<id from GET /devices>` with the `deviceId` from step 3.
+For **POST /sessions**, replace `<id from GET /games>` with a game ID, or remove `gameId` to share the desktop.
 
 ## What to expect
 
 | Request | Normal reply | Notes |
 |---|---|---|
 | POST /host/pairing-code | 201 | More than 5 a minute gives 429 (rate limit). |
-| GET /games/search | 200 | Up to 10 RAWG results. More than 30 a minute gives 429. If RAWG is down it gives 503; add the game by title instead. |
-| POST /games (Steam / RAWG) | 201 | Title, cover and genres are copied from RAWG (`rawgId` 29338 is Days Gone). |
-| POST /games (Exe) | 201 | A launch target that does not fit the launch type gives 400. |
-| POST /sessions | 201, status `requested` | Needs the host app online in streaming mode; without it the reply is 409 *Your PC is offline* or *Switch to streaming mode first*. An access rule can refuse it with 403 and the reason. More than 10 a minute gives 429. |
+| Requests of "F3 Games (host app, device token)" | 200 or 201 | Games are added, changed and removed only by the paired PC, so these use the device token. With a login instead they give 401. |
+| GET /host/games/search | 200 | RAWG results with covers from Steam. More than 60 a minute gives 429. If RAWG is down it gives 503; add the game by title instead. |
+| POST /host/games (Steam / RAWG) | 201 | Title and genres are copied from RAWG (`rawgId` 29338 is Days Gone). The cover comes from Steam when the game is sold there. |
+| POST /host/games (Exe) | 201 | A launch target that does not fit the launch type gives 400. |
+| POST /sessions | 201, status `requested` | Needs the host app online in Play mode; without it the reply is 409 *Your PC is offline* or *Switch to Play mode first*. An access rule can refuse it with 403 and the reason. More than 10 a minute gives 429. |
 | PATCH /sessions/:id | 200 | `{ "action": "end" }` ends the session; `{ "note": "..." }` adds a note. DELETE works only on an ended session (409 otherwise). |
 | GET /sessions/:id/ice-servers | 200 while the session runs | The STUN and TURN servers for the stream. 404 when the session is not active or belongs to another user. |
 | GET or DELETE /host/device | 200 or 204 | Uses the device token, not the login. 401 after the host was unpaired. |
@@ -74,7 +75,7 @@ Every request checks its own reply, so a run shows pass or fail for each step.
 |---|---|---|
 | T03 | User 1 claims a pairing code, then User 2 tries the same code | 201 for User 1, then 404 *Pairing code not found or expired* |
 | T04 | A code made at the start is tried after 11 minutes (codes last 5) | 404 *Pairing code not found or expired* |
-| T16 | User 1 adds a game; User 2 lists, edits and deletes it | User 2 does not see it, edit and delete give 404 *Game not found*, User 1 still has it unchanged |
+| T16 | User 1 adds a persona; User 2 lists, edits and deletes it | User 2 does not see it, edit and delete give 404 *Persona not found*, User 1 still has it unchanged |
 | T17 | The same pairing code request 6 times in a row | 201 five times, then 429 (5 codes a minute) |
 
 It needs an environment with `baseUrl`, `supabaseUrl`, `anonKey`, `user1Email`, `user1Password`, `user2Email` and
@@ -85,4 +86,4 @@ command line runner:
 npx newman run docs/postman/Ownstream_Security_Tests.postman_collection.json -e <your environment file>
 ```
 
-The run takes about 12 minutes because T04 waits for its code to expire. The last request deletes the test game.
+The run takes about 12 minutes because T04 waits for its code to expire. The last request deletes the test persona.

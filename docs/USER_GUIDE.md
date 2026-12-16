@@ -19,9 +19,9 @@ sign in.
 
 ![The sign in page](images/sign-in.png)
 
-The dashboard shows the three steps that are left.
+The first page shows the three steps that are left.
 
-![The first steps on the dashboard](images/first-steps.png)
+![The first steps after signing in](images/first-steps.png)
 
 ## 2. Install Ownstream Host on the gaming PC
 
@@ -45,15 +45,15 @@ Never give the code to anybody else. Whoever types it can reach your PC.
 The AI runs in a free program called Ollama.
 
 1. If the host app says that Ollama is not installed, choose **Get Ollama** and install it.
-2. If the model is missing, choose **Download model**. This takes about 1.9 GB.
+2. If the model is missing, open **AI model** and choose **Download qwen2.5:3b**. This takes about 1.9 GB.
 
 ![The host app offers to download the model](images/host-model-missing.png)
 
 ## 5. Ask your first question
 
-Open **AI chat**, type a question and press Enter. The answer appears word by word.
+Type a question on the first page, or open **Chat**. The answer appears word by word.
 
-- **Model** and **Persona** on the right change who answers and how. You can write your own personas.
+- **Model** and **Persona** under the list of chats change who answers and how. You can write your own personas.
 - The **safety code** at the top is also shown in the host app. When both are the same, nobody sits in between.
 - Your chats are saved only on your PC. The Ownstream server passes the messages on but cannot read them. When the PC is
   off, you cannot read old chats either.
@@ -62,25 +62,39 @@ Open **AI chat**, type a question and press Enter. The answer appears word by wo
 
 ## 6. Give the agent a task
 
-Open **Agent tasks**. Write what it should do, name one folder on the PC, and tick what it may use.
+Open **Agent**. Write what it should do, name one folder on the PC, and tick what it may use.
 
 - The agent cannot leave that folder.
 - Before it writes a file or runs a script it asks you, and shows the exact text or script. Answer on the website or in
   the host app.
-- Scripts have to be on the list in the scripts folder of the host app (**Settings**, **Open scripts folder**).
+- Scripts have to be on the list in the scripts folder of the host app (**Settings**, **Agent**).
 
 ![The agent asks before it writes a file](images/agent-approval.png)
 
-![The same question in the host app](images/host-agent-question.png)
-
 ## 7. Play a game or share the desktop
 
-1. Open **Game library** and add a game. Search for it, or type the title by hand.
-2. Say how it starts: a Steam or Epic link, a program file or a command.
-3. Choose **Play**. The PC switches to streaming mode, which closes the AI chat and frees the graphics memory.
-4. If you start a program or a command for the first time, the host app asks at the PC whether that is allowed.
+Games are added on the gaming PC, by the person who sits at it:
+
+1. In Ownstream Host open **Games** and choose **Add a game**.
+2. The app lists the games that Steam, Epic Games and GOG have installed. Choose **Add** next to one.
+3. A game that is not in the list: drop the game or its shortcut into the window, or click there to choose the file.
+   A Steam link, an Epic link or a command can be typed too.
+
+The app looks up the name, the cover and the details by itself. If it found the wrong game, choose the right one.
+
+![Adding a game in the host app](images/host-add-game.png)
+
+Then play from anywhere:
+
+1. On the website open **Games**. The games stand on a shelf. Use **Previous** and **Next**, the arrow keys or the mouse.
+2. Choose **Play**. The PC switches to Play mode, which closes the AI chat and frees the graphics memory.
+3. If you turned on asking first, somebody at the PC has to accept the session.
+
+![The games on the website](images/games.png)
 
 ![Starting a game](images/start-game.png)
+
+![The host app asks before a session starts](images/host-question.png)
 
 During a session, anyone who is signed in to your account can see and control the PC. Keep your password to yourself.
 
@@ -91,20 +105,20 @@ Esc. The quality can be changed while you play.
 games, choose a quality profile with **Pro mode**. It uses the free programs Sunshine on the PC and Moonlight on the other
 device.
 
-Every session is listed on the **Stream** page.
+Every session is listed on the **Sessions** page, where you can also make quality profiles.
 
 ![Quality profiles and session history](images/stream-history.png)
 
-## 8. Switch between AI and streaming
+## 8. Switch between AI and Play
 
-A graphics card cannot do both well at the same time, so the PC is always in one of two modes. Change it on the dashboard
-or in the host app. If a session is open, you are asked first.
+A graphics card cannot do both well at the same time, so the PC is always in one of two modes. Change it on the
+first page or in the host app. The whole app changes its colour with it. If a session is open, you are asked first.
 
-![The dashboard](images/dashboard.png)
+![The first page](images/dashboard.png)
 
 ## 9. Alerts and access rules
 
-On **Alerts and rules** you can:
+On **Rules** you can:
 
 - link Telegram. You get a code, which you send to the bot as `/start CODE`. Then turn on the alerts you want. `/status`
   tells you whether the PC is online, `/stop` ends a session after you confirm it;
@@ -118,17 +132,32 @@ On **Alerts and rules** you can:
 
 Every page also fits a phone.
 
-![Dashboard, chat and agent tasks on a phone](images/phone.png)
+![The first page, chat and games on a phone](images/phone.png)
 
-## 11. Stop sharing, or leave
+## 11. Settings
+
+The website and the host app each have their own settings.
+
+| Where | What you can set |
+|---|---|
+| Website, for this browser | Colours and the 3D picture. Model and persona of new chats, and whether Enter sends. Stream quality and sound. Notifications when the agent needs you |
+| Website, for your account | Name, password, sign out here or everywhere, delete the account |
+| Host app, for this PC | Colours and the 3D picture. Start with Windows, the mode after the start, what closing the window does. Ask before every session, end an unused session, keep the PC awake, notifications. Folders for scripts and games, programs that may start. Name of the PC, saved data, unpair |
+
+Three colour themes are available: Ice and ember, Emerald and gold, Violet and rose. The first colour is for AI mode, the
+second one for Play mode. On a slow computer set **3D picture** to **Off**.
+
+![Settings of the website](images/settings.png)
+
+![Settings of the host app](images/host-settings.png)
+
+## 12. Stop sharing, or leave
 
 | You want to | Do this |
 |---|---|
 | Stop all access for now | **Pause sharing** in the host app. It ends sessions and chats at once |
 | Remove one PC | **Unpair** on the Devices page or in the host app. The host app then deletes its chats and logs |
 | Delete everything | **Settings**, **Delete my account**. Your data is deleted from our databases, and the PC deletes its chats |
-
-![Settings](images/settings.png)
 
 ## When something does not work
 
@@ -140,4 +169,6 @@ Every page also fits a phone.
 | Ollama is not running | Start Ollama on the PC. The host app shows when it is ready |
 | The first answer is slow | The model is being loaded. The next answers are faster |
 | The player does not connect | Some networks block direct connections. Try another network |
-| A session is refused | The message names the rule. Change it on **Alerts and rules** |
+| A session is refused | The message names the rule. Change it on **Rules** |
+| A game cannot start | It has no program yet. Open the game in Ownstream Host and choose one |
+| The host app has no **Add a game** | It is an old version. Install the newest one from the website |

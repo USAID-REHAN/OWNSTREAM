@@ -15,9 +15,10 @@ Full Stack Web Development Lab, BSCS 5 A, Fall 2026. Team: M. Usaidullah Rehan (
 |---|---|
 | `apps/server` | NestJS API and realtime gateway (deployed to Render) |
 | `apps/server/test` | Integration tests: the whole server against a local Postgres |
-| `apps/web` | React website: dashboard, devices, games, stream, AI chat, agent tasks, alerts and rules, settings |
-| `apps/host` | Ownstream Host, the Windows app (Electron) that runs on the home PC next to Ollama |
+| `apps/web` | React website: home, games, AI chat, agent tasks, sessions, devices, alerts and rules, settings |
+| `apps/host` | Ownstream Host, the Windows app (Electron) that runs on the home PC next to Ollama. Games are added here |
 | `tests/system` | System tests: website, server and host app together, in a real browser |
+| `packages/look` | The look that the website and the host app share: colour themes, base styles, font and the 3D room (three.js) |
 | `packages/shared` | Types, constants and the end-to-end encryption helpers used by every app |
 | `db` | SQL schemas for Neon (app data) and Supabase (users) |
 | `docs` | Proposal, Implementation Plan, Requirements and Design document (version 3), user guide, test results, security checklist, deployment guide, decisions log and the Postman collection |
@@ -106,7 +107,7 @@ so one image works for every environment.
 | `SUPABASE_ANON_KEY` | no | Public key the website uses to log in (the server does not need it) |
 | `SUPABASE_SERVICE_ROLE_KEY` | yes | Secret server key. Never put it in the website or the host app |
 | `DEVICE_TOKEN_PEPPER` | yes | Long random secret mixed into every device token hash (at least 16 characters) |
-| `RAWG_API_KEY` | no | Game search. Without it, games are added by title |
+| `RAWG_API_KEY` | no | Game search and details. Without it, games are added by title. Covers come from Steam and need no key |
 | `TELEGRAM_BOT_TOKEN` | no | Bot token from BotFather. Without it, Telegram linking and alerts are off |
 | `TELEGRAM_WEBHOOK_SECRET` | with Telegram | Random string; Telegram must send it with every webhook call |
 | `STUN_URLS`, `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | no | WebRTC help servers for the bonus streaming module |
@@ -127,8 +128,9 @@ Another user's record always answers 404. Ready-made requests are in `docs/postm
 | F2 Host app | `DELETE /host/device` | Host unpairs itself (device token) |
 | F2 Devices | `POST /devices/pair` | User types the code shown on the host |
 | F2 Devices | `GET /devices`, `PATCH /devices/:id`, `DELETE /devices/:id` | List, rename, unpair (unpairing revokes the token at once) |
-| F3 Games | `GET /games/search?q=` | Search RAWG through the server |
-| F3 Games | `POST /games`, `GET /games`, `PATCH /games/:id`, `DELETE /games/:id` | Game library; `GET` filters by `q`, `favorite`, `genre`, `hostDeviceId` |
+| F3 Host app | `GET /host/games/search?q=` | Search RAWG through the server, with covers from Steam (device token) |
+| F3 Host app | `POST`, `GET /host/games`, `PATCH`, `DELETE /host/games/:id` | The host app adds, lists, changes and removes the games of its PC (device token) |
+| F3 Games | `GET /games`, `PATCH /games/:id` | The library on the website; `GET` filters by `q`, `favorite`, `genre`, `hostDeviceId`. Only favourite, notes and stream profile can be changed |
 | F4 Stream profiles | `POST`, `GET /stream-profiles`, `PATCH`, `DELETE /stream-profiles/:id` | Resolution, frame rate and bitrate presets |
 | F5 Sessions | `POST /sessions` | Ask the PC for a session: ownership, access rules, then the PC approves and launches the game |
 | F5 Sessions | `GET /sessions`, `GET /sessions/:id` | History, filters `status`, `hostDeviceId`, `limit` |
@@ -150,7 +152,8 @@ Another user's record always answers 404. Ready-made requests are in `docs/postm
 |---|---|---|
 | `host:hello`, `viewer:hello` | Host or browser to server | Sign in with the device token or the Supabase token |
 | `host:heartbeat`, `host:online`, `host:offline` | Host to server to browser | Live CPU, GPU, RAM and mode; presence |
-| `mode:set`, `mode:changed` | Browser to host, host to browser | Switch between AI and streaming mode |
+| `mode:set`, `mode:changed` | Browser to host, host to browser | Switch between AI and Play mode (`streaming` in the messages) |
+| `games:changed` | Server to browser | A game was added, changed or removed on the PC |
 | `e2e:*`, `chat:*`, `agent:step`, `agent:log_fetch` | Browser and host, through the server | Encrypted chat and agent logs; the server never reads them |
 | `agent:run`, `agent:approval`, `agent:decision`, `agent:finished` | Server and host | Agent tasks and their approval steps |
 | `session:request`, `session:approve`, `session:reject`, `session:end`, `session:ready` | Server, host and browser | Session control |

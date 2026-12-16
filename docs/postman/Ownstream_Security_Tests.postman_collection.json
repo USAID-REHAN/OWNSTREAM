@@ -335,14 +335,14 @@
       "response": []
     },
     {
-      "name": "T16 step 1: User 1 adds a game",
+      "name": "T16 step 1: User 1 adds a persona",
       "event": [
         {
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test(\"User 1's game is added (201)\", () => pm.response.to.have.status(201));",
-              "pm.environment.set(\"gameId\", pm.response.json().id);"
+              "pm.test(\"User 1's persona is added (201)\", () => pm.response.to.have.status(201));",
+              "pm.environment.set(\"personaId\", pm.response.json().id);"
             ],
             "type": "text/javascript"
           }
@@ -362,17 +362,17 @@
         "method": "POST",
         "header": [],
         "url": {
-          "raw": "{{baseUrl}}/games",
+          "raw": "{{baseUrl}}/personas",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
-            "games"
+            "personas"
           ]
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"title\": \"Mafia Definitive Edition\",\n  \"launch\": \"exe\",\n  \"launchTarget\": \"C:\\\\Games\\\\Mafia\\\\mafiadefinitiveedition.exe\"\n}",
+          "raw": "{\n  \"name\": \"T16 test persona\",\n  \"systemPrompt\": \"Explain step by step.\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -383,15 +383,15 @@
       "response": []
     },
     {
-      "name": "T16 step 2: User 2 lists games",
+      "name": "T16 step 2: User 2 lists personas",
       "event": [
         {
           "listen": "test",
           "script": {
             "exec": [
               "pm.test(\"User 2's list loads (200)\", () => pm.response.to.have.status(200));",
-              "pm.test(\"User 1's game is not in User 2's list\", () => {",
-              "  pm.expect(pm.response.json().map((g) => g.id)).to.not.include(pm.environment.get(\"gameId\"));",
+              "pm.test(\"User 1's persona is not in User 2's list\", () => {",
+              "  pm.expect(pm.response.json().map((p) => p.id)).to.not.include(pm.environment.get(\"personaId\"));",
               "});"
             ],
             "type": "text/javascript"
@@ -412,26 +412,26 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{baseUrl}}/games",
+          "raw": "{{baseUrl}}/personas",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
-            "games"
+            "personas"
           ]
         }
       },
       "response": []
     },
     {
-      "name": "T16 step 3: User 2 edits User 1's game",
+      "name": "T16 step 3: User 2 edits User 1's persona",
       "event": [
         {
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test(\"Editing another user's game is refused (404)\", () => pm.response.to.have.status(404));",
-              "pm.test(\"The reply says Game not found\", () => pm.expect(pm.response.json().message).to.eql(\"Game not found\"));"
+              "pm.test(\"Editing another user's persona is refused (404)\", () => pm.response.to.have.status(404));",
+              "pm.test(\"The reply says Persona not found\", () => pm.expect(pm.response.json().message).to.eql(\"Persona not found\"));"
             ],
             "type": "text/javascript"
           }
@@ -451,18 +451,18 @@
         "method": "PATCH",
         "header": [],
         "url": {
-          "raw": "{{baseUrl}}/games/{{gameId}}",
+          "raw": "{{baseUrl}}/personas/{{personaId}}",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
-            "games",
-            "{{gameId}}"
+            "personas",
+            "{{personaId}}"
           ]
         },
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"notes\": \"Mine now\"\n}",
+          "raw": "{\n  \"systemPrompt\": \"Mine now\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -473,13 +473,13 @@
       "response": []
     },
     {
-      "name": "T16 step 4: User 2 deletes User 1's game",
+      "name": "T16 step 4: User 2 deletes User 1's persona",
       "event": [
         {
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test(\"Deleting another user's game is refused (404)\", () => pm.response.to.have.status(404));"
+              "pm.test(\"Deleting another user's persona is refused (404)\", () => pm.response.to.have.status(404));"
             ],
             "type": "text/javascript"
           }
@@ -499,28 +499,28 @@
         "method": "DELETE",
         "header": [],
         "url": {
-          "raw": "{{baseUrl}}/games/{{gameId}}",
+          "raw": "{{baseUrl}}/personas/{{personaId}}",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
-            "games",
-            "{{gameId}}"
+            "personas",
+            "{{personaId}}"
           ]
         }
       },
       "response": []
     },
     {
-      "name": "T16 step 5: User 1 still has the game, unchanged",
+      "name": "T16 step 5: User 1 still has the persona, unchanged",
       "event": [
         {
           "listen": "test",
           "script": {
             "exec": [
-              "const game = pm.response.json().find((g) => g.id === pm.environment.get(\"gameId\"));",
-              "pm.test(\"The game is still in User 1's list\", () => pm.expect(game).to.be.an(\"object\"));",
-              "pm.test(\"User 2's edit did not change it\", () => pm.expect(game.notes).to.not.eql(\"Mine now\"));"
+              "const persona = pm.response.json().find((p) => p.id === pm.environment.get(\"personaId\"));",
+              "pm.test(\"The persona is still in User 1's list\", () => pm.expect(persona).to.be.an(\"object\"));",
+              "pm.test(\"User 2's edit did not change it\", () => pm.expect(persona.systemPrompt).to.not.eql(\"Mine now\"));"
             ],
             "type": "text/javascript"
           }
@@ -540,12 +540,12 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{baseUrl}}/games",
+          "raw": "{{baseUrl}}/personas",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
-            "games"
+            "personas"
           ]
         }
       },
@@ -661,13 +661,13 @@
       "response": []
     },
     {
-      "name": "Clean up: User 1 deletes the test game",
+      "name": "Clean up: User 1 deletes the test persona",
       "event": [
         {
           "listen": "test",
           "script": {
             "exec": [
-              "pm.test(\"The test game is deleted (204)\", () => pm.response.to.have.status(204));"
+              "pm.test(\"The test persona is deleted (204)\", () => pm.response.to.have.status(204));"
             ],
             "type": "text/javascript"
           }
@@ -687,13 +687,13 @@
         "method": "DELETE",
         "header": [],
         "url": {
-          "raw": "{{baseUrl}}/games/{{gameId}}",
+          "raw": "{{baseUrl}}/personas/{{personaId}}",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
-            "games",
-            "{{gameId}}"
+            "personas",
+            "{{personaId}}"
           ]
         }
       },

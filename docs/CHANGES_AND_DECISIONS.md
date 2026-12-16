@@ -177,3 +177,22 @@ Related corrections:
 - A session ends when the browser is silent for 15 seconds, and also when no browser connects within a minute.
 - Controllers are not supported. The plan made them optional, and no maintained virtual controller driver was found.
 - Pro mode starts only when Sunshine is running on the PC. The first pairing of Moonlight is done at the PC. Ownstream does not know the password of Sunshine, so it does not fill in the PIN, and ending the session does not close Moonlight.
+
+## New look, and games in the host app (16 Dec 2026)
+
+**Games**
+
+- Games are added, changed and removed only in the host app, by the person at the PC. The website shows the library, starts games and saves favourite, notes and stream quality. Before, a program path was typed on the website, where nobody can see whether the file exists, and somebody with the password could add any program. Now a login alone cannot add one: the server takes new games only with the device token (`/api/host/games`).
+- The host app finds the games of Steam, Epic Games and GOG by itself, reads the target of a dropped shortcut, and proposes the matching RAWG entry.
+- RAWG has only wide artwork without the name of the game. The server therefore looks up the cover on Steam, through the store links of RAWG or by name, and keeps the RAWG picture only when the game is not sold there (for example Minecraft and Fortnite). The apps then write the name on the picture.
+- Games that were saved earlier get their new cover when the library is opened.
+
+**Look**
+
+- Both apps use the same package, `packages/look`: three colour themes, base styles, one font and a 3D room with the PC (three.js). Each theme has one colour for AI mode and one for Play mode, so the mode is visible on every page.
+- The 3D picture is drawn only while something moves. It rests on pages for reading, while the window is hidden and during a session, so a game keeps the graphics card. Without a graphics card, with reduced motion or when it is turned off, a still background takes its place and every page works the same.
+- The mode was called "streaming mode" in the apps. It is now "Play mode". The value in the messages and in the database is still `streaming`.
+
+**Settings**
+
+- Each app has its own settings page. Choices about a screen (colours, 3D, Enter key, default model, sound) are saved in that browser or on that PC, not on the server.

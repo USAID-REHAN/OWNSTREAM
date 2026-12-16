@@ -1,16 +1,16 @@
 # Test results
 
-Last full run: 12 December 2026.
+Last full run: 16 December 2026.
 
 ## Automated tests
 
 | What | Command | Tests | Result |
 |---|---|---|---|
 | Shared package: encryption, message contract, launch targets, stream messages | `npm test -w packages/shared` | 29 | pass |
-| Server, unit tests | `npm test -w apps/server` | 225 | pass |
-| Server, integration tests with a real Postgres | `npm run test:e2e` | 14 | pass |
-| Website, pages and encrypted connection | `npm test -w apps/web` | 57 | pass |
-| Host app: chat, agent, modes, sessions, pairing, storage, stream input | `npm test -w apps/host` | 184 | pass |
+| Server, unit tests | `npm test -w apps/server` | 234 | pass |
+| Server, integration tests with a real Postgres | `npm run test:e2e` | 15 | pass |
+| Website: pages, settings and encrypted connection | `npm test -w apps/web` | 66 | pass |
+| Host app: games, settings, chat, agent, modes, sessions, pairing, storage, stream input | `npm test -w apps/host` | 209 | pass |
 | Whole system in a real browser | `npm run test:system` | 15 | pass |
 | Built in stream on the gaming laptop, with real screen capture, sound and WebRTC | `npm run test:stream` | 5 | pass |
 
@@ -26,8 +26,8 @@ because they need Windows: one of the host app and one system test. They run wit
 | T03 | Use the same code twice | Pass | Automatic, system test and integration test |
 | T04 | Use an expired code | Pass | Automatic, unit test with a moved clock |
 | T05 | Unpair a device | Pass | Automatic, integration test: the socket closes and the old token is refused |
-| T06 | Search and add a game from RAWG | Pass | On the live server (Deliverable 3) |
-| T07 | Add a game while RAWG is not available | Pass | Automatic, system test |
+| T06 | Search and add a game from RAWG | Pass | Automatic, unit tests of the server and of the host app. The search and the covers were also tried with the real RAWG and Steam |
+| T07 | Add a game while RAWG is not available | Pass | Automatic, system test: added in the host app, seen on the open website |
 | T08 | Press Play on a saved game | Pass | Automatic, system test. The launch is recorded, not carried out |
 | T09 | Close the laptop lid and open it again | Open | Needs a person at the PC. A restart of the app reconnects by itself (automatic) |
 | T10 | Switch to AI mode during a session | Pass | Automatic, system test |

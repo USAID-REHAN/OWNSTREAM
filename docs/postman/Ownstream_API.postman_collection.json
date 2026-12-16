@@ -369,19 +369,53 @@
       ]
     },
     {
-      "name": "F3 Games",
+      "name": "F3 Games (host app, device token)",
       "item": [
         {
-          "name": "GET /games/search?q=days gone",
+          "name": "GET /host/games",
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Device {{deviceToken}}",
+                "type": "text"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/games/search?q=days gone",
+              "raw": "{{baseUrl}}/host/games",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "host",
+                "games"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /host/games/search?q=days gone",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Device {{deviceToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/host/games/search?q=days gone",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "host",
                 "games",
                 "search"
               ],
@@ -391,18 +425,27 @@
                   "value": "days gone"
                 }
               ]
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "response": []
         },
         {
-          "name": "POST /games (Steam / RAWG)",
+          "name": "POST /host/games (Steam / RAWG)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Device {{deviceToken}}",
+                "type": "text"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"rawgId\": 29338,\n  \"launch\": \"steam\",\n  \"launchTarget\": \"steam://rungameid/1259420\",\n  \"isFavorite\": true\n}",
+              "raw": "{\n  \"rawgId\": 29338,\n  \"launch\": \"steam\",\n  \"launchTarget\": \"steam://rungameid/1259420\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -410,22 +453,32 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/games",
+              "raw": "{{baseUrl}}/host/games",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "host",
                 "games"
               ]
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "response": []
         },
         {
-          "name": "POST /games (Exe)",
+          "name": "POST /host/games (Exe)",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Device {{deviceToken}}",
+                "type": "text"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"title\": \"Mafia Definitive Edition\",\n  \"launch\": \"exe\",\n  \"launchTarget\": \"C:\\\\Games\\\\Mafia\\\\mafiadefinitiveedition.exe\"\n}",
@@ -436,17 +489,103 @@
               }
             },
             "url": {
-              "raw": "{{baseUrl}}/games",
+              "raw": "{{baseUrl}}/host/games",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
+                "host",
                 "games"
               ]
+            },
+            "auth": {
+              "type": "noauth"
             }
           },
           "response": []
         },
+        {
+          "name": "PATCH /host/games/:id",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Device {{deviceToken}}",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Mafia II\",\n  \"launch\": \"steam\",\n  \"launchTarget\": \"steam://rungameid/50130\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/host/games/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "host",
+                "games",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "DELETE /host/games/:id",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Device {{deviceToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/host/games/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "host",
+                "games",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": ""
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "F3 Games (website)",
+      "item": [
         {
           "name": "GET /games",
           "request": {
@@ -524,30 +663,6 @@
                 }
               }
             },
-            "url": {
-              "raw": "{{baseUrl}}/games/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "games",
-                ":id"
-              ],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": ""
-                }
-              ]
-            }
-          },
-          "response": []
-        },
-        {
-          "name": "DELETE /games/:id",
-          "request": {
-            "method": "DELETE",
-            "header": [],
             "url": {
               "raw": "{{baseUrl}}/games/:id",
               "host": [
