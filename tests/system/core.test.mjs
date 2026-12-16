@@ -25,7 +25,8 @@ let stack, ollama, host, browser, page, pairingCode;
 const shoot = async (name, options = {}) => {
   if (!process.env.SCREENSHOTS) return;
   mkdirSync(process.env.SCREENSHOTS, { recursive: true });
-  await page.waitForTimeout(300);
+  // The camera of the 3D room needs a moment to arrive.
+  await page.waitForTimeout(options.fullPage ? 300 : 3_500);
   await page.screenshot({ path: join(process.env.SCREENSHOTS, `${name}.png`), ...options });
 };
 const open = (path) => page.goto(`${stack.webUrl}${path}`);
@@ -37,7 +38,11 @@ before(async () => {
   stack = await startStack();
   ollama = await startFakeOllama();
   host = await startHost({ serverUrl: stack.apiUrl, ollamaUrl: ollama.url, dataDir: newDataDir() });
-  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : 'chrome') });
+  browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : 'chrome'),
+    // A browser without a window draws no 3D unless it is told to use the graphics card. The tests do not need it.
+    args: process.env.SCREENSHOTS ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : [],
+  });
   const context = await browser.newContext({ viewport: { width: 1360, height: 850 } });
   context.setDefaultTimeout(20_000);
   await context.route('**/env.js', (route) => route.fulfill({ contentType: 'text/javascript', body: stack.envJs }));
@@ -51,6 +56,30 @@ after(async () => {
   await ollama?.stop();
   await stack?.stop();
 });
+
+/** For the pictures only: the test server has no RAWG key, so the covers and a few more games are put in by hand. */
+async function dressLibrary() {
+  if (!process.env.SCREENSHOTS) return;
+  const cover = (id) => `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900_2x.jpg`;
+  const more = [
+    ['Cyberpunk 2077', 1091500, 'Role-playing', '2020-12-10'],
+    ['Days Gone', 1259420, 'Action', '2019-04-26'],
+    ['Grand Theft Auto IV', 12210, 'Action', '2008-04-29'],
+    ['Hades', 1145360, 'Role-playing', '2020-09-17'],
+    ['Red Dead Redemption 2', 1174180, 'Adventure', '2018-10-26'],
+  ];
+  await stack.db.query(`UPDATE games SET cover_url = $1, genres = '{Action}', released = '2010-08-23'`, [cover(50130)]);
+  for (const [title, id, genre, released] of more) {
+    await stack.db.query(
+      `INSERT INTO games (user_id, title, cover_url, genres, released, launch, launch_target) SELECT user_id, $1, $2, ARRAY[$3], $4, 'steam', $5 FROM games LIMIT 1`,
+      [title, cover(id), genre, released, `steam://rungameid/${id}`],
+    );
+  }
+  await open('/games');
+  await button('Next game').click();
+  await page.getByRole('button', { name: /^Mafia II/ }).click();
+  await page.waitForTimeout(2_000);
+}
 
 /** What the page and the programs said, for a test that failed. */
 afterEach(async (test) => {
@@ -123,7 +152,7 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
     assert.equal((await rows('SELECT id FROM devices')).length, 1);
   });
 
-  it('shows live readings on the dashboard', async () => {
+  it('shows live readings on the first page', async () => {
     await open('/');
     await page.getByRole('meter', { name: 'Processor' }).waitFor();
     await waitFor('a reading', async () => /\d/.test((await page.getByRole('meter', { name: 'Memory' }).getAttribute('aria-valuetext')) ?? ''));
@@ -136,7 +165,7 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
     await button('New chat').first().click();
     await button('Edit personas').click();
     await button('New persona').click();
-    await page.getByLabel('Name').fill('Exam coach');
+    await page.getByRole('textbox', { name: 'Name' }).fill('Exam coach');
     await page.getByLabel('Instructions for the AI').fill('Explain everything step by step.');
     await button('Save persona').click();
     await button('Edit Exam coach').waitFor();
@@ -214,14 +243,14 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
     assert.equal(task.status, 'done');
   });
 
-  it('T07 and T08 saves a game without RAWG and starts it on the PC', async () => {
+  it('T07 and T08 shows a game that was added on the PC, and starts it there', async () => {
     await open('/games');
-    await button('Add a game').first().click();
-    await page.getByLabel('Title').fill('Mafia II');
-    await button('Add "Mafia II" without details').click();
-    await page.getByLabel('Steam link').fill('steam://rungameid/50130');
-    await button('Save game').click();
-    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    await see('Your games belong here');
+    assert.equal(await page.getByRole('button', { name: /add/i }).count(), 0, 'games are added only on the PC');
+    host.command({ cmd: 'add_game', game: { title: 'Mafia II', launch: 'steam', launchTarget: 'steam://rungameid/50130' } });
+    // The open page shows it without a reload.
+    await page.getByRole('heading', { name: 'Mafia II', level: 1 }).waitFor();
+    await dressLibrary();
     await shoot('10-games');
 
     const from = host.events.length;

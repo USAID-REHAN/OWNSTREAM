@@ -60,12 +60,8 @@ before(async () => {
   await button('Pair PC').click();
   await page.getByText('Home gaming PC is paired and online').waitFor();
   await page.goto(`${stack.webUrl}/games`);
-  await button('Add a game').first().click();
-  await page.getByLabel('Title').fill('Mafia II');
-  await button('Add "Mafia II" without details').click();
-  await page.getByLabel('Steam link').fill('steam://rungameid/50130');
-  await button('Save game').click();
-  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  host.command({ cmd: 'add_game', game: { title: 'Mafia II', launch: 'steam', launchTarget: 'steam://rungameid/50130' } });
+  await page.getByRole('heading', { name: 'Mafia II', level: 1 }).waitFor();
 });
 
 after(async () => {
