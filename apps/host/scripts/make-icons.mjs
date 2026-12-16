@@ -4,53 +4,86 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 
-const TEAL = [0x22, 0xd3, 0xc5];
-const DARK = [0x10, 0x14, 0x1f];
-const GREY = [0x8b, 0x96, 0xb3];
+// The colours of the theme Ice and ember (packages/look/src/themes.ts): the first one is AI mode, the second Play mode.
+const ICE = [0x4d, 0x8d, 0xff];
+const EMBER = [0xff, 0x5a, 0x2e];
+const WHITE = [0xff, 0xff, 0xff];
+const GREY = [0x9a, 0xa3, 0xb8];
 const GREEN = [0x4a, 0xde, 0x80];
+const TILE_TOP = [0x1b, 0x26, 0x48];
+const TILE_BOTTOM = [0x07, 0x09, 0x0f];
 /** Each pixel is the average of this many points in both directions, which makes the edges smooth. */
 const SAMPLES = 6;
 
-// ---- Shapes, in a square that goes from 0 to 1 ------------------------------------------------------
+// ---- The picture, in a square that goes from 0 to 1 -------------------------------------------------
 
-const roundedBox = (x0, y0, x1, y1, r) => (x, y) => {
-  const dx = Math.max(x0 + r - x, x - (x1 - r), 0);
-  const dy = Math.max(y0 + r - y, y - (y1 - r), 0);
-  return x >= x0 && x <= x1 && y >= y0 && y <= y1 && dx * dx + dy * dy <= r * r;
+const clamp = (value) => Math.min(Math.max(value, 0), 1);
+const smooth = (from, to, value) => {
+  const t = clamp((value - from) / (to - from));
+  return t * t * (3 - 2 * t);
 };
-const circle = (cx, cy, r) => (x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
-/** A play sign that points to the right. */
-const triangle = (x0, y0, x1, y1) => (x, y) => {
-  const middle = (y0 + y1) / 2;
-  return x >= x0 && x <= x1 && Math.abs(y - middle) <= ((y1 - y0) / 2) * ((x1 - x) / (x1 - x0));
-};
+const mix = (a, b, t) => a.map((value, i) => value + (b[i] - value) * t);
+const add = (a, b, t) => a.map((value, i) => Math.min(value + b[i] * t, 255));
 
-/** Layers from back to front. Small pictures get thicker shapes, so they stay readable in the tray. */
-function layers(state, small) {
-  const back = state === 'paused' ? GREY : TEAL;
-  const screen = small ? roundedBox(0.14, 0.2, 0.86, 0.68, 0.07) : roundedBox(0.19, 0.23, 0.81, 0.65, 0.06);
-  const sign =
-    state === 'paused'
-      ? [roundedBox(0.37, 0.32, 0.46, 0.56, 0.01), roundedBox(0.54, 0.32, 0.63, 0.56, 0.01)]
-      : [small ? triangle(0.39, 0.28, 0.67, 0.6) : triangle(0.425, 0.325, 0.615, 0.555)];
-  return [
-    { color: back, shape: roundedBox(0.02, 0.02, 0.98, 0.98, 0.22) },
-    { color: DARK, shape: screen },
-    { color: DARK, shape: roundedBox(0.45, 0.62, 0.55, 0.76, 0.005) },
-    { color: DARK, shape: roundedBox(0.32, small ? 0.75 : 0.735, 0.68, small ? 0.84 : 0.795, 0.03) },
-    ...sign.map((shape) => ({ color: back, shape })),
-    ...(state === 'active'
-      ? [
-          { color: DARK, shape: circle(0.77, 0.77, 0.23) },
-          { color: GREEN, shape: circle(0.77, 0.77, 0.17) },
-        ]
-      : []),
-  ];
+/** How far a point is outside (above 0) or inside (below 0) the tile with its round corners. */
+function tileEdge(x, y) {
+  const round = 0.22;
+  const dx = Math.abs(x - 0.5) - (0.48 - round);
+  const dy = Math.abs(y - 0.5) - (0.48 - round);
+  return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - round;
+}
+
+/** Ice at the top left, ember at the bottom right and white where the two meet. */
+function light(x, y, state) {
+  if (state === 'paused') return GREY;
+  const across = (x - 0.5 + (y - 0.5)) / 0.48;
+  return across < 0 ? mix(WHITE, ICE, smooth(0.02, 0.5, -across)) : mix(WHITE, EMBER, smooth(0.02, 0.5, across));
+}
+
+/** The blades of a PC fan inside the ring. They catch the light of the ring. */
+function fan(color, x, y, far, state) {
+  const hub = 0.07;
+  if (far > 0.264) return color;
+  if (far < hub) return mix(TILE_TOP, light(x, y, state), far > hub - 0.014 ? 0.75 : 0.12);
+  const turn = (Math.atan2(y - 0.5, x - 0.5) / (2 * Math.PI)) * 7 + far * 6.6;
+  const along = turn - Math.floor(turn);
+  if (along > 0.74 || far < hub + 0.012) return color;
+  const shine = 0.14 + 0.5 * (along / 0.74) ** 2 * smooth(hub, 0.26, far) + 0.12 * smooth(0.14, 0.26, far);
+  return mix(TILE_TOP, light(x, y, state), shine);
+}
+
+/** The colour of one point, or null outside the tile. Small pictures get a thicker ring and no fan, so they stay readable. */
+function point(x, y, size, state) {
+  const edge = tileEdge(x, y);
+  if (edge > 0) return null;
+  const detailed = size >= 48;
+  const paused = state === 'paused';
+  const radius = detailed ? 0.342 : paused ? 0.37 : 0.315;
+  const half = detailed ? 0.04 : paused ? 0.045 : 0.085;
+  const far = Math.hypot(x - 0.5, y - 0.5);
+  const fromRing = Math.abs(far - radius) - half;
+  const glow = light(x, y, state);
+
+  let color = mix(TILE_TOP, TILE_BOTTOM, smooth(0, 0.85, y));
+  if (edge > -0.012 && detailed) color = add(color, glow, 0.22);
+  if (detailed) color = fan(color, x, y, far, state);
+  if (detailed) color = add(color, glow, 0.5 * Math.exp(-Math.max(fromRing, 0) / 0.04));
+  // The middle of the ring is almost white, like a tube that gives light.
+  if (fromRing <= 0) color = detailed ? mix(glow, WHITE, 0.72 * clamp(-fromRing / half) ** 1.5) : glow;
+
+  if (paused) {
+    const bar = Math.abs(Math.abs(x - 0.5) - 0.125) < 0.0625 && Math.abs(y - 0.5) < 0.1875;
+    if (bar) color = WHITE;
+  }
+  if (state === 'active') {
+    const fromDot = Math.hypot(x - 0.77, y - 0.77);
+    if (fromDot < 0.23) color = fromDot < 0.17 ? GREEN : TILE_BOTTOM;
+  }
+  return color;
 }
 
 /** Returns size * size pixels as red, green, blue, alpha. */
 function draw(size, state) {
-  const shapes = layers(state, size <= 48);
   const pixels = Buffer.alloc(size * size * 4);
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
@@ -58,12 +91,10 @@ function draw(size, state) {
       const sum = [0, 0, 0];
       for (let sy = 0; sy < SAMPLES; sy++) {
         for (let sx = 0; sx < SAMPLES; sx++) {
-          const x = (px + (sx + 0.5) / SAMPLES) / size;
-          const y = (py + (sy + 0.5) / SAMPLES) / size;
-          const top = shapes.findLast((layer) => layer.shape(x, y));
-          if (!top) continue;
+          const color = point((px + (sx + 0.5) / SAMPLES) / size, (py + (sy + 0.5) / SAMPLES) / size, size, state);
+          if (!color) continue;
           covered += 1;
-          top.color.forEach((value, i) => (sum[i] += value));
+          color.forEach((value, i) => (sum[i] += value));
         }
       }
       const at = (py * size + px) * 4;

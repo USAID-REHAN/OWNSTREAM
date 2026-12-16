@@ -79,4 +79,5 @@ One entry per working day: what was done, which Jira cards, and which commits.
 - New look for the website and the host app in a shared package, `packages/look`: the 3D PC, three colour themes, and another colour in Play mode (SCRUM-70, SCRUM-77).
 - New game shelf (SCRUM-73) and settings pages in both apps: colours, 3D picture, defaults for chat and playing, notifications, what the PC does after the start, who may reach it (SCRUM-76).
 - Tests: 29 shared, 234 server, 15 integration, 66 website, 209 host app, 15 system and 5 stream tests pass (SCRUM-85). New pictures and text in the guides (SCRUM-94).
+- New icon in the colours of the theme for the host app, the icon next to the clock and the website: a ring of light with a PC fan (SCRUM-77). Host app 0.2.1.
 - Jira cards: SCRUM-49, 50, 70, 73, 76, 77, 82, 85, 94
