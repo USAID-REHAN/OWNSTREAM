@@ -170,7 +170,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     return ok();
   }
 
-  /** Browser asks its host to switch between AI and streaming mode. */
+  /** Browser asks its host to switch between AI and Play mode. */
   @SubscribeMessage(RealtimeEvent.ModeSet)
   async modeSet(@ConnectedSocket() client: Socket, @MessageBody() body: unknown): Promise<RealtimeAck> {
     const viewer = this.viewerOf(client);

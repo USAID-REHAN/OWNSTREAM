@@ -117,7 +117,7 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
       this.deviceEvents.hostOffline$.subscribe(({ deviceId }) =>
         this.background(this.failActive({ hostDeviceId: deviceId }, 'The host went offline during the task')),
       ),
-      // A task created while the PC was in streaming mode waits here until it is back in AI mode.
+      // A task created while the PC was in Play mode waits here until it is back in AI mode.
       this.deviceEvents.hostMode$.subscribe(({ deviceId, mode }) => {
         if (mode === 'ai') this.background(this.dispatchNext(deviceId));
       }),

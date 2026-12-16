@@ -199,7 +199,7 @@ export class TelegramService {
     if (pcs.length === 0) return 'No PC is paired yet.';
     const lines = pcs.map((pc) => {
       const live = this.hosts.get(pc.id);
-      return live ? `${pc.name}: online, ${live.mode === 'ai' ? 'AI' : 'streaming'} mode` : `${pc.name}: offline, ${minutesAgo(pc.lastSeenAt, now)}`;
+      return live ? `${pc.name}: online, ${live.mode === 'ai' ? 'AI' : 'Play'} mode` : `${pc.name}: offline, ${minutesAgo(pc.lastSeenAt, now)}`;
     });
     const open = await this.sessions.openFor(userId);
     for (const s of open) {

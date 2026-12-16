@@ -196,7 +196,7 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
 
     const host = this.hosts.get(device.id);
     if (!host) throw new ConflictException('Your PC is offline');
-    if (host.mode !== 'streaming') throw new ConflictException('Switch to streaming mode first');
+    if (host.mode !== 'streaming') throw new ConflictException('Switch to Play mode first');
 
     const session = await this.insertIfHostFree({
       userId,

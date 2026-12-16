@@ -169,9 +169,9 @@ describe('SessionsService', () => {
     expect(sessions.rows.size).toBe(0);
   });
 
-  it('needs the PC online and in streaming mode', async () => {
+  it('needs the PC online and in Play mode', async () => {
     registry.setMode(HOST, 'ai');
-    await expect(ask()).rejects.toThrow(new ConflictException('Switch to streaming mode first'));
+    await expect(ask()).rejects.toThrow(new ConflictException('Switch to Play mode first'));
     registry.unregister(HOST, 'sock-1');
     await expect(ask()).rejects.toThrow(new ConflictException('Your PC is offline'));
   });

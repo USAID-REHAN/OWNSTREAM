@@ -36,6 +36,9 @@ export const RealtimeEvent = {
   RtcOffer: 'rtc:offer',
   RtcAnswer: 'rtc:answer',
   RtcIce: 'rtc:ice',
+
+  /** Server to browser: a game was added, changed or removed on the PC. */
+  GamesChanged: 'games:changed',
 } as const;
 
 export type RealtimeEventName = (typeof RealtimeEvent)[keyof typeof RealtimeEvent];

@@ -169,7 +169,7 @@ describe('TelegramService', () => {
     registry.register({ deviceId: HOST, userId: 'user-1', socket: { id: 's' } as Socket, mode: 'streaming' });
     sessions.openFor.mockResolvedValue([{ hostDeviceId: HOST, status: 'active', gameTitle: 'Days Gone' } as SessionView]);
 
-    await expect(say('/status')).resolves.toBe('Desk PC: online, streaming mode\nSession running on Desk PC: Days Gone');
+    await expect(say('/status')).resolves.toBe('Desk PC: online, Play mode\nSession running on Desk PC: Days Gone');
     registry.unregister(HOST, 's');
     sessions.openFor.mockResolvedValue([]);
     await expect(say('/status')).resolves.toBe('Desk PC: offline, last seen 5 min ago\nNo session is running.');

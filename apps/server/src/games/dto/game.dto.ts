@@ -5,10 +5,10 @@ import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, MaxLength
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 /**
- * Add a game. With rawgId, the title, cover, description and genres are copied from RAWG once.
- * Without it (or when RAWG is down), the title is entered by hand.
+ * Add a game from the host app. With rawgId, the title, cover, description and genres are copied from RAWG
+ * once. Without it (or when RAWG is down), the title is entered by hand. The PC is always the one that asks.
  */
-export class CreateGameDto {
+export class AddGameDto {
   @IsOptional()
   @IsInt()
   @Min(1)
@@ -20,38 +20,22 @@ export class CreateGameDto {
   @Length(1, 120)
   title?: string;
 
-  /** The paired host the game is installed on. */
-  @IsOptional()
-  @IsUUID()
-  hostDeviceId?: string;
-
-  @IsOptional()
   @IsIn(LAUNCH_TYPES)
-  launch?: LaunchType;
+  launch: LaunchType;
 
-  @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(500)
-  launchTarget?: string;
-
-  /** Stream profile to use for this game. */
-  @IsOptional()
-  @IsUUID()
-  profileId?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  isFavorite?: boolean;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  notes?: string;
+  @Length(1, 500)
+  launchTarget: string;
 }
 
-/** Edit launch details, notes and favourite. null clears an optional field. */
-export class UpdateGameDto {
+/** What the host app can change later. A new rawgId brings the title, cover and details of that game. */
+export class ChangeGameDto {
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  rawgId?: number;
+
   @IsOptional()
   @Transform(trim)
   @IsString()
@@ -59,19 +43,21 @@ export class UpdateGameDto {
   title?: string;
 
   @IsOptional()
-  @IsUUID()
-  hostDeviceId?: string | null;
-
-  @IsOptional()
   @IsIn(LAUNCH_TYPES)
   launch?: LaunchType;
 
   @IsOptional()
   @Transform(trim)
   @IsString()
-  @MaxLength(500)
-  launchTarget?: string | null;
+  @Length(1, 500)
+  launchTarget?: string;
+}
 
+/**
+ * What the website can change: only how the game is played from there. Which games exist and which program
+ * they start is decided on the PC. null clears an optional field.
+ */
+export class UpdateGameDto {
   @IsOptional()
   @IsUUID()
   profileId?: string | null;
@@ -110,7 +96,7 @@ export class ListGamesQuery {
   hostDeviceId?: string;
 }
 
-/** GET /api/games/search?q= */
+/** GET /api/host/games/search?q= */
 export class SearchGamesQuery {
   @Transform(trim)
   @IsString()

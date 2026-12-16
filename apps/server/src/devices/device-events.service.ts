@@ -20,7 +20,7 @@ export interface HostModeEvent extends HostOfflineEvent {
  * In-process device events.
  * - revoked$: the realtime gateway disconnects the host's live socket as soon as it is unpaired.
  * - accountDeleted$: the gateway disconnects the user's PCs and open browser tabs.
- * - hostMode$: a connected host switched between AI and streaming mode.
+ * - hostMode$: a connected host switched between AI and Play mode.
  * - hostOffline$: a host stopped sending heartbeats or disconnected (the Telegram alerts use this).
  */
 @Injectable()

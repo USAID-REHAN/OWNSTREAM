@@ -115,7 +115,7 @@ describe('AgentTasksService', () => {
     );
   });
 
-  it('does not send tasks while the host is in streaming mode', async () => {
+  it('does not send tasks while the host is in Play mode', async () => {
     hostOnline('streaming');
     await create();
     expect(statusOf()).toBe('queued');

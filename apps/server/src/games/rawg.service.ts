@@ -1,9 +1,12 @@
 import { Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../config/env.validation';
+import { steamAppId } from './steam-covers.service';
 
 const RAWG_API = 'https://api.rawg.io/api';
-const TIMEOUT_MS = 5_000;
+/** RAWG is often slow or drops a request, so a failed one is asked once more. */
+const TIMEOUT_MS = 8_000;
+const ATTEMPTS = 2;
 const SEARCH_TTL_MS = 10 * 60_000;
 const DETAIL_TTL_MS = 24 * 60 * 60_000;
 const MAX_CACHE_ENTRIES = 300;
@@ -72,9 +75,15 @@ export class RawgService {
   private readonly apiKey: string | undefined;
   private readonly searches = new TtlCache<RawgSearchResult[]>(SEARCH_TTL_MS);
   private readonly details = new TtlCache<RawgGameDetail>(DETAIL_TTL_MS);
+  private readonly steamIds = new TtlCache<number | null>(DETAIL_TTL_MS);
 
   constructor(config: ConfigService<EnvironmentVariables, true>) {
     this.apiKey = config.get('RAWG_API_KEY', { infer: true }) || undefined;
+  }
+
+  /** False when this server has no RAWG key. */
+  get ready(): boolean {
+    return this.apiKey !== undefined;
   }
 
   async search(query: string): Promise<RawgSearchResult[]> {
@@ -102,6 +111,21 @@ export class RawgService {
     return detail;
   }
 
+  /** The number of the game in the Steam store, when RAWG lists a Steam page for it. */
+  async steamId(rawgId: number): Promise<number | null> {
+    const cached = this.steamIds.get(String(rawgId));
+    if (cached !== undefined) return cached;
+    try {
+      const body = await this.request<{ results?: { url?: string }[] }>(`/games/${rawgId}/stores`, {});
+      const id = (body.results ?? []).map((store) => steamAppId(store.url)).find((found) => found !== null) ?? null;
+      this.steamIds.set(String(rawgId), id);
+      return id;
+    } catch {
+      return null;
+    }
+  }
+
+  /** RAWG has only a wide screenshot or artwork of a game. The real cover comes from CoversService. */
   private toSearchResult(g: RawgGameJson): RawgSearchResult {
     return {
       rawgId: g.id,
@@ -119,20 +143,26 @@ export class RawgService {
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     url.searchParams.set('key', this.apiKey);
 
-    let response: Response;
-    try {
-      response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: 'application/json' } });
-    } catch (err) {
-      // Never log the URL: it contains the API key.
-      this.logger.warn(`RAWG request failed: ${(err as Error).name}`);
-      throw this.unavailable();
-    }
+    const response = await this.attempt(url);
     if (response.status === 404) throw new NotFoundException('Game not found on RAWG');
     if (!response.ok) {
       this.logger.warn(`RAWG answered ${response.status}`);
       throw this.unavailable();
     }
     return (await response.json()) as T;
+  }
+
+  private async attempt(url: URL): Promise<Response> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: 'application/json' } });
+        if (response.status < 500 || attempt === ATTEMPTS) return response;
+      } catch (err) {
+        // Never log the URL: it contains the API key.
+        this.logger.warn(`RAWG request failed: ${(err as Error).name}`);
+        if (attempt === ATTEMPTS) throw this.unavailable();
+      }
+    }
   }
 
   private unavailable(): ServiceUnavailableException {

@@ -11,6 +11,8 @@ describe('Ownstream API with two accounts', () => {
   let a: TestUser;
   let b: TestUser;
   let hostId: string;
+  /** The login of the host app on the PC of account A. */
+  let hostToken: { Authorization: string };
 
   /** HH:MM in Karachi, `hours` from now. */
   const karachiTime = (hours: number) => {
@@ -36,7 +38,7 @@ describe('Ownstream API with two accounts', () => {
   });
 
   it('refuses fields the API does not know about', async () => {
-    const res = await t.http.post('/api/games').set(bearer(a)).send({ title: 'Mafia', userId: b.id }).expect(400);
+    const res = await t.http.post('/api/personas').set(bearer(a)).send({ name: 'Helper', systemPrompt: 'Be brief.', userId: b.id }).expect(400);
     expect(JSON.stringify(res.body)).toContain('userId should not exist');
   });
 
@@ -50,6 +52,7 @@ describe('Ownstream API with two accounts', () => {
     const pickup = await t.http.get(`/api/host/pairing-status/${code}`).set('X-Pairing-Secret', pairingSecret).expect(200);
     expect(pickup.body).toMatchObject({ status: 'paired', deviceId: expect.any(String), deviceToken: expect.any(String) });
     hostId = pickup.body.deviceId;
+    hostToken = { Authorization: `Device ${pickup.body.deviceToken}` };
     await t.http.get(`/api/host/pairing-status/${code}`).set('X-Pairing-Secret', pairingSecret).expect(410);
     await t.http.get(`/api/host/pairing-status/${code}`).set('X-Pairing-Secret', 'wrong').expect(404);
   });
@@ -75,7 +78,7 @@ describe('Ownstream API with two accounts', () => {
 
   it("gives 404 for every record of another account (T16, security checklist item 2)", async () => {
     const records = {
-      games: (await t.http.post('/api/games').set(bearer(a)).send({ title: 'Days Gone', launch: 'steam', launchTarget: 'steam://rungameid/1259420' }).expect(201)).body,
+      games: (await t.http.post('/api/host/games').set(hostToken).send({ title: 'Days Gone', launch: 'steam', launchTarget: 'steam://rungameid/1259420' }).expect(201)).body,
       'stream-profiles': (await t.http.post('/api/stream-profiles').set(bearer(a)).send({ name: '4K 30', width: 3840, height: 2160, frameRate: 30 }).expect(201)).body,
       personas: (await t.http.post('/api/personas').set(bearer(a)).send({ name: 'Helper', systemPrompt: 'Be brief.' }).expect(201)).body,
       conversations: (await t.http.post('/api/conversations').set(bearer(a)).send({ hostDeviceId: hostId, title: 'Chat' }).expect(201)).body,
@@ -109,6 +112,35 @@ describe('Ownstream API with two accounts', () => {
     // Another account cannot start a session on this PC or with this game.
     await t.http.post('/api/sessions').set(bearer(b)).send({ hostDeviceId: hostId }).expect(404);
     await t.http.post('/api/sessions').set(bearer(a)).send({ hostDeviceId: hostId, gameId: '00000000-0000-4000-8000-000000000000' }).expect(404);
+  });
+
+  it('lets only the host app on the PC decide which games exist and what they start (T06)', async () => {
+    const [game] = (await t.http.get('/api/games').set(bearer(a)).expect(200)).body as { id: string; hostDeviceId: string }[];
+    expect(game.hostDeviceId).toBe(hostId);
+
+    // The owner's own browser login cannot add, remove or redirect a game, and is no device token.
+    await t.http.post('/api/games').set(bearer(a)).send({ title: 'Mafia' }).expect(404);
+    await t.http.delete(`/api/games/${game.id}`).set(bearer(a)).expect(404);
+    await t.http.patch(`/api/games/${game.id}`).set(bearer(a)).send({ launchTarget: 'C:\\Windows\\System32\\calc.exe' }).expect(400);
+    await t.http.post('/api/host/games').set(bearer(a)).send({ title: 'Mafia', launch: 'command', launchTarget: 'calc' }).expect(401);
+    await t.http.get('/api/host/games').expect(401);
+
+    // A PC of another account sees nothing of it and cannot change it.
+    const { code, pairingSecret } = (await t.http.post('/api/host/pairing-code').send({ hostName: 'PC of B' }).expect(201)).body;
+    await t.http.post('/api/devices/pair').set(bearer(b)).send({ code }).expect(201);
+    const pickup = await t.http.get(`/api/host/pairing-status/${code}`).set('X-Pairing-Secret', pairingSecret).expect(200);
+    const other = { Authorization: `Device ${pickup.body.deviceToken}` };
+    await t.http.get('/api/host/games').set(other).expect(200, { games: [] });
+    await t.http.patch(`/api/host/games/${game.id}`).set(other).send({ title: 'Mine' }).expect(404);
+    await t.http.delete(`/api/host/games/${game.id}`).set(other).expect(404);
+
+    // The PC itself can.
+    const body = { title: 'Mafia II', launch: 'exe', launchTarget: 'D:\\Games\\Mafia II\\mafia2.exe' };
+    const added = (await t.http.post('/api/host/games').set(hostToken).send(body).expect(201)).body as { id: string };
+    await t.http.post('/api/host/games').set(hostToken).send({ ...body, launchTarget: body.launchTarget.toUpperCase().replace('.EXE', '.exe') }).expect(409);
+    await t.http.patch(`/api/host/games/${added.id}`).set(hostToken).send({ title: 'Mafia 2' }).expect(200);
+    await t.http.delete(`/api/host/games/${added.id}`).set(hostToken).expect(204);
+    await t.http.get('/api/host/games').set(hostToken).expect(200).expect((res) => expect(res.body.games).toHaveLength(1));
   });
 
   it('refuses a session outside the allowed hours with a clear message (T15)', async () => {
