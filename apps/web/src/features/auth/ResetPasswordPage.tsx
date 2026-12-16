@@ -31,7 +31,7 @@ export function ResetPasswordPage() {
       {session === null && (
         <div className="space-y-4">
           <Notice>This link has expired or was already used.</Notice>
-          <Link to="/forgot-password" className="font-semibold text-teal underline underline-offset-4">
+          <Link to="/forgot-password" className="font-semibold text-text underline underline-offset-4">
             Send a new link
           </Link>
         </div>

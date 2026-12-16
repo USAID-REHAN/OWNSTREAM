@@ -4,7 +4,7 @@ import { SessionHistory } from './SessionHistory';
 
 export function StreamPage() {
   return (
-    <Page title="Stream" about="Quality profiles for your games, and the history of your sessions.">
+    <Page title="Sessions" about="What you played, and the quality profiles for your games.">
       <ProfilesPanel />
       <SessionHistory />
     </Page>

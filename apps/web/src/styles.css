@@ -1,39 +1,37 @@
+@layer theme, base, components, utilities;
 @import 'tailwindcss';
-@import '@fontsource-variable/red-hat-text';
-@import '@fontsource-variable/red-hat-display';
+@import '@ownstream/look/look.css';
 
-@theme {
-  --font-sans: 'Red Hat Text Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'Red Hat Display Variable', 'Segoe UI', system-ui, sans-serif;
-
-  --color-ground: #10141f;
-  --color-rail: #131929;
-  --color-panel: #182038;
-  --color-field: #202b47;
-  --color-line: #2a3656;
-  --color-text: #e8ecf6;
-  --color-muted: #9ca8c6;
-  --color-teal: #22d3c5;
-  --color-teal-ink: #06201e;
-  --color-good: #4ade80;
-  --color-warn: #f5b04a;
-  --color-bad: #ff7a86;
+/* The names the pages use, tied to the colours of the chosen theme (packages/look). */
+@theme inline {
+  --font-sans: var(--font);
+  --color-ground: var(--base);
+  --color-panel: var(--solid);
+  --color-field: #ffffff12;
+  --color-line: var(--line);
+  --color-text: var(--ink);
+  --color-muted: var(--soft);
+  --color-acc: var(--acc);
+  --color-acc-ink: #07090f;
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
 }
 
 @layer base {
-  html {
-    color-scheme: dark;
-  }
   body {
-    @apply bg-ground font-sans text-[0.9375rem] leading-relaxed text-text antialiased;
+    @apply relative min-h-dvh bg-ground font-sans text-base leading-relaxed text-text antialiased;
   }
   h1,
   h2,
   h3 {
-    @apply font-display font-bold text-balance;
+    @apply font-semibold text-balance;
+    letter-spacing: -0.01em;
   }
   h1 {
-    @apply tracking-tight;
+    @apply leading-[1.04] font-[560];
+    font-stretch: 112%;
+    letter-spacing: -0.028em;
   }
   /* Wide content, such as a table, scrolls inside its own column instead of making the page wider. */
   .grid > * {
@@ -43,23 +41,158 @@
   summary {
     cursor: pointer;
   }
+  option {
+    background: var(--solid);
+  }
   :focus-visible {
-    outline: 2px solid var(--color-teal);
-    outline-offset: 2px;
+    outline: 2px solid #fff;
+    outline-offset: 3px;
   }
   ::selection {
-    background: color-mix(in srgb, var(--color-teal) 35%, transparent);
+    background: color-mix(in srgb, var(--acc) 45%, transparent);
+  }
+  * {
+    scrollbar-color: #ffffff30 transparent;
   }
 }
 
-/* The line between this browser and the PC. Data travels along it only while the encrypted link is open. */
-@keyframes link-flow {
-  to {
-    stroke-dashoffset: -24;
+@layer components {
+  .btn-bare {
+    background: none;
+    color: var(--soft);
+    box-shadow: none;
+  }
+  .btn-bare:hover:not(:disabled) {
+    background: #ffffff17;
+    color: var(--ink);
+    box-shadow: none;
+  }
+  .title-huge {
+    font-size: clamp(2.1rem, 4.3vw, 3.9rem);
+  }
+
+  /* The 3D room lies behind every page. On Home and Games it belongs to the first screen and scrolls away. */
+  .stage {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    height: 100dvh;
+    mask-image: linear-gradient(#000 86%, transparent);
+  }
+  .stage[data-view='home'],
+  .stage[data-view='games'] {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  .stage canvas {
+    animation: appear 1.2s;
+  }
+  @media (max-width: 760px) {
+    /* On a phone the text stands below the PC, or on top of a darker one. */
+    .stage::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(transparent 40%, var(--base) 66%);
+      pointer-events: none;
+    }
+    .stage[data-view='games']::after {
+      display: none;
+    }
+    .stage[data-view='page']::after,
+    .stage[data-view='chat']::after {
+      background: var(--base);
+      opacity: 0.84;
+    }
+  }
+
+  /* The pages menu of a phone, which opens over the page. */
+  @media (max-width: 1023px) {
+    .menu {
+      padding: 12px;
+      border-radius: 20px;
+      background: var(--solid);
+      box-shadow: inset 0 0 0 1px #ffffff1f;
+    }
+  }
+
+  /* The readings of the PC, each tied by a line to its part in the scene. */
+  .tags {
+    display: flex;
+    gap: 2.2rem;
+  }
+  .tags b {
+    display: block;
+    color: #fff;
+    font-size: 1.6rem;
+    font-weight: 560;
+    font-stretch: 112%;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .tags > svg {
+    display: none;
+  }
+  .tags[data-tied] {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+  }
+  .tags[data-tied] > svg {
+    position: absolute;
+    display: block;
+    width: 100%;
+    height: 100%;
+    stroke: #ffffff70;
+    fill: #fff;
+  }
+  .tags[data-tied] > div {
+    position: absolute;
+    top: 0;
+    left: 0;
+    white-space: nowrap;
+  }
+
+  /* The question field of Home and Chat. */
+  .ask {
+    display: flex;
+    align-items: end;
+    gap: 8px;
+    padding: 7px 7px 7px 22px;
+    border-radius: 30px;
+  }
+  .ask:focus-within {
+    box-shadow:
+      inset 0 0 0 1.5px var(--acc),
+      0 0 50px -10px var(--acc);
+  }
+  .ask :is(input, textarea) {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding-block: 9px;
+    border: 0;
+    background: none;
+    outline: 0;
+    font-size: 1.05rem;
+  }
+  .ask ::placeholder {
+    color: var(--soft);
+    opacity: 1;
+  }
+
+  .my-question {
+    border-radius: 18px 18px 5px;
+    background: linear-gradient(color-mix(in srgb, var(--acc) 34%, #141a26), color-mix(in srgb, var(--acc) 24%, #10151f));
+    box-shadow: inset 0 1px #ffffff33;
   }
 }
-.link-flow {
-  animation: link-flow 1.6s linear infinite;
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes blink {
   50% {
@@ -68,15 +201,6 @@
 }
 .caret {
   animation: blink 1s steps(2) infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
 }
 
 /* Replies from the model, written as Markdown. */
@@ -95,16 +219,20 @@
 .reply h2,
 .reply h3 {
   font-size: 1.05rem;
+  font-weight: 620;
+  font-stretch: 100%;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
 }
 .reply a {
-  color: var(--color-teal);
   text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .reply code {
-  @apply rounded bg-ground px-1 py-0.5 font-mono text-[0.85em];
+  @apply rounded bg-field px-1 py-0.5 font-mono text-[0.85em];
 }
 .reply pre {
-  @apply overflow-x-auto rounded-lg border border-line bg-ground p-3;
+  @apply overflow-x-auto rounded-xl bg-black/45 p-4;
 }
 .reply pre code {
   @apply bg-transparent p-0;

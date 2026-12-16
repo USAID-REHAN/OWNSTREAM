@@ -70,7 +70,7 @@ export function NewTaskForm({ hostId, onCreated }: { hostId: string; onCreated(t
                   type="checkbox"
                   checked={values.allowedTools.includes(tool)}
                   onChange={(event) => set({ allowedTools: event.target.checked ? [...values.allowedTools, tool] : values.allowedTools.filter((t) => t !== tool) })}
-                  className="mt-1 size-4 accent-teal"
+                  className="mt-1 size-4 accent-acc"
                 />
                 <span>
                   {name}

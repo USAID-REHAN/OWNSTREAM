@@ -3,10 +3,10 @@ import { cx } from '@/lib/format';
 import { Icon, IconName } from './Icon';
 
 const BUTTON = {
-  primary: 'bg-teal text-teal-ink hover:bg-teal/85',
-  secondary: 'border border-line bg-field text-text hover:border-muted',
-  danger: 'border border-bad/50 text-bad hover:bg-bad/10',
-  quiet: 'text-muted hover:bg-field hover:text-text',
+  primary: '',
+  secondary: 'btn-quiet',
+  danger: 'btn-danger',
+  quiet: 'btn-bare',
 } as const;
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -18,11 +18,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function buttonClass(look: keyof typeof BUTTON = 'secondary', small = false): string {
-  return cx(
-    'inline-flex items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-    small ? 'min-h-8 px-3 text-sm' : 'min-h-10 px-4',
-    BUTTON[look],
-  );
+  return cx('btn', BUTTON[look], small && 'btn-small');
 }
 
 export function Button({ look, small, icon, busy, disabled, children, className, type = 'button', ...rest }: ButtonProps) {
@@ -41,7 +37,7 @@ export function IconButton({ icon, label, className, ...rest }: { icon: IconName
       type="button"
       aria-label={label}
       title={label}
-      className={cx('grid size-9 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-field hover:text-text disabled:opacity-50', className)}
+      className={cx('grid size-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-field hover:text-text disabled:opacity-50', className)}
       {...rest}
     >
       <Icon name={icon} size={18} />
@@ -53,8 +49,7 @@ export function Spinner() {
   return <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />;
 }
 
-const INPUT =
-  'w-full rounded-lg border border-line bg-field px-3 py-2 text-text placeholder:text-muted/70 focus:border-teal focus:outline-none aria-invalid:border-bad disabled:opacity-60';
+const INPUT = 'well min-h-11 w-full px-3.5 py-2 aria-invalid:ring-2 aria-invalid:ring-bad disabled:opacity-60';
 
 interface FieldProps {
   label: string;
@@ -102,7 +97,7 @@ export function Select({ label, hint, error, className, children, ...rest }: Fie
   return (
     <Field label={label} hint={hint} error={error} className={className}>
       {(ids) => (
-        <select {...ids} {...rest} className={INPUT}>
+        <select {...ids} {...rest} className={cx(INPUT, 'pr-10')}>
           {children}
         </select>
       )}
@@ -121,17 +116,7 @@ export function Switch({ label, hint, checked, onChange, disabled }: { label: st
         </span>
         {hint && <p className="text-sm text-muted">{hint}</p>}
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-labelledby={id}
-        disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={cx('relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50', checked ? 'bg-teal' : 'bg-line')}
-      >
-        <span className={cx('absolute top-0.5 left-0.5 size-5 rounded-full transition-transform', checked ? 'translate-x-5 bg-teal-ink' : 'bg-text')} />
-      </button>
+      <input type="checkbox" role="switch" aria-labelledby={id} checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} className="toggle mt-0.5" />
     </div>
   );
 }

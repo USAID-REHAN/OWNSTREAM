@@ -26,11 +26,11 @@ export function ProfilesPanel() {
       {profiles?.length === 0 && <Empty title="No profiles yet">Without a profile, streams use 1080p at 60 FPS. Make one for slow internet or for a 4K screen.</Empty>}
       <ul className="grid gap-3 md:grid-cols-2">
         {profiles?.map((profile) => (
-          <li key={profile.id} className="flex items-start justify-between gap-3 rounded-xl border border-line p-4">
+          <li key={profile.id} className="flex items-start justify-between gap-3 rounded-2xl bg-field/60 p-4">
             <div>
               <h3 className="flex flex-wrap items-center gap-2 text-base">
                 {profile.name}
-                {profile.engine === 'pro' && <Pill tone="teal">Pro</Pill>}
+                {profile.engine === 'pro' && <Pill tone="acc">Pro</Pill>}
               </h3>
               <p className="text-sm text-muted">{profileSummary(profile)}</p>
             </div>

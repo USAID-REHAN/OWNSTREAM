@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import { useStreamProfiles } from '@/api/hooks';
 import type { StreamSession } from '@/api/types';
 import { cx } from '@/lib/format';
+import { preferences } from '@/lib/preferences';
 import { useStore } from '@/lib/store';
 import { useRealtime } from '@/realtime/RealtimeProvider';
 import { profileSummary } from '@/sessions/text';
@@ -23,7 +24,7 @@ export function StreamPlayer({ session, endButton }: { session: StreamSession; e
   const [viewer] = useState(() => new StreamViewer(client, session.id, async () => (await api<{ iceServers: IceServers }>(`/sessions/${session.id}/ice-servers`)).iceServers));
   const stream = useStore(viewer.state);
   const [controlling, setControlling] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [muted, setMuted] = useState(!preferences.get().streamSound);
   const [fullScreen, setFullScreen] = useState(false);
 
   useEffect(() => {
@@ -61,7 +62,7 @@ export function StreamPlayer({ session, endButton }: { session: StreamSession; e
 
   const playing = stream.status === 'playing';
   return (
-    <div ref={frame} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-black [&:fullscreen]:rounded-none [&:fullscreen]:border-0">
+    <div ref={frame} className="flex flex-col overflow-hidden rounded-[20px] bg-black shadow-[0_0_0_1px_#ffffff1f,0_0_90px_-20px_var(--acc)] [&:fullscreen]:rounded-none">
       {!(fullScreen && controlling) && <Readings stream={stream} />}
 
       <div className="relative min-h-0 flex-1">
@@ -100,13 +101,13 @@ export function StreamPlayer({ session, endButton }: { session: StreamSession; e
       </div>
 
       {!(fullScreen && controlling) && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-line bg-rail px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-t border-line bg-ground/60 px-4 py-3">
           <label className="flex items-center gap-2 text-sm">
             <span className="text-muted">Quality</span>
             <select
               defaultValue={session.profileId ?? ''}
               onChange={(event) => viewer.setQuality(profiles?.find((p) => p.id === event.target.value) ?? null)}
-              className="h-10 max-w-64 rounded-lg border border-line bg-field px-3"
+              className="well h-10 max-w-64 px-3"
             >
               <option value="">Automatic</option>
               {profiles
@@ -137,7 +138,7 @@ function Readings({ stream }: { stream: StreamState }) {
     ['Speed', stream.mbps === null ? null : `${stream.mbps.toFixed(1)} Mbps`],
   ];
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-rail px-4 py-2.5 text-sm">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line bg-ground/60 px-4 py-2.5 text-sm">
       <dl className="flex flex-wrap gap-x-6 gap-y-1">
         {readings.map(([label, value]) => (
           <div key={label} className="flex gap-2">

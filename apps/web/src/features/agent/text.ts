@@ -1,8 +1,8 @@
 import type { AgentTool, TaskStatus } from '@ownstream/shared';
 
-export const TASK_STATUS: Record<TaskStatus, { label: string; tone: 'good' | 'warn' | 'bad' | 'teal' | 'neutral' }> = {
+export const TASK_STATUS: Record<TaskStatus, { label: string; tone: 'good' | 'warn' | 'bad' | 'acc' | 'neutral' }> = {
   queued: { label: 'Queued', tone: 'neutral' },
-  running: { label: 'Running', tone: 'teal' },
+  running: { label: 'Running', tone: 'acc' },
   waiting_approval: { label: 'Needs your approval', tone: 'warn' },
   done: { label: 'Done', tone: 'good' },
   failed: { label: 'Failed', tone: 'bad' },

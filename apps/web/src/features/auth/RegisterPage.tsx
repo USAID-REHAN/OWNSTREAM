@@ -34,7 +34,7 @@ export function RegisterPage() {
   if (sentTo) {
     return (
       <AuthLayout title="Check your email" about={`We sent a link to ${sentTo}. Open it to finish your account, then sign in.`}>
-        <Link to="/login" className="font-semibold text-teal underline underline-offset-4">
+        <Link to="/login" className="font-semibold text-text underline underline-offset-4">
           Go to sign in
         </Link>
       </AuthLayout>
@@ -47,7 +47,7 @@ export function RegisterPage() {
       about={
         <>
           Already have one?{' '}
-          <Link to="/login" className="font-semibold text-teal underline underline-offset-4">
+          <Link to="/login" className="font-semibold text-text underline underline-offset-4">
             Sign in
           </Link>
         </>

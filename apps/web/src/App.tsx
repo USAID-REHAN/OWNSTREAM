@@ -4,6 +4,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { SignedInLayout } from './auth/SignedInLayout';
 import { missingSettings } from './lib/env';
 import { errorText } from './lib/format';
+import { Room } from './room/Room';
 import { privateRoutes, publicRoutes } from './routes';
 import { buttonClass } from './ui/controls';
 import { Toasts } from './ui/feedback';
@@ -29,6 +30,7 @@ export function App() {
   if (missingSettings.length > 0) return <SettingsMissing />;
   return (
     <AuthProvider>
+      <Room />
       <RouterProvider router={router} />
       <Toasts />
     </AuthProvider>
@@ -39,7 +41,7 @@ function NotFound() {
   return (
     <Page title="Page not found" about="The address may be mistyped, or the page was moved.">
       <Link to="/" className={buttonClass('primary')}>
-        Go to the dashboard
+        Go to the first page
       </Link>
     </Page>
   );

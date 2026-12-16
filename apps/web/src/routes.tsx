@@ -1,10 +1,8 @@
 import type { RouteObject } from 'react-router';
-import type { IconName } from './ui/Icon';
 
 export interface NavItem {
   to: string;
   label: string;
-  icon: IconName;
   order: number;
 }
 

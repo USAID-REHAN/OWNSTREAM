@@ -47,7 +47,7 @@ export function AccessRulesPanel() {
             const rule = ruleOf(type);
             const { label, hint, fields, summary } = RULES[type];
             return (
-              <div key={type} className="rounded-xl border border-line p-4">
+              <div key={type} className="rounded-2xl bg-field/60 p-4">
                 <Switch label={label} hint={hint} checked={rule?.enabled ?? false} disabled={saving} onChange={(next) => toggle(type, next)} />
                 {rule && fields && (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">

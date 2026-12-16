@@ -30,7 +30,7 @@ export function LoginPage() {
       about={
         <>
           New here?{' '}
-          <Link to="/register" className="font-semibold text-teal underline underline-offset-4">
+          <Link to="/register" className="font-semibold text-text underline underline-offset-4">
             Create an account
           </Link>
         </>

@@ -24,6 +24,7 @@ export function PlayerPage() {
 
   return (
     <Page
+      quiet={built}
       title={session ? (session.gameTitle ?? 'Desktop') : 'Session'}
       action={
         session && (
@@ -55,7 +56,7 @@ export function PlayerPage() {
 function MoonlightSteps({ session, pcName }: { session: StreamSession; pcName: string }) {
   return (
     <Panel title={`Watch ${session.gameTitle ?? 'the desktop'} in Moonlight`}>
-      <ol className="max-w-[70ch] list-decimal space-y-2 pl-5 marker:text-teal">
+      <ol className="max-w-[70ch] list-decimal space-y-2 pl-5 marker:text-acc">
         <li>Open the Moonlight app on this computer.</li>
         <li>Choose {pcName} and start Desktop. The game is already open on the PC.</li>
         <li>Come back here and press End session when you have finished.</li>

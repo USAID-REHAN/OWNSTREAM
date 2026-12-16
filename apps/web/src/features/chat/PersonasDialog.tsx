@@ -64,7 +64,7 @@ export function PersonasDialog({ personas, onClose }: { personas: Persona[]; onC
           <label htmlFor="creativity" className="mb-1.5 flex justify-between text-sm font-medium">
             Creativity <span className="tabular-nums">{values.creativity.toFixed(1)}</span>
           </label>
-          <input id="creativity" type="range" min={0} max={1.5} step={0.1} value={values.creativity} onChange={(event) => set({ creativity: Number(event.target.value) })} className="w-full accent-teal" />
+          <input id="creativity" type="range" min={0} max={1.5} step={0.1} value={values.creativity} onChange={(event) => set({ creativity: Number(event.target.value) })} className="w-full accent-acc" />
           <div className="flex justify-between text-sm text-muted">
             <span>Exact</span>
             <span>Free</span>

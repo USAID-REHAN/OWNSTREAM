@@ -15,7 +15,9 @@
     "forceConsistentCasingInFileNames": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@ownstream/shared": ["../../packages/shared/src/index.ts"]
+      "@ownstream/shared": ["../../packages/shared/src/index.ts"],
+      "@ownstream/look": ["../../packages/look/src/index.ts"],
+      "@ownstream/look/stage": ["../../packages/look/src/scene/stage.ts"]
     }
   },
   "include": ["src", "vite.config.ts"]

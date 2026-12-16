@@ -26,7 +26,7 @@ export function ForgotPasswordPage() {
     <AuthLayout title="Reset your password" about="We send you a link that lets you choose a new one.">
       {sent ? (
         // The same answer for every address, so nobody can find out who has an account.
-        <Notice tone="teal">If an account uses this address, the link is on its way. Check your spam folder too.</Notice>
+        <Notice tone="acc">If an account uses this address, the link is on its way. Check your spam folder too.</Notice>
       ) : (
         <form onSubmit={onSubmit((form) => void send(form))} className="space-y-4">
           <TextField label="Email" name="email" type="email" autoComplete="email" required />

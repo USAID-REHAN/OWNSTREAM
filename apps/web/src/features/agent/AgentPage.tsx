@@ -38,7 +38,7 @@ export function AgentPage() {
     <Page title="Agent tasks" about="The AI works inside one folder on your PC, step by step. It asks you before it writes a file or runs a script.">
       <ErrorNotice error={error} retry={() => void refetch()} />
       {pc && live?.mode !== 'ai' && (
-        <Notice>{live ? `${pc.name} is in streaming mode. New tasks wait until it is back in AI mode.` : `${pc.name} is offline. New tasks wait until it is back online.`}</Notice>
+        <Notice>{live ? `${pc.name} is in Play mode. New tasks wait until it is back in AI mode.` : `${pc.name} is offline. New tasks wait until it is back online.`}</Notice>
       )}
       <div className="grid items-start gap-6 lg:grid-cols-[22rem_1fr]">
         <div className="space-y-6">

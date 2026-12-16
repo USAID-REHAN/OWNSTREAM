@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useDevices, useResource } from '@/api/hooks';
 import type { Device } from '@/api/types';
 import { formatAgo, formatDate } from '@/lib/format';
-import { MODE_NAME } from '@/layout/LinkLine';
+import { MODE_NAME } from '@/layout/PcStatus';
 import { useLive } from '@/realtime/RealtimeProvider';
 import { Button, TextField } from '@/ui/controls';
 import { ConfirmDialog, Dialog, Empty, ErrorNotice, Loading, Pill, toast } from '@/ui/feedback';
@@ -28,8 +28,8 @@ export function DevicesPage() {
             {pcs?.map((device) => {
               const live = hosts[device.id];
               return (
-                <li key={device.id} className="flex flex-wrap items-center gap-4 rounded-xl border border-line p-4">
-                  <Icon name="pc" size={32} className={live ? 'text-teal' : 'text-muted'} />
+                <li key={device.id} className="flex flex-wrap items-center gap-4 rounded-2xl bg-field/60 p-4">
+                  <Icon name="pc" size={32} className={live ? 'text-acc' : 'text-muted'} />
                   <div className="min-w-0 flex-1 basis-48">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base">{device.name}</h3>

@@ -37,10 +37,10 @@ export function TelegramPanel() {
           <p className="text-muted">Alerts are sent by the Ownstream bot. Link your chat once to receive them.</p>
           <ErrorNotice error={getCode.error} />
           {code ? (
-            <div className="space-y-3 rounded-xl border border-line bg-ground p-4">
+            <div className="space-y-3 rounded-2xl bg-field/60 p-4">
               <p>
                 Send this to the bot before {formatTime(code.expiresAt)}:{' '}
-                <code className="rounded bg-field px-2 py-1 font-mono text-teal">/start {code.code}</code>
+                <code className="rounded bg-field px-2 py-1 font-mono text-acc">/start {code.code}</code>
               </p>
               <div className="flex flex-wrap gap-2">
                 {code.link && (

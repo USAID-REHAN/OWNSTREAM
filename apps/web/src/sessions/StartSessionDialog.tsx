@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { api } from '@/api/client';
 import { useDevices, useSave, useStreamProfiles } from '@/api/hooks';
 import type { Game, StreamSession } from '@/api/types';
+import { preferences } from '@/lib/preferences';
 import { useCurrentPc } from '@/realtime/host-selection';
 import { useLive, useRealtime } from '@/realtime/RealtimeProvider';
 import { Button, buttonClass, Select } from '@/ui/controls';
@@ -17,7 +18,9 @@ export function StartSessionDialog({ game, onClose }: { game: Game | null; onClo
   const current = useCurrentPc();
   const { data: devices } = useDevices();
   const { data: profiles } = useStreamProfiles();
-  const [profileId, setProfileId] = useState(game?.profileId ?? '');
+  const [choice, setChoice] = useState(game?.profileId ?? preferences.get().streamProfileId ?? '');
+  // A profile from the settings may have been deleted since.
+  const profileId = profiles?.some((profile) => profile.id === choice) ? choice : '';
 
   // A game can be saved for one PC. Otherwise the PC chosen at the top of the page is used.
   const pc = (game?.hostDeviceId && devices?.find((d) => d.id === game.hostDeviceId)) || current.pc;
@@ -41,9 +44,9 @@ export function StartSessionDialog({ game, onClose }: { game: Game | null; onClo
         <div className="space-y-4">
           {!live && <Notice>{pc.name} is offline. Turn it on and check that Ownstream Host is running.</Notice>}
           {live?.mode === 'ai' && (
-            <Notice>{pc.name} is in AI mode. Starting switches it to streaming mode, which ends open chats and unloads the AI model.</Notice>
+            <Notice>{pc.name} is in AI mode. Starting switches it to Play mode, which ends open chats and unloads the AI model.</Notice>
           )}
-          <Select label="Stream quality" value={profileId} onChange={(event) => setProfileId(event.target.value)} hint="Add or change profiles on the Stream page.">
+          <Select label="Stream quality" value={profileId} onChange={(event) => setChoice(event.target.value)} hint="Add or change profiles on the Sessions page.">
             <option value="">Automatic</option>
             {profiles?.map((profile) => (
               <option key={profile.id} value={profile.id}>

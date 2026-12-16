@@ -3,12 +3,11 @@ import { useState } from 'react';
 import { useSessions } from '@/api/hooks';
 import { cx } from '@/lib/format';
 import { ConfirmDialog, toast, toastError } from '@/ui/feedback';
-import { Spinner } from '@/ui/controls';
 import { useRealtime } from './RealtimeProvider';
 
-const MODES: { mode: AppMode; name: string; about: string }[] = [
-  { mode: 'ai', name: 'AI', about: 'Chat and agent tasks use the graphics card.' },
-  { mode: 'streaming', name: 'Streaming', about: 'Games get the whole graphics card. The AI model is unloaded.' },
+const MODES: { mode: AppMode; name: string }[] = [
+  { mode: 'ai', name: 'AI' },
+  { mode: 'streaming', name: 'Play' },
 ];
 
 export function useModeSwitch(hostId: string) {
@@ -29,7 +28,7 @@ export function useModeSwitch(hostId: string) {
   return { switching, switchTo };
 }
 
-/** AI or Streaming. Only one can run at a time, because both need the same graphics memory. */
+/** AI or Play. Only one can run at a time, because both need the same graphics memory. */
 export function ModeSwitch({ hostId, mode }: { hostId: string; mode: AppMode | null }) {
   const { switching, switchTo } = useModeSwitch(hostId);
   const { data: sessions } = useSessions();
@@ -40,33 +39,31 @@ export function ModeSwitch({ hostId, mode }: { hostId: string; mode: AppMode | n
     if (next === mode || switching) return;
     if (next === 'ai' && openSession && !confirming) return setConfirming(true);
     setConfirming(false);
-    if (await switchTo(next)) toast(next === 'ai' ? 'AI mode is on' : 'Streaming mode is on');
+    if (await switchTo(next)) toast(next === 'ai' ? 'AI mode is on' : 'Play mode is on');
   };
 
   return (
     <>
-      <div role="radiogroup" aria-label="PC mode" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-ground p-1">
+      <div role="radiogroup" aria-label="PC mode" data-mode={switching ?? mode ?? 'ai'} className={cx('mode-switch w-fit', mode === null && 'opacity-50')}>
         {MODES.map((option) => (
           <button
             key={option.mode}
             type="button"
             role="radio"
             aria-checked={mode === option.mode}
+            data-on={(switching ?? mode) === option.mode}
             disabled={mode === null || switching !== null}
             onClick={() => void choose(option.mode)}
-            className={cx(
-              'flex min-h-10 items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:cursor-not-allowed',
-              mode === option.mode ? 'bg-teal text-teal-ink' : 'text-muted hover:bg-field hover:text-text disabled:opacity-60',
-            )}
           >
-            {switching === option.mode && <Spinner />}
             {option.name}
           </button>
         ))}
       </div>
-      <p className="mt-2 text-sm text-muted">
-        {switching ? 'Your PC is switching. This can take a few seconds.' : mode ? MODES.find((m) => m.mode === mode)?.about : 'Turn the PC on to change its mode.'}
-      </p>
+      {switching && (
+        <p role="status" className="sr-only">
+          Your PC is switching. This can take a few seconds.
+        </p>
+      )}
       {confirming && (
         <ConfirmDialog title="Switch to AI mode?" confirm="End session and switch" onConfirm={() => void choose('ai')} onClose={() => setConfirming(false)}>
           A session is open on this PC. Switching ends it. The game keeps running on the PC.

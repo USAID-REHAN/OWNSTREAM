@@ -51,13 +51,6 @@ export interface Game {
   updatedAt: string;
 }
 
-export interface GameSearchResult {
-  rawgId: number;
-  title: string;
-  coverUrl: string | null;
-  released: string | null;
-}
-
 export interface StreamProfile {
   id: string;
   name: string;

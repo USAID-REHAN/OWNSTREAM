@@ -102,15 +102,15 @@ describe('ChatPage', () => {
     await waitFor(() => expect(screen.getByText('key')).toBeInTheDocument());
   });
 
-  it('explains what to do in streaming mode and switches back', async () => {
+  it('explains what to do in Play mode and switches back', async () => {
     const user = userEvent.setup();
     pc.mode = 'streaming';
     open();
-    expect(await screen.findByText(/is in streaming mode/)).toBeInTheDocument();
+    expect(await screen.findByText(/is in Play mode/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ask' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Switch to AI mode' }));
     expect(await screen.findByText('An earlier question')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText(/is in streaming mode/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/is in Play mode/)).not.toBeInTheDocument());
   });
 });

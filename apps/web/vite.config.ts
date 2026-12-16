@@ -10,8 +10,11 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path('./src'),
-      // The shared package is read from its source, so the website always matches the current contract.
+      // The shared packages are read from their source, so the website always matches the current contract.
       '@ownstream/shared': path('../../packages/shared/src/index.ts'),
+      '@ownstream/look/stage': path('../../packages/look/src/scene/stage.ts'),
+      '@ownstream/look/look.css': path('../../packages/look/src/look.css'),
+      '@ownstream/look': path('../../packages/look/src/index.ts'),
     },
   },
   server: { port: 5173, strictPort: true },

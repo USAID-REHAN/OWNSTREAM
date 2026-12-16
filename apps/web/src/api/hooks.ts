@@ -7,7 +7,6 @@ import type {
   Conversation,
   Device,
   Game,
-  GameSearchResult,
   Me,
   Persona,
   StreamProfile,
@@ -42,15 +41,6 @@ export const useAccessRules = () => useList<AccessRule[]>('access-rules');
 
 export const useSession = (id: string) =>
   useQuery({ queryKey: ['sessions', id], queryFn: () => api<StreamSession>(`/sessions/${id}`) });
-
-export const useGameSearch = (text: string) =>
-  useQuery({
-    queryKey: ['game-search', text],
-    queryFn: () => api<GameSearchResult[]>(`/games/search?q=${encodeURIComponent(text)}`),
-    enabled: text.length >= 2,
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
 
 /** One call that changes something, then reloads the lists it affects. */
 export function useSave<Input = void, Output = unknown>(save: (input: Input) => Promise<Output>, ...affects: Resource[]) {

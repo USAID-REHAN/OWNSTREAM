@@ -1,142 +1,181 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { useGames, useResource } from '@/api/hooks';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { useGames, useResource, useSessions } from '@/api/hooks';
 import type { Game } from '@/api/types';
-import { cx } from '@/lib/format';
+import { cx, formatAgo } from '@/lib/format';
+import { HOST_DOWNLOAD_URL } from '@/lib/links';
+import { useCurrentPc } from '@/realtime/host-selection';
+import { useCaseFronts } from '@/room/covers';
+import { GameCase } from '@/room/GameCase';
+import { useRoomReady, useRoomView, useShelf } from '@/room/room-state';
 import { StartSessionDialog } from '@/sessions/StartSessionDialog';
-import { Button, IconButton } from '@/ui/controls';
-import { ConfirmDialog, Empty, ErrorNotice, Loading, toast, toastError } from '@/ui/feedback';
-import { Icon } from '@/ui/Icon';
-import { Page } from '@/ui/layout';
-import { AddGameDialog } from './AddGameDialog';
-import { Cover } from './Cover';
+import { Button, buttonClass, IconButton } from '@/ui/controls';
+import { ErrorNotice, Loading, toastError } from '@/ui/feedback';
+import { GUTTER, useTitle } from '@/ui/layout';
 import { GameDialog } from './GameDialog';
 
-type Open = { kind: 'add' } | { kind: 'edit' | 'play' | 'remove'; game: Game };
+const NONE: Game[] = [];
+const details = (game: Game) => [game.genres[0], game.released?.slice(0, 4)].filter(Boolean).join(', ');
 
+/** The games stand on a shelf in the 3D room, and all of them are listed below it. They are added on the PC. */
 export function GamesPage() {
-  const { data: games, error, isPending, refetch } = useGames();
+  const { data: games = NONE, error, isPending, refetch } = useGames();
   const [params, setParams] = useSearchParams();
-  const [dialog, setDialog] = useState<Open | null>(null);
-  const [filter, setFilter] = useState('');
-  const [onlyFavourites, setOnlyFavourites] = useState(false);
-
   // Links such as /games?play=ID open the start dialog of that game.
-  const linked = games?.find((game) => game.id === params.get('play'));
-  const open: Open | null = dialog ?? (linked ? { kind: 'play', game: linked } : null);
+  const [chosenId, setChosenId] = useState<string | null>(params.get('play'));
+  const [dialog, setDialog] = useState<'play' | 'edit' | null>(params.has('play') ? 'play' : null);
+  const threeD = useRoomReady();
+  useTitle('Games');
+  useRoomView('games');
+
+  const sorted = useMemo(() => [...games].sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || a.title.localeCompare(b.title)), [games]);
+  const index = Math.max(0, sorted.findIndex((game) => game.id === chosenId));
+  const game = sorted[index] as Game | undefined;
+  const step = (by: number) => setChosenId(sorted[(index + by + sorted.length) % sorted.length].id);
+
+  const fronts = useCaseFronts(sorted, index, threeD);
+  useShelf(fronts, index, useCallback((picked: number) => setChosenId(sorted[picked]?.id ?? null), [sorted]));
+
   const close = () => {
     setDialog(null);
-    setParams({}, { replace: true });
+    if (params.has('play')) setParams({}, { replace: true });
   };
 
-  const text = filter.trim().toLowerCase();
-  const shown = games
-    ?.filter((game) => !onlyFavourites || game.isFavorite)
-    .filter((game) => !text || [game.title, ...game.genres].some((value) => value.toLowerCase().includes(text)))
-    .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite) || a.title.localeCompare(b.title));
-
-  return (
-    <Page
-      title="Game library"
-      about="The games on your PC. Press Play to start one from here."
-      action={
-        <Button look="primary" icon="plus" onClick={() => setDialog({ kind: 'add' })}>
-          Add a game
-        </Button>
-      }
-    >
-      <ErrorNotice error={error} retry={() => void refetch()} />
-      {isPending && <Loading rows={4} />}
-      {games?.length === 0 && (
-        <Empty title="Your library is empty">Search for a game to get its cover and details, or type everything yourself.</Empty>
-      )}
-      {games && games.length > 0 && (
-        <>
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="relative min-w-56 flex-1 sm:max-w-sm">
-              <span className="sr-only">Filter your games</span>
-              <Icon name="search" size={18} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-              <input
-                type="search"
-                value={filter}
-                onChange={(event) => setFilter(event.target.value)}
-                placeholder="Filter by title or genre"
-                className="w-full rounded-lg border border-line bg-field py-2 pr-3 pl-10 placeholder:text-muted/80 focus:border-teal focus:outline-none"
-              />
-            </label>
-            <Button icon="star" aria-pressed={onlyFavourites} onClick={() => setOnlyFavourites(!onlyFavourites)} className={cx(onlyFavourites && 'border-teal! text-teal!')}>
-              Favourites
-            </Button>
-          </div>
-          {shown?.length === 0 && <p className="text-muted">No game matches.</p>}
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-5">
-            {shown?.map((game) => (
-              <GameCard key={game.id} game={game} onOpen={setDialog} />
-            ))}
-          </ul>
-        </>
-      )}
-      {games?.some((game) => game.rawgId) && (
-        <p className="text-sm text-muted">
-          Game details and covers come from{' '}
-          <a href="https://rawg.io" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-text">
-            RAWG
-          </a>
-          .
-        </p>
-      )}
-
-      {open?.kind === 'add' && <AddGameDialog onClose={close} onAdded={(game) => setDialog({ kind: 'edit', game })} />}
-      {open?.kind === 'edit' && <GameDialog key={open.game.id} game={open.game} onClose={close} />}
-      {open?.kind === 'play' && <StartSessionDialog game={open.game} onClose={close} />}
-      {open?.kind === 'remove' && <RemoveDialog game={open.game} onClose={close} />}
-    </Page>
-  );
-}
-
-function GameCard({ game, onOpen }: { game: Game; onOpen(open: Open): void }) {
-  const { update } = useResource<Game, { isFavorite: boolean }>('games');
-  const details = [game.released?.slice(0, 4), ...game.genres.slice(0, 2)].filter(Boolean).join(', ');
-  return (
-    <li className="flex flex-col overflow-hidden rounded-2xl border border-line bg-panel">
-      <Cover url={game.coverUrl} title={game.title} />
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-2">
-          <h2 className="text-lg leading-snug">{game.title}</h2>
-          <IconButton
-            icon="star"
-            label={game.isFavorite ? `Remove ${game.title} from favourites` : `Add ${game.title} to favourites`}
-            aria-pressed={game.isFavorite}
-            onClick={() => update.mutate({ id: game.id, isFavorite: !game.isFavorite }, { onError: toastError })}
-            className={cx('-mt-1 -mr-2', game.isFavorite && 'text-warn! [&_path]:fill-current')}
-          />
-        </div>
-        <p className="mb-4 text-sm text-muted">{details || 'Added by hand'}</p>
-        <div className="mt-auto flex items-center gap-1">
-          <Button small look="primary" icon={game.launchTarget ? 'play' : undefined} onClick={() => onOpen({ kind: game.launchTarget ? 'play' : 'edit', game })}>
-            {game.launchTarget ? 'Play' : 'Set up'}
-          </Button>
-          <Button small look="quiet" aria-label={`Edit ${game.title}`} onClick={() => onOpen({ kind: 'edit', game })}>
-            Edit
-          </Button>
-          <Button small look="quiet" aria-label={`Remove ${game.title}`} onClick={() => onOpen({ kind: 'remove', game })}>
-            Remove
-          </Button>
-        </div>
+  if (!game) {
+    return (
+      <div className={cx(GUTTER, 'flex flex-1 flex-col justify-center pb-[12vh]')}>
+        {isPending && <Loading />}
+        <ErrorNotice error={error} retry={() => void refetch()} />
+        {!isPending && !error && <NoGames />}
       </div>
-    </li>
+    );
+  }
+  return (
+    <>
+      <section
+        aria-label="Shelf"
+        className={cx(GUTTER, 'flex flex-col items-center gap-2 text-center', threeD ? 'h-[calc(100dvh-5.5rem)] min-h-[34rem] justify-end pb-9' : 'pt-4 pb-12')}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowRight') step(1);
+          if (event.key === 'ArrowLeft') step(-1);
+        }}
+      >
+        {!threeD && (
+          <div className="mb-6 w-44">
+            <GameCase game={game} />
+          </div>
+        )}
+        <div aria-live="polite">
+          <h1 className="text-[clamp(1.8rem,3.2vw,2.9rem)]">{game.title}</h1>
+          <p className="mt-1.5 text-[#c3cad8]">
+            <About game={game} />
+          </p>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
+          {sorted.length > 1 && (
+            <Button aria-label="Previous game" onClick={() => step(-1)}>
+              Previous
+            </Button>
+          )}
+          <Button look="primary" icon="play" disabled={!game.launchTarget} onClick={() => setDialog('play')}>
+            Play
+          </Button>
+          {sorted.length > 1 && (
+            <Button aria-label="Next game" onClick={() => step(1)}>
+              Next
+            </Button>
+          )}
+        </div>
+        <div className="flex items-center gap-1">
+          <Favourite game={game} />
+          <Button small look="quiet" onClick={() => setDialog('edit')}>
+            Quality and notes
+          </Button>
+        </div>
+        {!game.launchTarget && <p className="text-warn">This game cannot start yet. Choose its program in the Ownstream app on your PC.</p>}
+      </section>
+      <AllGames games={sorted} chosen={game} onChoose={setChosenId} />
+      {dialog === 'play' && game.launchTarget && <StartSessionDialog key={game.id} game={game} onClose={close} />}
+      {dialog === 'edit' && <GameDialog key={game.id} game={game} onClose={close} />}
+    </>
   );
 }
 
-function RemoveDialog({ game, onClose }: { game: Game; onClose(): void }) {
-  const { remove } = useResource<Game, object>('games', 'sessions');
-  const onSuccess = () => {
-    toast(`${game.title} was removed`);
-    onClose();
+function About({ game }: { game: Game }) {
+  const { data: sessions } = useSessions();
+  const last = sessions?.find((session) => session.gameId === game.id);
+  const played = last ? `Played ${formatAgo(last.startedAt ?? last.createdAt)}` : 'Not played yet';
+  return <>{[details(game), played].filter(Boolean).join('. ')}</>;
+}
+
+function Favourite({ game }: { game: Game }) {
+  const { update } = useResource<Game, { isFavorite: boolean }>('games');
+  return (
+    <IconButton
+      icon="star"
+      label={game.isFavorite ? `Remove ${game.title} from favourites` : `Add ${game.title} to favourites`}
+      aria-pressed={game.isFavorite}
+      onClick={() => update.mutate({ id: game.id, isFavorite: !game.isFavorite }, { onError: toastError })}
+      className={cx(game.isFavorite && 'text-warn! [&_path]:fill-current')}
+    />
+  );
+}
+
+function AllGames({ games, chosen, onChoose }: { games: Game[]; chosen: Game; onChoose(id: string): void }) {
+  const [filter, setFilter] = useState('');
+  const text = useDeferredValue(filter.trim().toLowerCase());
+  const shown = games.filter((game) => !text || [game.title, ...game.genres].some((value) => value.toLowerCase().includes(text)));
+  const choose = (id: string) => {
+    onChoose(id);
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   return (
-    <ConfirmDialog title={`Remove ${game.title}?`} confirm="Remove" busy={remove.isPending} error={remove.error} onClose={onClose} onConfirm={() => remove.mutate(game.id, { onSuccess })}>
-      It is only removed from this library. The game stays installed on your PC.
-    </ConfirmDialog>
+    <section className={cx(GUTTER, 'space-y-7 pt-4 pb-16')}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 className="text-[1.5rem]">All games</h2>
+        <input type="search" aria-label="Filter your games" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Title or genre" className="well min-h-11 w-full max-w-64 px-4" />
+      </div>
+      {shown.length === 0 && <p className="text-muted">No game matches.</p>}
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-6 gap-y-8 pl-1.5">
+        {shown.map((game) => (
+          <li key={game.id}>
+            <button type="button" aria-current={game === chosen || undefined} onClick={() => choose(game.id)} className="case-turns w-full text-left">
+              <GameCase game={game} />
+              <span className="mt-3 block leading-snug font-medium">{game.title}</span>
+              <span className="text-sm text-muted">{details(game)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm text-muted">
+        Games are added in the Ownstream app on your PC. Covers come from Steam, details from{' '}
+        <a href="https://rawg.io" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-text">
+          RAWG
+        </a>
+        .
+      </p>
+    </section>
+  );
+}
+
+function NoGames() {
+  const { pc } = useCurrentPc();
+  return (
+    <div className="mx-auto max-w-2xl space-y-5 text-center">
+      <h1 className="title-huge">Your games belong here</h1>
+      <p className="mx-auto max-w-[48ch] text-lg text-[#c3cad8]">
+        Open Ownstream Host on your gaming PC and press Add a game. It finds the games that are installed, and you can drop any other game into the window.
+      </p>
+      {pc === null && (
+        <div className="flex flex-wrap justify-center gap-2.5">
+          <a href={HOST_DOWNLOAD_URL} target="_blank" rel="noreferrer" className={buttonClass('primary')}>
+            Download Ownstream Host
+          </a>
+          <Link to="/devices" className={buttonClass()}>
+            Pair your PC
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }

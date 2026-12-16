@@ -70,7 +70,7 @@ export function TaskDetail({ task, live }: { task: AgentTask; live: LiveHost | n
               <Icon name="warning" /> {request?.text ?? 'The agent wants to do something that needs your approval'}
             </h3>
             {request?.detail ? (
-              <pre className="max-h-72 overflow-auto rounded-lg border border-line bg-ground p-3 font-mono text-sm whitespace-pre-wrap">{request.detail}</pre>
+              <pre className="max-h-72 overflow-auto rounded-xl bg-black/45 p-3 font-mono text-sm whitespace-pre-wrap">{request.detail}</pre>
             ) : (
               <p className="text-sm">The details are only on the PC. Approve here once they have loaded, or answer in Ownstream Host on the PC.</p>
             )}
@@ -86,11 +86,11 @@ export function TaskDetail({ task, live }: { task: AgentTask; live: LiveHost | n
           </div>
         )}
 
-        {task.resultSummary && <Notice tone={task.status === 'failed' ? 'bad' : 'teal'}>{task.resultSummary}</Notice>}
+        {task.resultSummary && <Notice tone={task.status === 'failed' ? 'bad' : 'acc'}>{task.resultSummary}</Notice>}
 
         <div>
           <h3 className="mb-2 flex items-center gap-2 text-base">
-            Log <Icon name="lock" size={15} className="text-teal" />
+            Log <Icon name="lock" size={15} className="text-acc" />
             <span className="sr-only">, encrypted between your PC and this browser</span>
           </h3>
           <TaskLog {...log} queued={task.status === 'queued'} online={live !== null} />
@@ -169,7 +169,7 @@ function LogLine({ line }: { line: AgentLogLine }) {
         {line.detail && (
           <details className="mt-1 text-text">
             <summary className="text-sm text-muted">Show details</summary>
-            <pre className="mt-1 max-h-72 overflow-auto rounded-lg border border-line bg-ground p-3 font-mono text-sm whitespace-pre-wrap">{line.detail}</pre>
+            <pre className="mt-1 max-h-72 overflow-auto rounded-xl bg-black/45 p-3 font-mono text-sm whitespace-pre-wrap">{line.detail}</pre>
           </details>
         )}
       </div>

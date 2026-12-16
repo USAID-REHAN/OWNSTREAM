@@ -33,10 +33,10 @@ export function PairForm() {
 
   return (
     <Panel title="Pair a PC">
-      <ol className="mb-5 list-decimal space-y-1.5 pl-5 text-muted marker:text-teal">
+      <ol className="mb-5 list-decimal space-y-1.5 pl-5 text-muted marker:text-acc">
         <li>
           Install{' '}
-          <a href={HOST_DOWNLOAD_URL} target="_blank" rel="noreferrer" className="font-medium text-text underline underline-offset-4 hover:text-teal">
+          <a href={HOST_DOWNLOAD_URL} target="_blank" rel="noreferrer" className="font-medium text-text underline underline-offset-4 hover:text-acc">
             Ownstream Host
           </a>{' '}
           on your gaming PC and start it.
@@ -69,7 +69,7 @@ export function PairForm() {
         />
         <ErrorNotice error={pair.error} />
         {waitingFor && (
-          <Notice tone={slow ? 'warn' : 'teal'}>
+          <Notice tone={slow ? 'warn' : 'acc'}>
             {slow ? `${waitingFor} has not connected yet. Check that Ownstream Host is still open and has internet.` : `Code accepted. Waiting for ${waitingFor} to connect.`}
           </Notice>
         )}

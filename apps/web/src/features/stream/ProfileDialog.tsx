@@ -82,7 +82,7 @@ export function ProfileDialog({ profile, onClose }: { profile: StreamProfile | n
             step={1000}
             value={values.bitrateKbps}
             onChange={(event) => set({ bitrateKbps: Number(event.target.value) })}
-            className="w-full accent-teal"
+            className="w-full accent-acc"
           />
           <p className="text-sm text-muted">Keep it below the upload speed of your PC's internet. 12 Mbps suits 1080p.</p>
         </div>

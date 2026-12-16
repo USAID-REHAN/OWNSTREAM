@@ -39,11 +39,12 @@ const REFRESH: Partial<Record<string, Resource[]>> = {
   [RealtimeEvent.AgentApproval]: ['agent-tasks'],
   [RealtimeEvent.AgentDecision]: ['agent-tasks'],
   [RealtimeEvent.AgentFinished]: ['agent-tasks'],
+  [RealtimeEvent.GamesChanged]: ['games'],
   [RealtimeEvent.SessionReady]: ['sessions'],
   [RealtimeEvent.SessionReject]: ['sessions'],
   [RealtimeEvent.SessionEnd]: ['sessions'],
   // Anything could have changed while this tab was disconnected.
-  opened: ['devices', 'agent-tasks', 'sessions'],
+  opened: ['devices', 'games', 'agent-tasks', 'sessions'],
 };
 
 const tokens = {
