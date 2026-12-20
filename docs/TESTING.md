@@ -1,18 +1,18 @@
 # Test results
 
-Last full run: 16 December 2026.
+Last full run: 17 December 2026.
 
 ## Automated tests
 
 | What | Command | Tests | Result |
 |---|---|---|---|
-| Shared package: encryption, message contract, launch targets, stream messages | `npm test -w packages/shared` | 29 | pass |
-| Server, unit tests | `npm test -w apps/server` | 234 | pass |
+| Shared package: encryption, message contract, launch targets, stream messages | `npm test -w packages/shared` | 30 | pass |
+| Server, unit tests | `npm test -w apps/server` | 240 | pass |
 | Server, integration tests with a real Postgres | `npm run test:e2e` | 15 | pass |
-| Website: pages, settings and encrypted connection | `npm test -w apps/web` | 66 | pass |
-| Host app: games, settings, chat, agent, modes, sessions, pairing, storage, stream input | `npm test -w apps/host` | 209 | pass |
+| Website: pages, settings and encrypted connection | `npm test -w apps/web` | 69 | pass |
+| Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input | `npm test -w apps/host` | 237 | pass |
 | Whole system in a real browser | `npm run test:system` | 15 | pass |
-| Built in stream on the gaming laptop, with real screen capture, sound and WebRTC | `npm run test:stream` | 5 | pass |
+| Built in stream on the gaming laptop: a stand-in game in a real window, with its sound, and WebRTC | `npm run test:stream` | 8 | pass, also with `FULL_SCREEN=1` |
 
 ## Test cases of the Implementation Plan (section 16.2)
 
@@ -40,7 +40,7 @@ because they need Windows: one of the host app and one system test. They run wit
 | T17 | Many pairing requests in a minute | Pass | Automatic, integration test: 429 |
 | T18 | Delete the account | Pass | Automatic, system test: every table is empty and the PC forgets its chats |
 | T19 | Play with sound for 5 minutes (bonus) | Open | Needs a person, a game and a second computer |
-| T20 | Close the browser tab during a session (bonus) | Pass | `npm run test:stream` on the gaming laptop: the session ended 14 seconds after the tab was closed, with averages in the history |
+| T20 | Close the browser tab during a session (bonus) | Pass | `npm run test:stream` on the gaming laptop: the session ended 58 seconds after the tab was closed, with averages in the history. The limit is now one minute |
 | T21 | Read the server log during a chat | Pass | Automatic, system test |
 | T22 | Change one byte of an encrypted message | Pass | Automatic, on both sides |
 | T23 | Chat from a phone hotspot | Open | Needs a second network |
@@ -48,14 +48,18 @@ because they need Windows: one of the host app and one system test. They run wit
 
 ## Stream measurements
 
-Dell XPS 15 7590 with a GeForce GTX 1650, host app and browser on the same PC, a small moving picture on the screen.
+Dell XPS 15 7590 with a GeForce GTX 1650, host app and browser on the same PC. Since 17 December a stand-in game with a moving
+picture is captured instead of the screen. A real game uses the graphics card itself, so it can be slower. That is still open
+(SCRUM-103).
 
 | Measurement | Result |
 |---|---|
 | Picture | 1920 x 1080, H.264, encoded by the graphics card in about 12 ms |
 | Sound of the PC | Arrives as a second track |
 | Frame rate with a 3840 x 2160 screen | 13 to 21 FPS in different runs, with other programs running. Below the goal of 60 FPS. Reading the 4K screen is the limit, not the encoder |
-| Frame rate with a 1920 x 1080 screen | Open (SCRUM-103) |
+| Frame rate of a game window at 1920 x 1080, with **Fit the screen while playing** | 48 to 59 FPS in ten runs, with other programs running and little free memory |
+| Frame rate of a game window on the 3840 x 2160 screen | 27 to 41 FPS in seven runs |
+| A key that is pressed while another window is in front | Not sent. The game is back in front within a second |
 | Time for a message to the PC and back | 1 to 6 ms, without a network in between |
 | Change to 1280 x 720 during the stream | Less than 2 seconds |
 | Picture again after a page reload | About 2.5 seconds, with the loading of the page |
@@ -73,6 +77,7 @@ Dell XPS 15 7590 with a GeForce GTX 1650, host app and browser on the same PC, a
 
 | Problem | Found by |
 |---|---|
+| The player page could wait forever when the session started while the page was still loading | Repeated runs of the stream test |
 | When the server forgot an encrypted channel, opening a new one cancelled the question that was being sent | Website test |
 | A persona that was chosen right before a question was not used for it | System test |
 | A changed stream quality was sent together with the whole saved profile, so the PC refused the message | Website test |

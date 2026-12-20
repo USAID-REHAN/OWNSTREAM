@@ -6,7 +6,8 @@ About ten minutes. Both members present; the other one answers questions while o
 
 - Open https://ownstream-server.onrender.com/api/health a few minutes earlier, because the free server sleeps.
 - Start Ollama and Ownstream Host on the gaming PC. The window says "Connected to Ownstream server".
-- Set the screen of the gaming PC to 1920 x 1080 (Settings, System, Display). Capturing a 4K screen is slow.
+- Close big programs on the gaming PC. It has no page file, so Windows closes a game when the memory runs out.
+- The screen of the gaming PC changes to 1920 x 1080 by itself while a game runs, and back afterwards.
 - Use a second computer, or at least a phone hotspot, so it is clear that the website is not on the same PC.
 - Put a folder with two or three short text files on the PC, for example `D:\Notes`.
 - Link Telegram once and turn on "PC goes offline" and "An agent task needs you".
@@ -37,8 +38,10 @@ About ten minutes. Both members present; the other one answers questions while o
   request, and is part of every query. An ID of somebody else answers 404.
 - **What can the agent do?** Four tools. Reading works only inside one folder. Writing a note and running an approved
   script need a click every time.
-- **What happens when the internet breaks during a session?** The PC ends the session after 15 seconds without the
-  browser and releases all keys.
+- **What happens when the internet breaks during a session?** The PC releases all keys at once. The session goes
+  on when the browser is back within a minute, and ends otherwise.
+- **Can the browser control the whole PC?** No. It gets only the window and the sound of the game, and every key and click
+  is checked against the window in front. The whole desktop must be allowed at the PC first.
 - **Why Electron for the host app?** Screen capture and WebRTC need Chromium, and the same TypeScript code is used in
   all parts of the project.
 

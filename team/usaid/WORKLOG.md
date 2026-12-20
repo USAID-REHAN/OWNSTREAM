@@ -82,3 +82,13 @@ One entry per working day: what was done, which Jira cards, and which commits.
 - New icon in the colours of the theme for the host app, the icon next to the clock and the website: a ring of light with a PC fan (SCRUM-77). Host app 0.2.1.
 - Fixed: the live website showed "The website is not set up yet" when its settings file did not load. The settings now stand in the page itself (SCRUM-67).
 - Jira cards: SCRUM-49, 50, 67, 70, 73, 76, 77, 82, 85, 94
+
+## Thu 17 Dec 2026
+
+- First session with a real game, and three problems: the browser controlled the whole PC, the game was in a window, and the session ended after a minute.
+- The stream now shows only the window of the game and plays only its sound. Keys and clicks reach the PC only while the game is in front. Sharing the whole desktop has to be allowed at the PC (SCRUM-99, SCRUM-100).
+- The screen changes to 1920 x 1080 while somebody plays and back afterwards, and the game fills it. The stand-in game reaches 48 to 59 pictures a second instead of 13 to 21 (SCRUM-99).
+- The session ended because Windows had no memory left and closed the game. The app now warns about it and shows the reason. A short break of the connection to the server no longer ends a session (SCRUM-51, SCRUM-82).
+- New player on the website with the controls on top of the picture (SCRUM-101).
+- Tests: 30 shared, 240 server, 15 integration, 69 website, 237 host app, 15 system and 8 stream tests pass. Guides updated (SCRUM-94). A long test with a real game is still open (SCRUM-103).
+- Jira cards: SCRUM-51, 82, 94, 99, 100, 101, 103

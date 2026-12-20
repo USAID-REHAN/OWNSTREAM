@@ -29,8 +29,8 @@ export async function startHost({ serverUrl, ollamaUrl, dataDir, name = 'Home ga
     command,
     output: program.output,
     /** The next event that fits, counted from the moment of the call, or from an earlier events.length. */
-    waitForEvent: (what, fits, from = 0) =>
-      waitFor(`the host event "${what}"`, () => events.slice(from).find(fits), 30_000).catch((error) => {
+    waitForEvent: (what, fits, from = 0, timeoutMs = 30_000) =>
+      waitFor(`the host event "${what}"`, () => events.slice(from).find(fits), timeoutMs).catch((error) => {
         throw new Error(`${error.message}\n${program.output().slice(-3_000)}`);
       }),
     async state() {

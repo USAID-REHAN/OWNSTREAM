@@ -179,6 +179,8 @@ Related corrections:
 - Controllers are not supported. The plan made them optional, and no maintained virtual controller driver was found.
 - Pro mode starts only when Sunshine is running on the PC. The first pairing of Moonlight is done at the PC. Ownstream does not know the password of Sunshine, so it does not fill in the PIN, and ending the session does not close Moonlight.
 
+*The points about the 4K screen, zero-copy and the 15 seconds were changed on 17 December, see the last section.*
+
 ## New look, and games in the host app (16 Dec 2026)
 
 **Games**
@@ -197,3 +199,33 @@ Related corrections:
 **Settings**
 
 - Each app has its own settings page. Choices about a screen (colours, 3D, Enter key, default model, sound) are saved in that browser or on that PC, not on the server.
+
+## Only the game, full screen, and sessions that last (17 Dec 2026)
+
+The first session with a real game showed three problems: the browser controlled the whole PC, the game did not fill the screen, and the session was over after a minute.
+
+**Only the game**
+
+- The host app finds the window of the game and captures only this window and only the sound of this program. A program belongs to the game when the app started it, when one of those programs started it, or when it lies in the folder of the game. This also finds a game that Steam, Epic Games or a launcher opens.
+- Every key, click and mouse move is checked before it is carried out: the window in front must belong to the game, and a click must land on it. Otherwise nothing is sent, and the game is brought back to the front. The Windows key, Print Screen, Alt+Tab, Ctrl+Esc and Alt+Esc never reach the PC.
+- When in doubt, nothing is shown. A game without a window gives a waiting page and never the desktop. A game whose folder cannot be found is refused.
+- This limits what the browser can reach, but it is not a sandbox. The game runs as the user of the PC, and a browser or a chat inside the game can be used like at the PC.
+- Sharing the whole desktop is now off and can be turned on only at the PC.
+- Windows does not let a normal program send input to a program that runs as administrator. Such a game is shown but does not react.
+
+**Full screen**
+
+- The screen of the PC changes to 1920 x 1080 for the session and goes back afterwards. The change is marked as temporary, so Windows takes it back by itself even when the app crashes. This was tried by killing the process.
+- A game in a window loses its frame and is spread over the screen. A window with the name of a launcher or a setup is left alone.
+- The pictures now stay on the graphics card from the capture to the encoder. In December this was not reliable for the whole 4K screen. For one window at 1920 x 1080 it reached 59.6 to 60.1 pictures a second in three of three runs, against 33 to 41 without it. `OWNSTREAM_PLAIN_CAPTURE=1` turns it off.
+
+**Sessions that last**
+
+- The log of Windows showed why the session ended after a minute: the memory of the PC was used up (the PC has no page file), and Windows closed programs, the game with them. The app cannot make memory. It now warns before and during the game, and the session page names this reason.
+- The search found a second cause that would have hit sooner or later. Any short break between the PC and the server ended the session on both sides. The picture goes straight from the PC to the browser, so a session now goes on for up to a minute without the server. After a reconnect the PC names the session that still runs.
+- The browser may be silent for a minute instead of 15 seconds. The first connection may take three minutes, because a big game needs time to start.
+- A session ends when the game is closed, also for Steam and Epic games. The reason of every end is saved in the history.
+
+**Player**
+
+- The player shows only the picture, as on a video site. The controls lie on top of it and go away while nobody moves the mouse.

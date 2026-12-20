@@ -96,14 +96,39 @@ Then play from anywhere:
 
 ![The host app asks before a session starts](images/host-question.png)
 
-During a session, anyone who is signed in to your account can see and control the PC. Keep your password to yourself.
+**Only the game is shown.** The website shows the window of the game, plays only its sound, and sends the keyboard and
+mouse only while the game is in front on the PC. Until the game has opened, the player says that it is starting. You
+never see the rest of the PC. Keep your password to yourself all the same: whoever is signed in can start your games, and
+a game may open a browser of its own.
 
-In the player, click the picture to use the keyboard and mouse. Press Esc to get your mouse back; in full screen, hold
-Esc. The quality can be changed while you play.
+![The player, here with the test picture that stands in for a game](images/player.png)
 
-**For a smoother picture** set the screen of the gaming PC to 1920 x 1080 first. Reading a 4K screen is slow. For fast
-games, choose a quality profile with **Pro mode**. It uses the free programs Sunshine on the PC and Moonlight on the other
-device.
+In the player:
+
+| You want to | Do this |
+|---|---|
+| Play | Click the picture. The keyboard and mouse then belong to the game, and the controls go away |
+| Get your mouse back | Press Ctrl, Alt and Shift together. Outside of full screen, Esc works too |
+| Full screen | The button at the bottom right, or F |
+| A wider picture | The button next to it, or T |
+| Sound | The button at the bottom left, or M |
+| Change the quality, or see the frame rate | The button with the two sliders |
+
+**The session ends** when you choose **End session**, when the game is closed, and one minute after you closed the page.
+A short break of the internet does not end it. The **Sessions** page shows why each session ended.
+
+**While you play** the screen of the gaming PC changes to 1920 x 1080 and the game fills it, because a 4K picture is too
+much for a smooth stream. Your own size comes back when the session ends. In the settings of the game, choose 1920 x 1080
+and **Borderless** or **Windowed**: a game in "exclusive" full screen cannot be captured.
+
+**Close other big programs on the PC first.** Windows closes a game when the memory runs out. The player and the host app
+warn you when there is little left.
+
+**The whole desktop** can be shared too, but only after somebody turned on **Allow sharing the whole desktop** in the
+settings of Ownstream Host on that PC. It is off at first.
+
+For fast games you can also choose a quality profile with **Pro mode**. It uses the free programs Sunshine on the PC and
+Moonlight on the other device. Moonlight shows the whole screen, not only the game.
 
 Every session is listed on the **Sessions** page, where you can also make quality profiles.
 
@@ -142,7 +167,7 @@ The website and the host app each have their own settings.
 |---|---|
 | Website, for this browser | Colours and the 3D picture. Model and persona of new chats, and whether Enter sends. Stream quality and sound. Notifications when the agent needs you |
 | Website, for your account | Name, password, sign out here or everywhere, delete the account |
-| Host app, for this PC | Colours and the 3D picture. Start with Windows, the mode after the start, what closing the window does. Ask before every session, end an unused session, keep the PC awake, notifications. Folders for scripts and games, programs that may start. Name of the PC, saved data, unpair |
+| Host app, for this PC | Colours and the 3D picture. Start with Windows, the mode after the start, what closing the window does. Ask before every session, allow sharing the whole desktop, end an unused session, keep the PC awake, notifications. Fit the screen while playing. Folders for scripts and games, programs that may start. Name of the PC, saved data, unpair |
 
 Three colour themes are available: Ice and ember, Emerald and gold, Violet and rose. The first colour is for AI mode, the
 second one for Play mode. On a slow computer set **3D picture** to **Off**.
@@ -170,5 +195,8 @@ second one for Play mode. On a slow computer set **3D picture** to **Off**.
 | The first answer is slow | The model is being loaded. The next answers are faster |
 | The player does not connect | Some networks block direct connections. Try another network |
 | A session is refused | The message names the rule. Change it on **Rules** |
+| The session ended: "almost no memory left" | Windows ran out of memory and closed the game. Close other programs on the PC and play again |
+| "The folder of this game was not found" | Steam or Epic Games has not installed the game on this PC, or on a drive that is not connected |
+| The game does not react | It runs as administrator, or another window is in front of it on the PC. Start the game without administrator rights |
 | A game cannot start | It has no program yet. Open the game in Ownstream Host and choose one |
 | The host app has no **Add a game** | It is an old version. Install the newest one from the website |
