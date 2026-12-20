@@ -50,6 +50,8 @@ describe('the library of this PC', () => {
     const game = { title: 'Mafia', launch: 'exe' as const, launchTarget: EXE };
     await host.controller.run({ cmd: 'add_game', game });
     expect(await host.controller.run({ cmd: 'add_game', game })).toBe('This is already in your library as Mafia');
+    // Windows does not care about upper and lower case, so this is the same program.
+    expect(await host.controller.run({ cmd: 'add_game', game: { ...game, title: 'Mafia again', launchTarget: EXE.toUpperCase() } })).toBe('This is already in your library as Mafia');
     expect(await host.controller.run({ cmd: 'add_game', game: { ...game, launchTarget: 'mafia' } })).toEqual(expect.any(String));
     expect(host.server.games).toHaveLength(1);
   });

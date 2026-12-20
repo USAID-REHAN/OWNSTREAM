@@ -91,6 +91,8 @@ export class GameLibrary {
   async add(game: NewGame): Promise<string | null> {
     const wrong = launchTargetError(game.launch, game.launchTarget);
     if (wrong) return wrong;
+    const twin = this.current.games.find((saved) => saved.launchTarget?.toLowerCase() === game.launchTarget.toLowerCase());
+    if (twin) return `This is already in your library as ${twin.title}`;
     return this.save(async (token) => {
       const saved = readGame(await this.deps.api.addGame(token, game));
       if (!saved) return;

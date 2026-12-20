@@ -118,7 +118,7 @@ export class GamesService {
     this.assertLaunchTarget(dto.launch, dto.launchTarget);
     const count = await this.games.count({ where: { userId: pc.userId } });
     if (count >= MAX_GAMES) throw new BadRequestException(`Your library can hold at most ${MAX_GAMES} games`);
-    await this.assertNew(pc, dto.launchTarget);
+    await this.assertNew(pc, dto.launchTarget, dto.rawgId);
 
     const details = await this.details(dto);
     const title = dto.title ?? details.title;
@@ -150,7 +150,9 @@ export class GamesService {
     const launch = dto.launch ?? game.launch;
     const target = dto.launchTarget ?? game.launchTarget;
     if (target) this.assertLaunchTarget(launch, target);
-    if (dto.launchTarget && dto.launchTarget !== game.launchTarget) await this.assertNew(pc, dto.launchTarget);
+    const newTarget = dto.launchTarget && dto.launchTarget.toLowerCase() !== game.launchTarget?.toLowerCase();
+    const newMatch = dto.rawgId && dto.rawgId !== game.rawgId;
+    if (newTarget || newMatch) await this.assertNew(pc, newTarget ? (target ?? '') : '', newMatch ? dto.rawgId : undefined, game.id);
 
     if (dto.rawgId) Object.assign(game, await this.details(dto));
     if (dto.title) game.title = dto.title;
@@ -192,8 +194,18 @@ export class GamesService {
     }
   }
 
-  private async assertNew(pc: HostPc, launchTarget: string): Promise<void> {
-    const twin = await this.games.findOneBy({ userId: pc.userId, hostDeviceId: pc.id, launchTarget: ILike(escapeLike(launchTarget)) });
+  /**
+   * A PC sees its own games and those saved for any PC (also the games it had before it was paired again),
+   * so a game counts as there when it is in either. The same program, link or game of the search is one game.
+   */
+  private async assertNew(pc: HostPc, launchTarget: string, rawgId?: number, except?: string): Promise<void> {
+    const where = this.on(pc).flatMap((place) => [
+      ...(launchTarget ? [{ ...place, launchTarget: ILike(escapeLike(launchTarget)) }] : []),
+      ...(rawgId ? [{ ...place, rawgId }] : []),
+    ]);
+    if (where.length === 0) return;
+    const twins = await this.games.find({ where, select: { id: true, title: true }, take: 2 });
+    const twin = twins.find((game) => game.id !== except);
     if (twin) throw new ConflictException(`This is already in your library as ${twin.title}`);
   }
 

@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FindOperator, Repository } from 'typeorm';
 import { STEAM_COVER_BASE } from '@ownstream/shared';
@@ -108,9 +108,32 @@ describe('GamesService', () => {
 
   it('refuses a launch target that does not match its type, and a game that is already there', async () => {
     await expect(service.add(PC, { title: 'X', launch: 'exe', launchTarget: 'notepad' })).rejects.toBeInstanceOf(BadRequestException);
-    games.findOneBy.mockResolvedValue({ title: 'Days Gone' });
+    games.find.mockResolvedValue([{ id: 'g0', title: 'Days Gone' }]);
     await expect(service.add(PC, ADD)).rejects.toThrow('already in your library as Days Gone');
     expect(games.save).not.toHaveBeenCalled();
+  });
+
+  it('counts a game saved for any PC, and the same game of the search, as already there', async () => {
+    games.find.mockResolvedValue([{ id: 'g0', title: 'Grand Theft Auto: Vice City' }]);
+    await expect(service.add(PC, { ...ADD, rawgId: 3328 })).rejects.toBeInstanceOf(ConflictException);
+    const { where } = games.find.mock.calls[0][0];
+    expect(where).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ userId: 'user-1', hostDeviceId: HOST, launchTarget: expect.anything() }),
+        expect.objectContaining({ userId: 'user-1', hostDeviceId: expect.objectContaining({ _type: 'isNull' }), launchTarget: expect.anything() }),
+        expect.objectContaining({ userId: 'user-1', hostDeviceId: HOST, rawgId: 3328 }),
+        expect.objectContaining({ userId: 'user-1', hostDeviceId: expect.objectContaining({ _type: 'isNull' }), rawgId: 3328 }),
+      ]),
+    );
+  });
+
+  it('lets a game keep its own launch target when it is changed', async () => {
+    const saved = { id: 'g1', userId: 'user-1', hostDeviceId: HOST, title: 'Days Gone', launch: 'steam', launchTarget: 'steam://rungameid/1', rawgId: null };
+    games.findOneBy.mockResolvedValue(saved);
+    games.find.mockResolvedValue([{ id: 'g1', title: 'Days Gone' }]);
+    await expect(service.change(PC, 'g1', { launchTarget: 'steam://rungameid/2' })).resolves.toBeDefined();
+    games.find.mockResolvedValue([{ id: 'g2', title: 'Other game' }]);
+    await expect(service.change(PC, 'g1', { launchTarget: 'steam://rungameid/3' })).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('limits the size of the library', async () => {

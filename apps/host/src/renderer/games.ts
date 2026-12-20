@@ -119,7 +119,12 @@ function fillLibrary(): void {
     card.classList.add('case-turns');
     const text = [game.genres[0], game.released?.slice(0, 4)].filter(Boolean).join(', ');
     card.append(coverOf(game), create('b', '', game.title), create('small', 'soft', game.launchTarget ? text : 'Choose how it starts'));
-    item.append(card);
+    // A button of its own next to the card, because a button cannot sit inside another one.
+    const remove = button('', 'remove-game', () => askRemove(game));
+    remove.title = `Remove ${game.title}`;
+    remove.setAttribute('aria-label', `Remove ${game.title} from my games`);
+    item.classList.add('game-item');
+    item.append(card, remove);
     return item;
   });
 }
