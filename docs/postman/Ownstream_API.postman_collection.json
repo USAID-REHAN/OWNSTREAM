@@ -207,6 +207,78 @@
           "response": []
         },
         {
+          "name": "POST /host/token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('gives a JWT for 15 minutes', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.tokenType).to.eql('Bearer');",
+                  "  pm.expect(body.expiresIn).to.eql(900);",
+                  "  pm.collectionVariables.set('deviceJwt', body.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Swaps the long-lived pairing token for a JWT (HS256) that is valid for 15 minutes. Every other host route takes Authorization: Bearer {{deviceJwt}}.",
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Device {{deviceToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/host/token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "host",
+                "token"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "GET /host/device (JWT)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{deviceJwt}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/host/device",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "host",
+                "device"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "GET /host/device",
           "request": {
             "auth": {
@@ -1682,6 +1754,12 @@
           "response": []
         }
       ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "deviceJwt",
+      "value": ""
     }
   ]
 }

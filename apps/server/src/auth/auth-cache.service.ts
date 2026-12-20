@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { RevocationList } from '../cluster/revocation-list.service';
 import { createHash } from 'node:crypto';
 import type { AuthUser } from './auth-user';
 
@@ -18,6 +19,8 @@ interface Entry {
 export class AuthCache {
   private readonly entries = new Map<string, Entry>();
 
+  constructor(@Optional() private readonly revocations?: RevocationList) {}
+
   get(token: string): AuthUser | undefined {
     const key = this.key(token);
     const entry = this.entries.get(key);
@@ -34,8 +37,12 @@ export class AuthCache {
     this.entries.set(this.key(token), { user, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
   }
 
-  /** Forget every cached token of a user, for example after the account is deleted. */
+  /**
+   * Forget every cached token of a user, for example after the account is deleted. Its signed tokens are
+   * also put on the revocation list, because they would pass the signature check for up to an hour.
+   */
   evictUser(userId: string): void {
+    this.revocations?.revoke(userId, 60 * 60_000);
     for (const [key, entry] of this.entries) {
       if (entry.user.id === userId) this.entries.delete(key);
     }

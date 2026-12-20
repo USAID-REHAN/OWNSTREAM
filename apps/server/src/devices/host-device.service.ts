@@ -1,5 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
-import type { DeviceEntity } from '../database/entities';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { DeviceEntity } from '../database/entities';
+import type { DeviceIdentity } from './device-access-tokens.service';
 import { SupabaseService } from '../supabase/supabase.service';
 import { DeviceView, toDeviceView } from './devices.service';
 
@@ -13,9 +16,15 @@ export interface HostDeviceView extends DeviceView {
 export class HostDeviceService {
   private readonly logger = new Logger('HostDevice');
 
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    @InjectRepository(DeviceEntity) private readonly devices: Repository<DeviceEntity>,
+  ) {}
 
-  async view(device: DeviceEntity): Promise<HostDeviceView> {
+  async view(pc: DeviceIdentity): Promise<HostDeviceView> {
+    // Read again, also with a JWT: the host app asks this to learn whether it is still paired.
+    const device = await this.devices.findOneBy({ id: pc.id, userId: pc.userId, role: 'host' });
+    if (!device) throw new UnauthorizedException('Unknown or unpaired device');
     return { ...toDeviceView(device), ownerName: await this.ownerName(device.userId) };
   }
 

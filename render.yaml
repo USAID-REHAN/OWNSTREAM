@@ -31,6 +31,16 @@ services:
         sync: false
       - key: DEVICE_TOKEN_PEPPER
         sync: false
+      # Signs the 15-minute JWTs of the host app. Optional: without it they are signed with a key derived from
+      # DEVICE_TOKEN_PEPPER.
+      - key: JWT_SECRET
+        generateValue: true
+      # The shared state of the server copies (see ownstream-redis below). Without it the server runs as one copy.
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: ownstream-redis
+          property: connectionString
       - key: STUN_URLS
         value: stun:stun.l.google.com:19302
       - key: TURN_URL
@@ -39,6 +49,13 @@ services:
         sync: false
       - key: TURN_CREDENTIAL
         sync: false
+
+  # Redis-compatible store of Render (Key Value). Only the services of this account can reach it.
+  - type: keyvalue
+    name: ownstream-redis
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
 
   - type: web
     name: ownstream-web

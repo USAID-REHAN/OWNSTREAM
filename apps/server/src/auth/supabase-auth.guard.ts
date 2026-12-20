@@ -1,9 +1,10 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, Optional, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { SupabaseService } from '../supabase/supabase.service';
 import { AuthCache } from './auth-cache.service';
 import type { AuthenticatedRequest } from './auth-user';
 import { IS_PUBLIC_KEY } from './public.decorator';
+import { SupabaseJwtVerifier } from './supabase-jwt.service';
 import { verifySupabaseToken } from './verify-supabase-token';
 
 function bearerToken(header: string | undefined): string | null {
@@ -23,6 +24,7 @@ export class SupabaseAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly supabase: SupabaseService,
     private readonly cache: AuthCache,
+    @Optional() private readonly jwt?: SupabaseJwtVerifier,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -39,7 +41,7 @@ export class SupabaseAuthGuard implements CanActivate {
       throw new UnauthorizedException('Missing bearer token');
     }
 
-    const user = await verifySupabaseToken(this.supabase, this.cache, token);
+    const user = await verifySupabaseToken(this.supabase, this.cache, token, this.jwt);
     if (!user) {
       throw new UnauthorizedException('Invalid or expired token');
     }

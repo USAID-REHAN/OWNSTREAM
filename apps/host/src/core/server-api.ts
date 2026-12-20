@@ -36,9 +36,19 @@ export interface ServerApiOptions {
 
 type Json = Record<string, unknown>;
 
+/** A JWT from POST /api/host/token, kept until a minute before it ends. */
+interface AccessToken {
+  deviceToken: string;
+  jwt: string;
+  renewAt: number;
+}
+
 /** The few REST routes the host uses. Everything else goes over the realtime connection. */
 export class ServerApi {
   private slowRequests = 0;
+  private access: AccessToken | null = null;
+  /** The server is older than POST /api/host/token, so the pairing token is sent everywhere. */
+  private noTokenRoute = false;
 
   constructor(
     private readonly serverUrl: string,
@@ -75,23 +85,24 @@ export class ServerApi {
   }
 
   async device(token: string): Promise<DeviceInfo> {
-    const { body } = await this.request('GET', '/api/host/device', { headers: { Authorization: `Device ${token}` } });
+    const { body } = await this.asDevice(token, 'GET', '/api/host/device');
     return { name: String(body.name ?? ''), ownerName: typeof body.ownerName === 'string' ? body.ownerName : null };
   }
 
   async unpair(token: string): Promise<void> {
-    await this.request('DELETE', '/api/host/device', { headers: { Authorization: `Device ${token}` } });
+    await this.asDevice(token, 'DELETE', '/api/host/device');
+    this.access = null;
   }
 
   // The answers are checked where they are used, in games/library.ts.
 
   async games(token: string): Promise<unknown[]> {
-    return listIn((await this.request('GET', '/api/host/games', { headers: { Authorization: `Device ${token}` } })).body.games);
+    return listIn((await this.asDevice(token, 'GET', '/api/host/games')).body.games);
   }
 
   async searchGames(token: string, text: string): Promise<unknown[]> {
     const path = `/api/host/games/search?q=${encodeURIComponent(text)}`;
-    return listIn((await this.request('GET', path, { headers: { Authorization: `Device ${token}` } })).body.results);
+    return listIn((await this.asDevice(token, 'GET', path)).body.results);
   }
 
   addGame(token: string, game: object): Promise<unknown> {
@@ -103,12 +114,47 @@ export class ServerApi {
   }
 
   async removeGame(token: string, id: string): Promise<void> {
-    await this.request('DELETE', `/api/host/games/${encodeURIComponent(id)}`, { headers: { Authorization: `Device ${token}` } });
+    await this.asDevice(token, 'DELETE', `/api/host/games/${encodeURIComponent(id)}`);
   }
 
   private async sendGame(method: string, path: string, token: string, game: object): Promise<unknown> {
-    const headers = { Authorization: `Device ${token}`, 'Content-Type': 'application/json' };
-    return (await this.request(method, path, { headers, body: JSON.stringify(game) })).body;
+    return (await this.asDevice(token, method, path, JSON.stringify(game))).body;
+  }
+
+  /**
+   * A request of the paired PC. The pairing token is long-lived, so of the REST routes only POST /api/host/token gets it,
+   * which answers with a JWT for 15 minutes; every other route gets that JWT. When the server refuses the JWT
+   * (it was revoked, or the server got a new secret), a new one is fetched once.
+   */
+  private async asDevice(token: string, method: string, path: string, body?: string): Promise<{ body: Json; serverTime: number }> {
+    const send = (authorization: string) =>
+      this.request(method, path, { headers: { Authorization: authorization, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body });
+    const first = await this.authorization(token);
+    try {
+      return await send(first);
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 401 || !first.startsWith('Bearer ')) throw err;
+      this.access = null;
+      return send(await this.authorization(token));
+    }
+  }
+
+  private async authorization(token: string): Promise<string> {
+    if (this.noTokenRoute) return `Device ${token}`;
+    if (this.access?.deviceToken === token && Date.now() < this.access.renewAt) return `Bearer ${this.access.jwt}`;
+    try {
+      const { body } = await this.request('POST', '/api/host/token', { headers: { Authorization: `Device ${token}` } });
+      const seconds = Number(body.expiresIn);
+      if (typeof body.accessToken !== 'string' || !Number.isFinite(seconds)) throw new ApiError('The server sent an answer this app does not understand', 200);
+      this.access = { deviceToken: token, jwt: body.accessToken, renewAt: Date.now() + Math.max(0, seconds - 60) * 1000 };
+      return `Bearer ${body.accessToken}`;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        this.noTokenRoute = true;
+        return `Device ${token}`;
+      }
+      throw err;
+    }
   }
 
   private async request(

@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
+import { SupabaseJwtVerifier } from '../src/auth/supabase-jwt.service';
 import { SupabaseService } from '../src/supabase/supabase.service';
 
 export interface TestUser {
@@ -60,6 +61,10 @@ export async function startTestApp(): Promise<TestApp> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SupabaseService)
     .useValue(supabase)
+    // The made-up tokens are not JWTs, so the server cannot check them itself and asks the fake Supabase,
+    // the way it does for a token of the old shared-secret kind. jwt.spec.ts tests the check of real JWTs.
+    .overrideProvider(SupabaseJwtVerifier)
+    .useValue({ check: async () => ({ result: 'unknown' }), stats: () => ({}) })
     .compile();
 
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: ['error'] });

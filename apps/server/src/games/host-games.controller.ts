@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator';
-import type { DeviceEntity } from '../database/entities';
+import type { DeviceIdentity } from '../devices/device-access-tokens.service';
 import { CurrentDevice } from '../devices/current-device.decorator';
 import { DeviceGuard } from '../devices/device.guard';
 import { AddGameDto, ChangeGameDto, SearchGamesQuery } from './dto/game.dto';
@@ -19,7 +19,7 @@ export class HostGamesController {
   constructor(private readonly games: GamesService) {}
 
   @Get()
-  async list(@CurrentDevice() pc: DeviceEntity): Promise<{ games: GameView[] }> {
+  async list(@CurrentDevice() pc: DeviceIdentity): Promise<{ games: GameView[] }> {
     return { games: await this.games.listOn(pc) };
   }
 
@@ -31,18 +31,18 @@ export class HostGamesController {
   }
 
   @Post()
-  add(@CurrentDevice() pc: DeviceEntity, @Body() dto: AddGameDto): Promise<GameView> {
+  add(@CurrentDevice() pc: DeviceIdentity, @Body() dto: AddGameDto): Promise<GameView> {
     return this.games.add(pc, dto);
   }
 
   @Patch(':id')
-  change(@CurrentDevice() pc: DeviceEntity, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ChangeGameDto): Promise<GameView> {
+  change(@CurrentDevice() pc: DeviceIdentity, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ChangeGameDto): Promise<GameView> {
     return this.games.change(pc, id, dto);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  remove(@CurrentDevice() pc: DeviceEntity, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+  remove(@CurrentDevice() pc: DeviceIdentity, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.games.remove(pc, id);
   }
 }

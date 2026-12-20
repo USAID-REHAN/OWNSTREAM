@@ -71,6 +71,10 @@ export class FakeServer {
   /** Answers to send instead of the normal one, first come first served. */
   readonly httpErrors: { path: string; status: number; headers?: Record<string, string> }[] = [];
   readonly requests: string[] = [];
+  /** The JWTs handed out by POST /api/host/token that are still good. */
+  readonly accessTokens = new Set<string>();
+  /** false: behave like a server from before POST /api/host/token. */
+  tokenRoute = true;
   httpDelayMs = 0;
 
   private http!: HttpServer;
@@ -345,8 +349,14 @@ export class FakeServer {
       }
       return json(res, 200, row.expiresAt <= Date.now() ? { status: 'expired' } : { status: 'pending', expiresAt: new Date(row.expiresAt) });
     }
-    if (path === '/api/host/device') {
+    if (req.method === 'POST' && path === '/api/host/token' && this.tokenRoute) {
       if (!this.paired || req.headers.authorization !== `Device ${this.token}`) return json(res, 401, { message: 'Unknown or unpaired device' });
+      const jwt = `jwt-${randomUUID()}`;
+      this.accessTokens.add(jwt);
+      return json(res, 200, { accessToken: jwt, tokenType: 'Bearer', expiresIn: 900 });
+    }
+    if (path === '/api/host/device') {
+      if (!this.paired || !this.authorized(req)) return json(res, 401, { message: 'Unknown or unpaired device' });
       if (req.method === 'DELETE') {
         this.paired = false;
         this.host?.disconnect(true);
@@ -359,8 +369,14 @@ export class FakeServer {
     return json(res, 404, { message: 'Not found' });
   }
 
+  /** A JWT from POST /api/host/token, or the pairing token itself as older host apps send it. */
+  private authorized(req: IncomingMessage): boolean {
+    const header = req.headers.authorization ?? '';
+    return header === `Device ${this.token}` || (header.startsWith('Bearer ') && this.accessTokens.has(header.slice(7)));
+  }
+
   private handleGames(req: IncomingMessage, res: ServerResponse, path: string, text: string): void {
-    if (req.headers.authorization !== `Device ${this.token}`) return json(res, 401, { message: 'Unknown or unpaired device' });
+    if (!this.paired || !this.authorized(req)) return json(res, 401, { message: 'Unknown or unpaired device' });
     if (path.startsWith('/api/host/games/search')) return json(res, 200, { results: this.searchResults });
     const body = JSON.parse(text || '{}') as Partial<SavedGame>;
     if (req.method === 'GET') return json(res, 200, { games: this.games });

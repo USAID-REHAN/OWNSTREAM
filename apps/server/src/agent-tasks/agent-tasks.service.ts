@@ -261,7 +261,7 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
       maxSteps: AGENT_MAX_STEPS,
       timeLimitSeconds: AGENT_TIME_LIMIT_SECONDS,
     };
-    host.socket.emit(RealtimeEvent.AgentRun, run);
+    this.hosts.emitToHost(host.deviceId, RealtimeEvent.AgentRun, run);
     // Open browser tabs only learn that it started.
     this.hosts.emitToUser(next.userId, RealtimeEvent.AgentRun, { taskId: next.id });
   }

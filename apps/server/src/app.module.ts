@@ -7,6 +7,9 @@ import { AgentTasksModule } from './agent-tasks/agent-tasks.module';
 import { AlertRulesModule } from './alert-rules/alert-rules.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { ClusterModule } from './cluster/cluster.module';
+import { RedisThrottlerStorage } from './cluster/redis-throttler-storage';
+import { RedisService } from './cluster/redis.service';
 import { SupabaseAuthGuard } from './auth/supabase-auth.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
@@ -28,7 +31,15 @@ import { TelegramModule } from './telegram/telegram.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, cache: true, validate: validateEnv }),
-    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
+    // The counts of the rate limits are shared by all copies of the server, in Redis (see RedisThrottlerStorage).
+    ThrottlerModule.forRootAsync({
+      inject: [RedisService],
+      useFactory: (redis: RedisService) => ({
+        throttlers: [{ name: 'default', ttl: 60_000, limit: 100 }],
+        storage: new RedisThrottlerStorage(redis),
+      }),
+    }),
+    ClusterModule,
     DatabaseModule,
     SupabaseModule,
     AuthModule,

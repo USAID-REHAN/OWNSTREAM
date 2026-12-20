@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Ip, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Ip, Param, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator';
-import type { DeviceEntity } from '../database/entities';
 import { CurrentDevice } from './current-device.decorator';
-import { DeviceGuard } from './device.guard';
+import { DeviceAccessToken, DeviceAccessTokens, DeviceIdentity } from './device-access-tokens.service';
+import { DeviceGuard, DeviceRequest } from './device.guard';
 import { DevicesService } from './devices.service';
 import { CreatePairingCodeDto } from './dto/create-pairing-code.dto';
 import { HostDeviceService, HostDeviceView } from './host-device.service';
@@ -17,6 +17,7 @@ export class HostController {
     private readonly pairing: PairingService,
     private readonly devices: DevicesService,
     private readonly hostDevice: HostDeviceService,
+    private readonly accessTokens: DeviceAccessTokens,
   ) {}
 
   /** First run: the host asks for a six digit code. Limited per IP address. */
@@ -37,10 +38,23 @@ export class HostController {
     return this.pairing.status(code, pairingSecret, ip ?? null);
   }
 
+  /**
+   * Swaps the long-lived device token for a JWT that lasts 15 minutes. Only the device token is taken here:
+   * a JWT that could buy the next one would never run out.
+   */
+  @Post('token')
+  @UseGuards(DeviceGuard)
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  token(@CurrentDevice() device: DeviceIdentity, @Req() request: DeviceRequest): DeviceAccessToken {
+    if (request.deviceAuth !== 'deviceToken') throw new UnauthorizedException('Send the device token to get an access token');
+    return this.accessTokens.issue(device);
+  }
+
   /** Lets the host check that its saved token still works (it stops working when unpaired). */
   @Get('device')
   @UseGuards(DeviceGuard)
-  device(@CurrentDevice() device: DeviceEntity): Promise<HostDeviceView> {
+  device(@CurrentDevice() device: DeviceIdentity): Promise<HostDeviceView> {
     return this.hostDevice.view(device);
   }
 
@@ -48,7 +62,7 @@ export class HostController {
   @Delete('device')
   @UseGuards(DeviceGuard)
   @HttpCode(204)
-  async unpair(@CurrentDevice() device: DeviceEntity, @Ip() ip: string): Promise<void> {
+  async unpair(@CurrentDevice() device: DeviceIdentity, @Ip() ip: string): Promise<void> {
     await this.devices.unpair(device.userId, device.id, ip ?? null);
   }
 }

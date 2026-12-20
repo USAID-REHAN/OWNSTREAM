@@ -1,6 +1,7 @@
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import type { IceServers } from '@ownstream/shared';
 import type { Subscription } from 'rxjs';
+import { ClusterBus } from '../cluster/cluster-bus.service';
 import { SessionsService } from './sessions.service';
 
 /** Which browser tab and which PC are talking about a session. */
@@ -20,11 +21,27 @@ export class RtcSignallingService implements OnModuleInit, OnModuleDestroy {
   private readonly pairs = new Map<string, RtcPair>();
   private subscription?: Subscription;
 
-  constructor(private readonly sessions: SessionsService) {}
+  constructor(
+    private readonly sessions: SessionsService,
+    @Optional() private readonly bus?: ClusterBus,
+  ) {}
 
   onModuleInit(): void {
     this.subscription = this.sessions.events$.subscribe((event) => {
-      if (event.kind === 'ended') this.pairs.delete(event.sessionId);
+      if (event.kind !== 'ended') return;
+      if (this.bus) this.bus.publish('rtc.unpair', { sessionId: event.sessionId });
+      else this.pairs.delete(event.sessionId);
+    });
+    // The browser and the PC may be connected to different copies of the server: every copy knows the pairs.
+    this.bus?.on('rtc.pair', (data) => {
+      const { sessionId, userId, hostDeviceId, viewerSocketId } = (data ?? {}) as Record<string, unknown>;
+      if ([sessionId, userId, hostDeviceId, viewerSocketId].every((part) => typeof part === 'string')) {
+        this.pairs.set(sessionId as string, { sessionId, userId, hostDeviceId, viewerSocketId } as RtcPair);
+      }
+    });
+    this.bus?.on('rtc.unpair', (data) => {
+      const { sessionId } = (data ?? {}) as Record<string, unknown>;
+      if (typeof sessionId === 'string') this.pairs.delete(sessionId);
     });
   }
 
@@ -42,6 +59,7 @@ export class RtcSignallingService implements OnModuleInit, OnModuleDestroy {
     if (!session) return null;
     const pair = { sessionId, userId, hostDeviceId: session.hostDeviceId, viewerSocketId };
     this.pairs.set(sessionId, pair);
+    this.bus?.publish('rtc.pair', pair);
     return pair;
   }
 

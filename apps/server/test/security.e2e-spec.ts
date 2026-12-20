@@ -69,6 +69,37 @@ describe('Ownstream API with two accounts', () => {
     await t.http.get('/api/host/device').set(token).expect(401);
   });
 
+  it('gives the PC a JWT for 15 minutes, takes only the pairing token for it, and stops the JWT when the PC is removed', async () => {
+    const { code, pairingSecret } = (await t.http.post('/api/host/pairing-code').send({ hostName: 'JWT PC' }).expect(201)).body;
+    await t.http.post('/api/devices/pair').set(bearer(a)).send({ code }).expect(201);
+    const pickup = await t.http.get(`/api/host/pairing-status/${code}`).set('X-Pairing-Secret', pairingSecret).expect(200);
+    const deviceToken = { Authorization: `Device ${pickup.body.deviceToken}` };
+
+    const issued = await t.http.post('/api/host/token').set(deviceToken).expect(200);
+    expect(issued.body).toMatchObject({ tokenType: 'Bearer', expiresIn: 900 });
+    const jwt = issued.body.accessToken as string;
+    // header.payload.signature, signed with HS256 by this server.
+    const [header, payload] = jwt.split('.').slice(0, 2).map((part) => JSON.parse(Buffer.from(part, 'base64url').toString()));
+    expect(header).toMatchObject({ alg: 'HS256', typ: 'JWT' });
+    expect(payload).toMatchObject({ typ: 'device', iss: 'ownstream', aud: 'ownstream-host' });
+    expect(payload.exp - payload.iat).toBe(900);
+
+    const asJwt = { Authorization: `Bearer ${jwt}` };
+    await t.http.get('/api/host/device').set(asJwt).expect(200).expect((res) => expect(res.body.name).toBe('JWT PC'));
+    // The JWT cannot make another JWT: only the pairing token can, so a stolen JWT ends in 15 minutes.
+    await t.http.post('/api/host/token').set(asJwt).expect(401);
+    // A JWT with a changed payload fails the signature check.
+    const forged = [jwt.split('.')[0], Buffer.from(JSON.stringify({ ...payload, sub: hostId })).toString('base64url'), jwt.split('.')[2]].join('.');
+    await t.http.get('/api/host/device').set('Authorization', `Bearer ${forged}`).expect(401);
+    // A Supabase login of the owner is no device JWT.
+    await t.http.get('/api/host/device').set(bearer(a)).expect(401);
+
+    // Removing the PC on the website stops its JWT at once, long before it would end by itself.
+    await t.http.delete(`/api/devices/${payload.sub}`).set(bearer(a)).expect(204);
+    await t.http.get('/api/host/device').set(asJwt).expect(401);
+    await t.http.post('/api/host/token').set(deviceToken).expect(401);
+  });
+
   it('refuses an expired pairing code (T04)', async () => {
     const created = await t.http.post('/api/host/pairing-code').send({ hostName: 'Old PC' }).expect(201);
     await t.db.query(`UPDATE pairing_codes SET expires_at = now() - interval '1 minute' WHERE code = $1`, [created.body.code]);

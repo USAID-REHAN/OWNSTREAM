@@ -84,6 +84,33 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsString()
   TURN_CREDENTIAL?: string;
+
+  /**
+   * redis://... or rediss://... Several copies of the server behind a load balancer share their state through
+   * it. Without it the server runs as a single copy and keeps that state in memory.
+   */
+  @Transform(emptyIsMissing)
+  @IsOptional()
+  @IsString()
+  REDIS_URL?: string;
+
+  /** Name of this copy in logs and in the X-Served-By header. Made up when missing. */
+  @Transform(emptyIsMissing)
+  @IsOptional()
+  @IsString()
+  INSTANCE_ID?: string;
+
+  /** Key for the access tokens (JWT) of the host app. Derived from DEVICE_TOKEN_PEPPER when missing. */
+  @Transform(emptyIsMissing)
+  @IsOptional()
+  @IsString()
+  @MinLength(32)
+  JWT_SECRET?: string;
+}
+
+/** NAME= with nothing after it, as in .env.example, means the setting is not used. */
+function emptyIsMissing({ value }: { value: unknown }): unknown {
+  return value === '' ? undefined : value;
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {

@@ -1,7 +1,8 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AppMode, RealtimeEvent } from '@ownstream/shared';
 import { LessThan, Repository } from 'typeorm';
+import { ClusterBus } from '../cluster/cluster-bus.service';
 import { DeviceEntity } from '../database/entities';
 import { DeviceEvents } from '../devices/device-events.service';
 import { HostRegistry } from './host-registry.service';
@@ -23,11 +24,13 @@ export class PresenceService implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly registry: HostRegistry,
     private readonly relay: RelayService,
     private readonly events: DeviceEvents,
+    @Optional() private readonly bus?: ClusterBus,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
-    // After a restart no host is connected yet, so nothing can be online.
-    await this.devices.update({ isOnline: true }, { isOnline: false });
+    // After a restart no host is connected yet, so nothing can be online. Unless other copies of the server
+    // still run behind the load balancer: their hosts are still connected.
+    if (!(await this.bus?.othersAlive())) await this.devices.update({ isOnline: true }, { isOnline: false });
     this.timer = setInterval(() => {
       this.sweep().catch((err: Error) => this.logger.warn(`Offline check failed: ${err.message}`));
     }, SWEEP_INTERVAL_MS);
@@ -64,8 +67,8 @@ export class PresenceService implements OnApplicationBootstrap, OnModuleDestroy 
     for (const device of stale) {
       const connection = this.registry.get(device.id);
       if (connection) {
-        this.registry.unregister(device.id, connection.socket.id);
-        connection.socket.disconnect(true);
+        this.registry.unregister(device.id, connection.socketId);
+        this.registry.disconnect(connection);
       }
       this.relay.dropForHost(device.id);
       await this.markOffline(device.id, device.userId);

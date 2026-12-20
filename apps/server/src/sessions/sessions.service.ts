@@ -8,6 +8,7 @@ import {
   OnApplicationBootstrap,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -30,6 +31,7 @@ import { EnvironmentVariables } from '../config/env.validation';
 import { DeviceEntity, GameEntity, StreamProfileEntity, StreamSessionEntity } from '../database/entities';
 import { DeviceEvents } from '../devices/device-events.service';
 import { launchTargetError } from '../games/launch-target';
+import { ClusterBus } from '../cluster/cluster-bus.service';
 import { HostRegistry } from '../realtime/host-registry.service';
 import { RulesEngineService } from '../rules/rules-engine.service';
 import { CreateSessionDto, ListSessionsQuery, UpdateSessionDto } from './dto/session.dto';
@@ -136,6 +138,7 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
     private readonly rules: RulesEngineService,
     private readonly audit: AuditService,
     config: ConfigService<EnvironmentVariables, true>,
+    @Optional() private readonly bus?: ClusterBus,
   ) {
     this.iceServers = iceServersFrom({
       STUN_URLS: config.get('STUN_URLS', { infer: true }),
@@ -158,6 +161,8 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
 
   /** A running game does not need the server, so its PC gets time to come back after a restart. */
   async onApplicationBootstrap(): Promise<void> {
+    // Another copy of the server may be waiting for these answers right now.
+    if (await this.bus?.othersAlive()) return;
     await this.sessions.update({ status: 'requested' }, { status: 'failed', endedAt: new Date(), note: 'The server restarted' });
     const active = await this.sessions.find({ where: { status: 'active' } });
     for (const { hostDeviceId } of active) this.review(hostDeviceId, null, SESSION_GRACE_MS);

@@ -21,6 +21,16 @@ describe('validateEnv', () => {
     expect(validateEnv({ ...base, DB_SSL: 'false' }).DB_SSL).toBe(false);
   });
 
+  it('treats an empty REDIS_URL, INSTANCE_ID or JWT_SECRET (as in .env.example) as not set', () => {
+    const env = validateEnv({ ...base, REDIS_URL: '', INSTANCE_ID: '', JWT_SECRET: '' });
+    expect([env.REDIS_URL, env.INSTANCE_ID, env.JWT_SECRET]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('wants a JWT secret of at least 32 characters', () => {
+    expect(() => validateEnv({ ...base, JWT_SECRET: 'too-short' })).toThrow(/JWT_SECRET/);
+    expect(validateEnv({ ...base, JWT_SECRET: 'x'.repeat(32) }).JWT_SECRET).toHaveLength(32);
+  });
+
   it('fails clearly when a required value is missing', () => {
     const { NEON_DATABASE_URL: _omit, ...withoutDb } = base;
 

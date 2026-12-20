@@ -1,4 +1,4 @@
-import { Logger, OnModuleDestroy } from '@nestjs/common';
+import { Logger, OnModuleDestroy, Optional } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
@@ -17,6 +17,7 @@ import { Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import { AuthCache } from '../auth/auth-cache.service';
 import { Public } from '../auth/public.decorator';
+import { SupabaseJwtVerifier } from '../auth/supabase-jwt.service';
 import { verifySupabaseToken } from '../auth/verify-supabase-token';
 import { ConversationEntity, DeviceEntity } from '../database/entities';
 import { DeviceAuthService } from '../devices/device-auth.service';
@@ -72,6 +73,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     private readonly deviceEvents: DeviceEvents,
     @InjectRepository(DeviceEntity) private readonly devices: Repository<DeviceEntity>,
     @InjectRepository(ConversationEntity) private readonly conversations: Repository<ConversationEntity>,
+    @Optional() private readonly jwt?: SupabaseJwtVerifier,
   ) {}
 
   afterInit(server: Namespace): void {
@@ -124,9 +126,9 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
 
     dataOf(client).identity = { kind: 'host', deviceId: device.id, userId: device.userId };
     const previous = this.registry.register({ deviceId: device.id, userId: device.userId, socket: client, mode: hello.mode });
-    if (previous && previous.socket.id !== client.id) {
-      this.relay.dropForSocket(previous.socket.id);
-      previous.socket.disconnect(true);
+    if (previous && previous.socketId !== client.id) {
+      this.relay.dropForSocket(previous.socketId);
+      this.registry.disconnect(previous);
     }
 
     await this.safely(() => this.presence.markOnline(device.id, hello.mode));
@@ -146,7 +148,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     const token = parseToken(body);
     if (!token) return fail('Invalid viewer:hello payload');
 
-    const user = await this.safely(() => verifySupabaseToken(this.supabase, this.authCache, token));
+    const user = await this.safely(() => verifySupabaseToken(this.supabase, this.authCache, token, this.jwt));
     if (!user) return fail('Invalid or expired token');
 
     dataOf(client).identity = { kind: 'viewer', userId: user.id };
@@ -183,7 +185,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
       if (host) await this.denied(viewer.userId, RealtimeEvent.ModeSet, request.hostId);
       return fail('Host not found or offline');
     }
-    host.socket.emit(RealtimeEvent.ModeSet, { mode: request.mode });
+    this.registry.emitToHost(host.deviceId, RealtimeEvent.ModeSet, { mode: request.mode });
     return ok();
   }
 
@@ -220,9 +222,9 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     if (!host) return fail('Host is offline');
     if (host.mode !== 'ai') return fail('Switch the host to AI mode first');
 
-    const channel = this.relay.open(viewer.userId, host.deviceId, host.socket.id, client.id);
+    const channel = this.relay.open(viewer.userId, host.deviceId, host.socketId, client.id);
     if (!channel) return fail('Too many open channels');
-    host.socket.emit(RealtimeEvent.E2eHello, { channelId: channel.channelId, publicKey: hello.publicKey });
+    this.registry.emitToHost(host.deviceId, RealtimeEvent.E2eHello, { channelId: channel.channelId, publicKey: hello.publicKey });
     return ok({ channelId: channel.channelId });
   }
 
@@ -301,9 +303,9 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
   private onDeviceRevoked({ deviceId, userId }: DeviceRevokedEvent): void {
     const host = this.registry.get(deviceId);
     if (!host) return;
-    this.registry.unregister(deviceId, host.socket.id);
+    this.registry.unregister(deviceId, host.socketId);
     this.relay.dropForHost(deviceId);
-    host.socket.disconnect(true);
+    this.registry.disconnect(host);
     this.registry.emitToUser(userId, RealtimeEvent.HostOffline, { hostId: deviceId });
   }
 
