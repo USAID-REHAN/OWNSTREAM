@@ -12,6 +12,11 @@ export interface HostOfflineEvent {
   userId: string;
 }
 
+export interface HostOnlineEvent extends HostOfflineEvent {
+  /** The session the PC kept running while it was away, if there is one. */
+  sessionId: string | null;
+}
+
 export interface HostModeEvent extends HostOfflineEvent {
   mode: AppMode;
 }
@@ -27,14 +32,14 @@ export interface HostModeEvent extends HostOfflineEvent {
 export class DeviceEvents {
   private readonly revoked = new Subject<DeviceRevokedEvent>();
   private readonly offline = new Subject<HostOfflineEvent>();
-  private readonly online = new Subject<HostOfflineEvent>();
+  private readonly online = new Subject<HostOnlineEvent>();
   private readonly accounts = new Subject<{ userId: string }>();
   private readonly modes = new Subject<HostModeEvent>();
 
   readonly revoked$: Observable<DeviceRevokedEvent> = this.revoked.asObservable();
   readonly hostOffline$: Observable<HostOfflineEvent> = this.offline.asObservable();
   /** A host signed in on the realtime gateway. */
-  readonly hostOnline$: Observable<HostOfflineEvent> = this.online.asObservable();
+  readonly hostOnline$: Observable<HostOnlineEvent> = this.online.asObservable();
 
   readonly accountDeleted$: Observable<{ userId: string }> = this.accounts.asObservable();
   readonly hostMode$: Observable<HostModeEvent> = this.modes.asObservable();
@@ -47,7 +52,7 @@ export class DeviceEvents {
     this.modes.next(event);
   }
 
-  hostCameOnline(event: HostOfflineEvent): void {
+  hostCameOnline(event: HostOnlineEvent): void {
     this.online.next(event);
   }
 

@@ -44,6 +44,10 @@ export function parseEnd(body: unknown): SessionEndPayload | null {
     if (!inRange(body.avgLatencyMs, 0, 60_000)) return null;
     end.avgLatencyMs = Math.round(body.avgLatencyMs);
   }
+  if (body.reason !== undefined) {
+    if (typeof body.reason !== 'string' || body.reason.length > 200) return null;
+    end.reason = body.reason;
+  }
   return end;
 }
 

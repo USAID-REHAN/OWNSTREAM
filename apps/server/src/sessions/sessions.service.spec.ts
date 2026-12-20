@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { RealtimeEvent, SessionRequestPayload, SessionStatus } from '@ownstream/shared';
+import { RealtimeEvent, SESSION_GRACE_MS, SessionRequestPayload, SessionStatus } from '@ownstream/shared';
 import type { Socket } from 'socket.io';
 import { Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
@@ -11,7 +11,7 @@ import { HostRegistry } from '../realtime/host-registry.service';
 import { RulesDecision, RulesEngineService } from '../rules/rules-engine.service';
 import { iceServersFrom } from './ice-servers';
 import { parseEnd, parseReject, parseSessionId } from './sessions.gateway';
-import { REQUEST_TIMEOUT_MS, SessionEvent, SessionsService, toSessionView } from './sessions.service';
+import { REPORT_MS, REQUEST_TIMEOUT_MS, SessionEvent, SessionsService, toSessionView } from './sessions.service';
 
 const HOST = '11111111-1111-4111-8111-111111111111';
 const OTHER_HOST = '33333333-3333-4333-8333-333333333333';
@@ -247,13 +247,78 @@ describe('SessionsService', () => {
     expect(sessions.rows.get(SESSION)).toMatchObject({ status: 'ended', note: 'Cancelled before it started' });
   });
 
-  it('fails open sessions when the PC goes offline', async () => {
-    await ask();
-    await service.hostApproved(HOST, { sessionId: SESSION });
-    deviceEvents.hostWentOffline({ deviceId: HOST, userId: 'user-1' });
-    await new Promise((r) => setImmediate(r));
+  describe('when the connection to the PC breaks', () => {
+    beforeEach(() => void jest.useFakeTimers());
+    afterEach(() => void jest.useRealTimers());
+    const offline = () => deviceEvents.hostWentOffline({ deviceId: HOST, userId: 'user-1' });
+    const online = (sessionId: string | null) => deviceEvents.hostCameOnline({ deviceId: HOST, userId: 'user-1', sessionId });
+    const play = async () => {
+      await ask();
+      await service.hostApproved(HOST, { sessionId: SESSION });
+      await jest.advanceTimersByTimeAsync(1_000);
+    };
 
-    expect(sessions.rows.get(SESSION)).toMatchObject({ status: 'failed', note: 'The PC went offline' });
+    it('keeps the running game for a minute, then fails it', async () => {
+      await play();
+      offline();
+      await jest.advanceTimersByTimeAsync(SESSION_GRACE_MS - 1);
+      expect(statusOf()).toBe('active');
+      await jest.advanceTimersByTimeAsync(1);
+      expect(sessions.rows.get(SESSION)).toMatchObject({ status: 'failed', note: 'The PC went offline' });
+    });
+
+    it('goes on when the PC comes back with the same session', async () => {
+      await play();
+      offline();
+      await jest.advanceTimersByTimeAsync(10_000);
+      online(SESSION);
+      await jest.advanceTimersByTimeAsync(2 * SESSION_GRACE_MS);
+      expect(statusOf()).toBe('active');
+      expect(sentToHost(RealtimeEvent.SessionEnd)).toEqual([]);
+    });
+
+    it('fails the session when the PC comes back without it, for example after a crash', async () => {
+      await play();
+      offline();
+      online(null);
+      await jest.advanceTimersByTimeAsync(REPORT_MS);
+      expect(statusOf()).toBe('failed');
+    });
+
+    it('takes the report of a PC that ended the game while it was away', async () => {
+      await play();
+      offline();
+      online(null);
+      await service.hostEnded(HOST, { sessionId: SESSION, reason: 'The game was closed' });
+      await jest.advanceTimersByTimeAsync(REPORT_MS);
+      expect(sessions.rows.get(SESSION)).toMatchObject({ status: 'ended', note: 'The game was closed' });
+    });
+
+    it('tells the PC that its session was ended on the website meanwhile', async () => {
+      await play();
+      offline();
+      await service.update('user-1', SESSION, { action: 'end' });
+      hostSocket.emit.mockClear();
+      online(SESSION);
+      await jest.advanceTimersByTimeAsync(REPORT_MS);
+      expect(sentToHost(RealtimeEvent.SessionEnd)).toEqual([{ sessionId: SESSION }]);
+    });
+
+    it('fails a session that has not started yet at once', async () => {
+      await ask();
+      offline();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(sessions.rows.get(SESSION)).toMatchObject({ status: 'failed', note: 'The PC went offline' });
+    });
+
+    it('gives a running game the same time after the server restarted', async () => {
+      await play();
+      await service.onApplicationBootstrap();
+      expect(statusOf()).toBe('active');
+      online(SESSION);
+      await jest.advanceTimersByTimeAsync(2 * SESSION_GRACE_MS);
+      expect(statusOf()).toBe('active');
+    });
   });
 
   it('fails a request nobody answered in time', async () => {
@@ -292,6 +357,8 @@ describe('session event payloads', () => {
     expect(parseEnd({ sessionId: SESSION, avgFps: 59.64, avgLatencyMs: 17.6 })).toEqual({ sessionId: SESSION, avgFps: 59.6, avgLatencyMs: 18 });
     expect(parseEnd({ sessionId: SESSION, avgFps: -1 })).toBeNull();
     expect(parseEnd({ sessionId: SESSION, avgLatencyMs: '5' })).toBeNull();
+    expect(parseEnd({ sessionId: SESSION, reason: 'The game was closed' })).toEqual({ sessionId: SESSION, reason: 'The game was closed' });
+    expect(parseEnd({ sessionId: SESSION, reason: 'x'.repeat(201) })).toBeNull();
   });
 
   it('builds the ICE server list from the settings', () => {

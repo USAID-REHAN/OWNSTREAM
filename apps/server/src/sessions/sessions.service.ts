@@ -20,6 +20,7 @@ import {
   SessionRejectPayload,
   SessionRequestPayload,
   SessionStatus,
+  SESSION_GRACE_MS,
   StreamEngine,
 } from '@ownstream/shared';
 import { Observable, Subject, Subscription } from 'rxjs';
@@ -37,6 +38,8 @@ import { iceServersFrom } from './ice-servers';
 /** A host that has not answered a session request in this time (for example, nobody pressed Allow) fails it. */
 export const REQUEST_TIMEOUT_MS = 2 * 60_000;
 const SWEEP_INTERVAL_MS = 30_000;
+/** A PC that comes back sends what it could not report before. That takes a moment. */
+export const REPORT_MS = 5_000;
 const DEFAULT_LIST_LIMIT = 50;
 const MAX_REASON = 200;
 
@@ -118,6 +121,8 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
   readonly iceServers: IceServers;
   private subscription?: Subscription;
   private timer: NodeJS.Timeout | null = null;
+  /** By PC: the moment its running session is checked again. */
+  private readonly reviews = new Map<string, NodeJS.Timeout>();
 
   readonly events$: Observable<SessionEvent> = this.events.asObservable();
 
@@ -141,24 +146,27 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
   }
 
   onModuleInit(): void {
-    this.subscription = this.deviceEvents.hostOffline$.subscribe(({ deviceId }) =>
-      this.background(this.failOpen({ hostDeviceId: deviceId }, 'The PC went offline')),
-    );
+    this.subscription = this.deviceEvents.hostOffline$.subscribe(({ deviceId }) => {
+      this.background(this.failOpen({ hostDeviceId: deviceId, status: 'requested' }, 'The PC went offline'));
+      this.review(deviceId, null, SESSION_GRACE_MS);
+    });
+    // What a PC says itself counts at once. A short wait lets the report of a session that ended meanwhile arrive first.
+    this.subscription.add(this.deviceEvents.hostOnline$.subscribe(({ deviceId, sessionId }) => this.review(deviceId, sessionId, REPORT_MS)));
     this.timer = setInterval(() => this.background(this.failUnanswered()), SWEEP_INTERVAL_MS);
     this.timer.unref();
   }
 
-  /** After a restart no host is connected, so no session can still be open. */
+  /** A running game does not need the server, so its PC gets time to come back after a restart. */
   async onApplicationBootstrap(): Promise<void> {
-    await this.sessions.update(
-      { status: In(OPEN) },
-      { status: 'failed', endedAt: new Date(), note: 'The server restarted during the session' },
-    );
+    await this.sessions.update({ status: 'requested' }, { status: 'failed', endedAt: new Date(), note: 'The server restarted' });
+    const active = await this.sessions.find({ where: { status: 'active' } });
+    for (const { hostDeviceId } of active) this.review(hostDeviceId, null, SESSION_GRACE_MS);
   }
 
   onModuleDestroy(): void {
     this.subscription?.unsubscribe();
     if (this.timer) clearInterval(this.timer);
+    this.reviews.forEach(clearTimeout);
   }
 
   // ---- Website (REST) -------------------------------------------------------------------------
@@ -278,6 +286,8 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
     return this.finish(session, 'ended', 'host', {
       avgFps: payload.avgFps ?? null,
       avgLatencyMs: payload.avgLatencyMs ?? null,
+      // The history then says why a game stopped. A note the user already wrote stays.
+      ...(payload.reason && !session.note ? { note: payload.reason } : {}),
     });
   }
 
@@ -372,9 +382,30 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
     return true;
   }
 
-  private async failOpen(where: { hostDeviceId: string }, note: string): Promise<void> {
-    const rows = await this.sessions.find({ where: { ...where, status: In(OPEN) } });
+  private async failOpen(where: { hostDeviceId: string; status: 'requested' | 'active' }, note: string): Promise<void> {
+    const rows = await this.sessions.find({ where });
     for (const session of rows) await this.finish(session, 'failed', 'server', { note });
+  }
+
+  /** Closes the running session of a PC after a while, unless the PC still runs exactly that one. A later call replaces an earlier one. */
+  private review(deviceId: string, running: string | null, afterMs: number): void {
+    clearTimeout(this.reviews.get(deviceId));
+    const since = new Date();
+    const timer = setTimeout(() => {
+      this.reviews.delete(deviceId);
+      this.background(this.closeLost(deviceId, running, since));
+    }, afterMs);
+    timer.unref();
+    this.reviews.set(deviceId, timer);
+  }
+
+  private async closeLost(deviceId: string, running: string | null, since: Date): Promise<void> {
+    const active = await this.sessions.find({ where: { hostDeviceId: deviceId, status: 'active' } });
+    for (const session of active) {
+      if (session.id !== running && session.createdAt < since) await this.finish(session, 'failed', 'server', { note: 'The PC went offline' });
+    }
+    // Ended on the website while the PC was away: it has to hear that now.
+    if (running && !active.some(({ id }) => id === running)) this.hosts.emitToHost(deviceId, RealtimeEvent.SessionEnd, { sessionId: running });
   }
 
   /** Requests nobody answered on the PC within REQUEST_TIMEOUT_MS. */

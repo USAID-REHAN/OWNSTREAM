@@ -132,7 +132,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGa
     await this.safely(() => this.presence.markOnline(device.id, hello.mode));
     this.registry.emitToUser(device.userId, RealtimeEvent.HostOnline, { hostId: device.id, mode: hello.mode });
     // Lets other modules react, for example sending queued agent tasks to the host.
-    this.deviceEvents.hostCameOnline({ deviceId: device.id, userId: device.userId });
+    this.deviceEvents.hostCameOnline({ deviceId: device.id, userId: device.userId, sessionId: hello.sessionId ?? null });
 
     // The host deletes local messages of any conversation not in this list (deleted while it was offline).
     const conversations = await this.conversations.find({ where: { hostDeviceId: device.id }, select: { id: true } });

@@ -105,7 +105,7 @@ describe('AgentTasksService', () => {
     expect(task.status).toBe('queued');
 
     hostOnline();
-    events.hostCameOnline({ deviceId: HOST, userId: 'user-1' });
+    events.hostCameOnline({ deviceId: HOST, userId: 'user-1', sessionId: null });
     await new Promise((r) => setImmediate(r));
 
     expect(statusOf()).toBe('running');

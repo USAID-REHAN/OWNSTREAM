@@ -42,7 +42,8 @@ export function parseHostHello(body: unknown): HostHelloPayload | null {
   const token = parseToken(body);
   if (!token || !isObj(body)) return null;
   const mode = body.mode === undefined ? 'ai' : body.mode;
-  return isMode(mode) ? { token, mode } : null;
+  if (!isMode(mode)) return null;
+  return isUuid(body.sessionId) ? { token, mode, sessionId: body.sessionId } : { token, mode };
 }
 
 export function parseHeartbeat(body: unknown): HostHeartbeatPayload | null {
