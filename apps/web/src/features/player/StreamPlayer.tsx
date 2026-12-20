@@ -75,8 +75,9 @@ export function StreamPlayer({ session, endButton, children }: { session: Stream
   const connected = stream.status === 'playing';
   // An older host app does not say what it shows. It always sends a picture.
   const shown = stream.shown ?? 'game';
-  const visible = connected && (shown === 'game' || shown === 'desktop');
-  const title = session.gameTitle ?? 'the desktop';
+  // An old host app may still say 'desktop'. The website does not show that any more.
+  const visible = connected && shown === 'game';
+  const title = session.gameTitle ?? 'the game';
 
   const play = useCallback(() => {
     setMenuOpen(false);

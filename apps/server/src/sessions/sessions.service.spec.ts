@@ -101,8 +101,8 @@ describe('SessionsService', () => {
   ];
   const devices: Partial<DeviceEntity>[] = [{ id: HOST, userId: 'user-1', role: 'host', name: 'Desk PC' }];
 
-  const ask = (extra: { gameId?: string; profileId?: string } = { gameId: GAME }) =>
-    service.request('user-1', { hostDeviceId: HOST, ...extra }, '203.0.113.5');
+  const ask = (extra: { gameId?: string; profileId?: string } = {}) =>
+    service.request('user-1', { hostDeviceId: HOST, gameId: GAME, ...extra }, '203.0.113.5');
   const statusOf = (id = SESSION): SessionStatus | undefined => sessions.rows.get(id)?.status;
   const sentToHost = (event: string) => hostSocket.emit.mock.calls.filter(([e]) => e === event).map(([, p]) => p as unknown);
 
@@ -154,7 +154,7 @@ describe('SessionsService', () => {
   });
 
   it("returns 404 for another user's PC, game or profile (test T16)", async () => {
-    await expect(service.request('user-2', { hostDeviceId: HOST }, null)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.request('user-2', { hostDeviceId: HOST, gameId: GAME }, null)).rejects.toBeInstanceOf(NotFoundException);
     games.push({ id: 'g-user-2', userId: 'user-2', title: 'Theirs', launch: 'exe', launchTarget: 'C:\\x.exe', hostDeviceId: null });
     await expect(ask({ gameId: 'g-user-2' })).rejects.toBeInstanceOf(NotFoundException);
     await expect(ask({ profileId: '66666666-6666-4666-8666-666666666666' })).rejects.toBeInstanceOf(NotFoundException);
@@ -185,7 +185,12 @@ describe('SessionsService', () => {
   it('only launches games saved for this PC with a launch target', async () => {
     await expect(ask({ gameId: 'g-other-pc' })).rejects.toThrow(new BadRequestException('This game is saved for another PC'));
     await expect(ask({ gameId: 'g-no-target' })).rejects.toBeInstanceOf(BadRequestException);
-    await expect(ask({})).resolves.toMatchObject({ gameId: null, gameTitle: null });
+  });
+
+  it('sends every session to the browser, also for an old profile that says Pro mode', async () => {
+    profiles[0].engine = 'pro';
+    await expect(ask({ profileId: PROFILE })).resolves.toMatchObject({ engine: 'builtin', gameTitle: 'Days Gone' });
+    expect(sentToHost('session:request')).toEqual([expect.objectContaining({ engine: 'builtin', game: expect.objectContaining({ title: 'Days Gone' }) })]);
   });
 
   it('host approval makes the session active and tells the browser', async () => {

@@ -55,7 +55,6 @@ function build(): void {
   section(
     'Reaching this PC',
     toggle('Ask me before every session', 'Nobody can play until you accept at this PC.', 'askEverySession'),
-    toggle('Allow sharing the whole desktop', 'Then your website can open everything on this PC. When this is off, it can only open games.', 'shareDesktop'),
     idle(),
     toggle('Keep this PC awake', 'Windows does not go to sleep while the website can reach it.', 'keepAwake'),
     toggle('Notifications', 'Windows tells you when a question is waiting for you.', 'notifications'),

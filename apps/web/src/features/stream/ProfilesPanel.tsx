@@ -3,7 +3,7 @@ import { useResource, useStreamProfiles } from '@/api/hooks';
 import type { StreamProfile } from '@/api/types';
 import { profileSummary } from '@/sessions/text';
 import { Button } from '@/ui/controls';
-import { Empty, ErrorNotice, Loading, Pill, toast, toastError } from '@/ui/feedback';
+import { Empty, ErrorNotice, Loading, toast, toastError } from '@/ui/feedback';
 import { Panel } from '@/ui/layout';
 import { ProfileDialog } from './ProfileDialog';
 
@@ -30,7 +30,6 @@ export function ProfilesPanel() {
             <div>
               <h3 className="flex flex-wrap items-center gap-2 text-base">
                 {profile.name}
-                {profile.engine === 'pro' && <Pill tone="acc">Pro</Pill>}
               </h3>
               <p className="text-sm text-muted">{profileSummary(profile)}</p>
             </div>

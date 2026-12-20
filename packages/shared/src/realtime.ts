@@ -148,7 +148,7 @@ export interface AgentFinishedPayload {
 export interface SessionRequestPayload {
   sessionId: string;
   engine: StreamEngine;
-  /** The game to start, or null to share the desktop. The host only starts games saved in the user's library. */
+  /** The game to start. The host only starts games saved in the user's library, and refuses null: it never shares the desktop. */
   game: { id: string; title: string; launch: LaunchType; launchTarget: string } | null;
   profile: { width: number; height: number; frameRate: number; bitrateKbps: number } | null;
   /** An access rule asks the host to confirm the session on screen first. */

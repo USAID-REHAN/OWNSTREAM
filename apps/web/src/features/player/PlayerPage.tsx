@@ -22,11 +22,11 @@ export function PlayerPage() {
       End session
     </Button>
   );
-  if (session?.status === 'active' && session.engine === 'builtin') return <Player session={session} pcName={pcName} endButton={endButton} />;
+  if (session?.status === 'active') return <Player session={session} pcName={pcName} endButton={endButton} />;
 
   return (
     <Page
-      title={session ? (session.gameTitle ?? 'Desktop') : 'Session'}
+      title={session ? (session.gameTitle ?? 'Session') : 'Session'}
       action={
         session && (
           <div className="flex items-center gap-3">
@@ -41,7 +41,6 @@ export function PlayerPage() {
       {session?.status === 'requested' && (
         <Notice>Waiting for {pcName}. If the PC asks for permission, someone has to accept on its screen within two minutes.</Notice>
       )}
-      {session?.status === 'active' && session.engine === 'pro' && <MoonlightSteps session={session} pcName={pcName} />}
       {session && !isOpen(session.status) && <FinishedSession session={session} />}
     </Page>
   );
@@ -49,7 +48,7 @@ export function PlayerPage() {
 
 /** The game comes first and as big as the window allows. Its name and everything else stand below it. */
 function Player({ session, pcName, endButton }: { session: StreamSession; pcName: string; endButton: ReactNode }) {
-  const title = session.gameTitle ?? 'Desktop';
+  const title = session.gameTitle ?? 'Game';
   useTitle(title);
   useRoomView('page', true);
   return (
@@ -59,7 +58,7 @@ function Player({ session, pcName, endButton }: { session: StreamSession; pcName
           <div>
             <h1 className="text-[1.6rem]">{title}</h1>
             <p className="mt-1 max-w-[75ch] text-sm text-muted">
-              {session.gameTitle ? `Only the game on ${pcName} is shown and controlled here.` : `The whole desktop of ${pcName} is shown and controlled here.`} The session ends by itself a minute after
+              Only the game on {pcName} is shown and controlled here, never the rest of the PC. The session ends by itself a minute after
               you leave this page.
             </p>
           </div>
@@ -67,22 +66,6 @@ function Player({ session, pcName, endButton }: { session: StreamSession; pcName
         </div>
       </StreamPlayer>
     </div>
-  );
-}
-
-/** Pro mode: Sunshine on the PC sends the picture to the Moonlight app, not to this page. */
-function MoonlightSteps({ session, pcName }: { session: StreamSession; pcName: string }) {
-  return (
-    <Panel title={`Watch ${session.gameTitle ?? 'the desktop'} in Moonlight`}>
-      <ol className="max-w-[70ch] list-decimal space-y-2 pl-5 marker:text-acc">
-        <li>Open the Moonlight app on this computer.</li>
-        <li>Choose {pcName} and start Desktop. The game is already open on the PC.</li>
-        <li>Come back here and press End session when you have finished.</li>
-      </ol>
-      <p className="mt-4 max-w-[70ch] text-muted">
-        First time? Install Moonlight here and Sunshine on the PC, put both computers in the same Tailscale network, and pair them once while you are at the PC.
-      </p>
-    </Panel>
   );
 }
 

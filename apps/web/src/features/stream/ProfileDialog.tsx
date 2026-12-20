@@ -1,4 +1,3 @@
-import type { StreamEngine } from '@ownstream/shared';
 import { useState } from 'react';
 import { useResource } from '@/api/hooks';
 import type { StreamProfile } from '@/api/types';
@@ -14,11 +13,11 @@ const RESOLUTIONS = [
   { name: '4K', width: 3840, height: 2160 },
 ];
 const FRAME_RATES = [30, 60, 120];
-const ENGINE: Record<StreamEngine, string> = { builtin: 'In this browser', pro: 'Moonlight app (Pro mode)' };
 const BLANK: ProfileInput = { name: '', width: 1920, height: 1080, frameRate: 60, bitrateKbps: 12_000, engine: 'builtin' };
 
 /** Only the fields that can be saved. The server refuses any other field. */
-const inputOf = ({ name, width, height, frameRate, bitrateKbps, engine }: StreamProfile): ProfileInput => ({ name, width, height, frameRate, bitrateKbps, engine });
+// An old profile may still say Pro mode, which was removed. Saving it again makes it a stream in the browser.
+const inputOf = ({ name, width, height, frameRate, bitrateKbps }: StreamProfile): ProfileInput => ({ name, width, height, frameRate, bitrateKbps, engine: 'builtin' });
 
 export function ProfileDialog({ profile, onClose }: { profile: StreamProfile | null; onClose(): void }) {
   const { create, update } = useResource<StreamProfile, ProfileInput>('stream-profiles');
@@ -86,18 +85,6 @@ export function ProfileDialog({ profile, onClose }: { profile: StreamProfile | n
           />
           <p className="text-sm text-muted">Keep it below the upload speed of your PC's internet. 12 Mbps suits 1080p.</p>
         </div>
-        <Select
-          label="Watch with"
-          value={values.engine}
-          onChange={(event) => set({ engine: event.target.value as StreamEngine })}
-          hint={values.engine === 'pro' ? 'Needs Sunshine on the PC and Moonlight on this device.' : undefined}
-        >
-          {Object.entries(ENGINE).map(([engine, name]) => (
-            <option key={engine} value={engine}>
-              {name}
-            </option>
-          ))}
-        </Select>
         <ErrorNotice error={saving.error} />
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>

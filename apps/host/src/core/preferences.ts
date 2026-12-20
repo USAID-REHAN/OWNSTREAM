@@ -30,8 +30,6 @@ export interface Preferences {
   agent: boolean;
   /** The screen gets the size of the stream while somebody plays, and the game fills it. */
   fitScreen: boolean;
-  /** The website may open the whole desktop, not only games. */
-  shareDesktop: boolean;
   /** More folders to look for games in, next to the usual places. */
   gameFolders: string[];
 }
@@ -50,7 +48,6 @@ export const DEFAULT_PREFERENCES: Preferences = {
   preloadModel: true,
   agent: true,
   fitScreen: true,
-  shareDesktop: false,
   gameFolders: [],
 };
 
@@ -77,7 +74,6 @@ const CHECKS: { [K in keyof Preferences]: (value: unknown) => boolean } = {
   preloadModel: isBoolean,
   agent: isBoolean,
   fitScreen: isBoolean,
-  shareDesktop: isBoolean,
   gameFolders: (value) => Array.isArray(value) && value.length <= MAX_GAME_FOLDERS && value.every(isFolder),
 };
 

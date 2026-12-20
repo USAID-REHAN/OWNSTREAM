@@ -177,10 +177,10 @@ describe('PlayerPage', () => {
     expect(FakeConnection.all.at(-1)?.closed).toBe(true);
   });
 
-  it('explains Moonlight for a session in Pro mode', async () => {
+  it('plays an old session of Pro mode in the browser too, because Moonlight is gone', async () => {
     await openPlayer({ ...SESSION, engine: 'pro' });
-    expect(screen.getByText('Open the Moonlight app on this computer.')).toBeInTheDocument();
-    expect(FakeConnection.all).toHaveLength(0);
+    expect(screen.queryByText(/Moonlight/)).toBeNull();
+    expect(screen.getByLabelText('Live picture of Days Gone')).toBeInTheDocument();
   });
 });
 

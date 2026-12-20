@@ -55,7 +55,6 @@ export interface SessionManagerDeps {
   /** The screen takes the size of the stream while somebody plays, and the game fills it. */
   fitScreen: () => boolean;
   /** The website may open the whole desktop. */
-  shareDesktop: () => boolean;
   /** Minutes without a key press after which this PC ends a session by itself, or null. */
   idleLimit: () => number | null;
   onStatus: (sessionId: string, status: 'asking' | 'starting' | 'active' | 'ended' | 'rejected', reason?: string) => void;
@@ -153,10 +152,12 @@ export class SessionManager {
   private async open(session: OpenSession): Promise<void> {
     const { request, closed } = session;
     const { game, sessionId } = request;
-    if (!game && !this.deps.shareDesktop()) throw new Refused('Sharing the whole desktop is turned off on the PC. Somebody has to allow it there, in the settings of Ownstream Host');
-    const problem = game && this.deps.launcher.check(game);
+    // Ownstream shares games, never the desktop of the PC: a session without a game is refused.
+    if (!game) throw new Refused('Only games can be played. Choose a game on the website');
+    if (request.engine !== 'builtin') throw new Refused('Pro mode was removed, because it showed the whole desktop. Use a stream profile that plays in the browser');
+    const problem = this.deps.launcher.check(game);
     if (problem) throw new Refused(problem);
-    const folder = game ? await this.deps.gameFolder(game).catch(() => null) : null;
+    const folder = await this.deps.gameFolder(game).catch(() => null);
     closed.signal.throwIfAborted();
     await this.askPermission(session);
 
@@ -166,7 +167,7 @@ export class SessionManager {
     try {
       await this.deps.engine.start(request);
       closed.signal.throwIfAborted();
-      if (game) await this.play(session, game, folder);
+      await this.play(session, game, folder);
       closed.signal.throwIfAborted();
 
       const ack = await this.deps.send(RealtimeEvent.SessionApprove, { sessionId });
@@ -185,18 +186,17 @@ export class SessionManager {
     this.deps.onChange();
   }
 
-  /** Starts the game and follows its window. In Pro mode Sunshine sends the picture, so the screen stays as it is. */
+  /** Starts the game and follows its window. Only this window is ever captured. */
   private async play(session: OpenSession, game: Game, folder: string | null): Promise<void> {
     const { desktop, engine } = this.deps;
     const { request, closed } = session;
-    const builtin = request.engine === 'builtin';
     if (desktop) {
-      if (builtin && folder === null && game.launch !== 'command') {
+      if (folder === null && game.launch !== 'command') {
         throw new LaunchError(`The folder of this game was not found, so the PC cannot show only the game. Check that ${game.launch === 'steam' ? 'Steam' : 'Epic Games'} has installed it`);
       }
       const free = desktop.freeMemoryGb();
       if (free < LITTLE_MEMORY_GB) this.deps.log(`Only ${free.toFixed(1)} GB of memory is free. Windows may close the game. Close other programs before playing`);
-      const fit = builtin && this.deps.fitScreen();
+      const fit = this.deps.fitScreen();
       if (fit) desktop.useSize(sizeFor(request.profile ?? DEFAULT_QUALITY));
       session.watch = new GameWatch(desktop, {
         fill: fit,

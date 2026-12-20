@@ -40,7 +40,7 @@ describe('Rate limits', () => {
   it('allows 10 session requests a minute', async () => {
     const user = t.addUser();
     const result = await statuses(11, () =>
-      t.http.post('/api/sessions').set(bearer(user)).send({ hostDeviceId: '00000000-0000-4000-8000-000000000000' }),
+      t.http.post('/api/sessions').set(bearer(user)).send({ hostDeviceId: '00000000-0000-4000-8000-000000000000', gameId: '00000000-0000-4000-8000-000000000001' }),
     );
 
     expect(result.slice(0, 10).every((s) => s === 404)).toBe(true);

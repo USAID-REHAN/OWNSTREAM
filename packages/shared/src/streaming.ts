@@ -46,9 +46,9 @@ export type ViewerMessage = InputMessage | ({ type: 'quality' } & StreamQuality)
 
 /**
  * What the PC sends at this moment. "starting": the game has no window yet, so there is no picture.
- * "hidden": the window of the game is minimised. Only a session without a game ever shows the desktop.
+ * "hidden": the window of the game is minimised. The desktop of the PC is never sent.
  */
-export const SHOWN = ['starting', 'game', 'hidden', 'desktop'] as const;
+export const SHOWN = ['starting', 'game', 'hidden'] as const;
 export type Shown = (typeof SHOWN)[number];
 
 export type HostMessage =

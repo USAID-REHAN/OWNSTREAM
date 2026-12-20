@@ -10,7 +10,8 @@ describe('parseHostMessage', () => {
     assert.deepEqual(read({ type: 'pong', t: 12.5 }), { type: 'pong', t: 12.5 });
     assert.deepEqual(read({ type: 'shown', what: 'game', freeGb: 1.5 }), { type: 'shown', what: 'game', freeGb: 1.5 });
     assert.deepEqual(read({ type: 'shown', what: 'starting', freeGb: 'little' }), { type: 'shown', what: 'starting' });
-    for (const other of [{ type: 'shown', what: 'cinema' }, { type: 'new' }, null, [], 'text']) assert.equal(read(other), null);
+    // 'desktop' came from host apps before 20 Dec 2026; the website never shows the desktop of a PC.
+    for (const other of [{ type: 'shown', what: 'cinema' }, { type: 'shown', what: 'desktop' }, { type: 'new' }, null, [], 'text']) assert.equal(read(other), null);
     assert.equal(parseHostMessage('{'), null);
   });
 });

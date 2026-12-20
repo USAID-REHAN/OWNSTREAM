@@ -88,7 +88,7 @@ function Headline({ title, children }: { title: string; children: string }) {
 function NextGame() {
   const { data: games } = useGames();
   const { data: sessions } = useSessions();
-  const [starting, setStarting] = useState<Game | 'desktop' | null>(null);
+  const [starting, setStarting] = useState<Game | null>(null);
   const ready = games?.filter((game) => game.launchTarget) ?? [];
   const last = sessions?.find((session) => session.gameId && ready.some((game) => game.id === session.gameId));
   const game = ready.find((one) => one.id === last?.gameId) ?? ready.find((one) => one.isFavorite) ?? ready[0];
@@ -110,9 +110,8 @@ function NextGame() {
             All games
           </Link>
         )}
-        <Button onClick={() => setStarting('desktop')}>Share the desktop</Button>
       </div>
-      {starting && <StartSessionDialog game={starting === 'desktop' ? null : starting} onClose={() => setStarting(null)} />}
+      {starting && <StartSessionDialog game={starting} onClose={() => setStarting(null)} />}
     </>
   );
 }
@@ -156,7 +155,7 @@ function RecentSessions() {
     >
       <ErrorNotice error={error} retry={() => void refetch()} />
       {isPending && <Loading rows={2} />}
-      {sessions?.length === 0 && <p className="text-muted">Play a game or share the desktop, and it will be listed here.</p>}
+      {sessions?.length === 0 && <p className="text-muted">Play a game, and it will be listed here.</p>}
       <ul className="divide-y divide-line">
         {sessions?.slice(0, 4).map((session) => (
           <li key={session.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">

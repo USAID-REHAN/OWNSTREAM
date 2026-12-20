@@ -191,7 +191,7 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
   async request(userId: string, dto: CreateSessionDto, ip: string | null): Promise<SessionView> {
     const device = await this.devices.findOneBy({ id: dto.hostDeviceId, userId, role: 'host' });
     if (!device) throw new NotFoundException('Device not found');
-    const game = dto.gameId ? await this.findLaunchableGame(userId, dto.gameId, device.id) : null;
+    const game = await this.findLaunchableGame(userId, dto.gameId, device.id);
     const profileId = dto.profileId ?? game?.profileId ?? null;
     const profile = profileId ? await this.profiles.findOneBy({ id: profileId, userId }) : null;
     if (dto.profileId && !profile) throw new NotFoundException('Stream profile not found');
@@ -209,9 +209,10 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
     const session = await this.insertIfHostFree({
       userId,
       hostDeviceId: device.id,
-      gameId: game?.id ?? null,
+      gameId: game.id,
       profileId: profile?.id ?? null,
-      engine: dto.engine ?? profile?.engine ?? 'builtin',
+      // Old profiles may still say Pro mode, which was removed: the stream always goes to the browser.
+      engine: 'builtin',
       status: 'requested',
     });
     if (!session) throw new ConflictException('A session is already open on this PC');
@@ -219,7 +220,7 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
     const payload: SessionRequestPayload = {
       sessionId: session.id,
       engine: session.engine,
-      game: game ? { id: game.id, title: game.title, launch: game.launch, launchTarget: game.launchTarget as string } : null,
+      game: { id: game.id, title: game.title, launch: game.launch, launchTarget: game.launchTarget as string },
       profile: profile
         ? { width: profile.width, height: profile.height, frameRate: profile.frameRate, bitrateKbps: profile.bitrateKbps }
         : null,
@@ -230,7 +231,7 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
       await this.finish(session, 'failed', 'server', { note: 'The PC went offline' });
       throw new ConflictException('Your PC is offline');
     }
-    return toSessionView(session, game?.title ?? null);
+    return toSessionView(session, game.title);
   }
 
   /** End the session, or add a note. */

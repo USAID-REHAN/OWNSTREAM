@@ -110,8 +110,11 @@ describe('Ownstream API with two accounts', () => {
     await t.http.get('/api/devices').set(bearer(a)).expect(200).expect((res) => expect(res.body).toHaveLength(1));
 
     // Another account cannot start a session on this PC or with this game.
-    await t.http.post('/api/sessions').set(bearer(b)).send({ hostDeviceId: hostId }).expect(404);
+    await t.http.post('/api/sessions').set(bearer(b)).send({ hostDeviceId: hostId, gameId: records.games.id }).expect(404);
     await t.http.post('/api/sessions').set(bearer(a)).send({ hostDeviceId: hostId, gameId: '00000000-0000-4000-8000-000000000000' }).expect(404);
+    // Ownstream shares only games: a session without a game, which would show the whole desktop, is refused.
+    const desktop = await t.http.post('/api/sessions').set(bearer(a)).send({ hostDeviceId: hostId }).expect(400);
+    expect(desktop.body.message.join(' ')).toMatch(/never the desktop/);
   });
 
   it('lets only the host app on the PC decide which games exist and what they start (T06)', async () => {
@@ -149,13 +152,15 @@ describe('Ownstream API with two accounts', () => {
       .set(bearer(a))
       .send({ ruleType: 'allowed_hours', settings: { start: karachiTime(2), end: karachiTime(3) } })
       .expect(201);
+    const [game] = (await t.http.get('/api/games').set(bearer(a)).expect(200)).body as { id: string }[];
+    const request = { hostDeviceId: hostId, gameId: game.id };
 
-    const refused = await t.http.post('/api/sessions').set(bearer(a)).send({ hostDeviceId: hostId }).expect(403);
+    const refused = await t.http.post('/api/sessions').set(bearer(a)).send(request).expect(403);
     expect(refused.body.message).toMatch(/allowed/i);
 
     // With the rule gone, the request gets as far as the PC, which is not connected in this test.
     await t.http.delete(`/api/access-rules/${rule.body.id}`).set(bearer(a)).expect(204);
-    const offline = await t.http.post('/api/sessions').set(bearer(a)).send({ hostDeviceId: hostId }).expect(409);
+    const offline = await t.http.post('/api/sessions').set(bearer(a)).send(request).expect(409);
     expect(offline.body.message).toBe('Your PC is offline');
     await t.http.get('/api/sessions').set(bearer(a)).expect(200, []);
   });

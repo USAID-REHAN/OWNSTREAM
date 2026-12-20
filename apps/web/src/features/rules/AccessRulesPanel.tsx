@@ -38,7 +38,7 @@ export function AccessRulesPanel() {
 
   return (
     <Panel title="Access rules">
-      <p className="mb-5 text-muted">Checked every time a game or the desktop is opened. They do not affect AI chat.</p>
+      <p className="mb-5 text-muted">Checked every time a game is started. They do not affect AI chat.</p>
       <ErrorNotice error={error} retry={() => void refetch()} />
       {isPending && <Loading rows={4} />}
       {rules && (

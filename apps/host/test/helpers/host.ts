@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { HostController, HostControllerDeps } from '../../src/core/host-controller';
 import type { HostEvent } from '../../src/core/host-state';
 import type { SystemActions } from '../../src/core/launcher';
-import { DEFAULT_PREFERENCES, savePreferences } from '../../src/core/preferences';
 import { SqliteStore } from '../../src/core/store';
 import { MemoryVault } from '../../src/test-vaults';
 import { FakeOllama } from './fake-ollama';
@@ -85,8 +84,6 @@ export async function startHost(
   const workspace = join(folder, 'workspace');
   mkdirSync(workspace);
   const store = new SqliteStore(join(dataDir, 'ownstream.db'));
-  // Most tests open a session without a game, which the app refuses unless the person at the PC allowed it.
-  savePreferences(store, { ...DEFAULT_PREFERENCES, shareDesktop: true });
   prepare?.({ server, ollama, store });
   const vault = new MemoryVault(paired ? server.token : null);
   const system = new RecordingSystem();

@@ -1,9 +1,6 @@
-import { createServer } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AddressInfo } from 'node:net';
 import { scanCodeOf } from '../src/stream/keyboard';
 import { INPUT_SIZE, RemoteInput } from '../src/stream/remote-input';
-import { isSunshineRunning } from '../src/stream/sunshine';
 import { FIRST_CONTACT_MS, ViewerWatch } from '../src/stream/viewer-watch';
 
 const hex = (input: Buffer) => input.toString('hex');
@@ -108,13 +105,3 @@ describe('ViewerWatch (T20)', () => {
   });
 });
 
-describe('isSunshineRunning', () => {
-  it('looks for the port of Sunshine', async () => {
-    const server = createServer().listen(0, '127.0.0.1');
-    await new Promise((resolve) => server.once('listening', resolve));
-    const { port } = server.address() as AddressInfo;
-    expect(await isSunshineRunning(port)).toBe(true);
-    await new Promise((resolve) => server.close(resolve));
-    expect(await isSunshineRunning(port)).toBe(false);
-  });
-});

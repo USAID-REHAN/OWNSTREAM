@@ -1,24 +1,23 @@
-import { SESSION_STATUSES, SessionStatus, STREAM_ENGINES, StreamEngine } from '@ownstream/shared';
+import { SESSION_STATUSES, SessionStatus, StreamEngine, USABLE_ENGINES } from '@ownstream/shared';
 import { Transform, Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
-/** POST /api/sessions: ask a paired PC to start a session, with a saved game or just the desktop. */
+/** POST /api/sessions: ask a paired PC to start one of its saved games. The desktop of a PC is never shared. */
 export class CreateSessionDto {
   @IsUUID()
   hostDeviceId: string;
 
-  @IsOptional()
-  @IsUUID()
-  gameId?: string;
+  @IsUUID('all', { message: 'Choose a game. Ownstream shares only games, never the desktop of the PC' })
+  gameId: string;
 
   /** Defaults to the game's own stream profile. */
   @IsOptional()
   @IsUUID()
   profileId?: string;
 
-  /** Defaults to the profile's engine, then builtin. */
+  /** Only builtin is left. */
   @IsOptional()
-  @IsIn(STREAM_ENGINES)
+  @IsIn(USABLE_ENGINES, { message: 'Pro mode was removed. Only the stream in the browser is left' })
   engine?: StreamEngine;
 }
 

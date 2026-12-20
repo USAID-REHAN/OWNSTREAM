@@ -1,5 +1,5 @@
 import type { App } from 'electron';
-import { BrowserWindow, desktopCapturer, powerSaveBlocker, session as electronSession } from 'electron';
+import { BrowserWindow, powerSaveBlocker, session as electronSession } from 'electron';
 import { join } from 'node:path';
 import { DEFAULT_QUALITY, HostMessage, parseViewerMessage, RealtimeEvent, RtcIcePayload, RtcOfferToHostPayload, SessionRequestPayload } from '@ownstream/shared';
 import type { Desktop } from '../core/desktop';
@@ -9,7 +9,6 @@ import type { RtcSignal, StreamEngine, StreamEngineContext, StreamEngineFactory 
 import { StreamIpc, StreamSample } from './bridge';
 import { GameInput } from './game-input';
 import { RemoteInput, SendInput } from './remote-input';
-import { isSunshineRunning } from './sunshine';
 import { ViewerWatch } from './viewer-watch';
 import { windowsSendInput } from './windows-input';
 
@@ -36,7 +35,7 @@ export interface StreamEngineOptions {
   sendInput?: SendInput;
 }
 
-/** Built in mode: a hidden window sends the picture of the game. Pro mode: Sunshine does it, and this app only starts the game. */
+/** A hidden window sends the picture of the game window, and nothing else of the PC. */
 export const createStreamEngine =
   (options: StreamEngineOptions): StreamEngineFactory =>
   (context) =>
@@ -51,12 +50,8 @@ class HostStreamEngine implements StreamEngine {
   ) {}
 
   async start(request: SessionRequestPayload): Promise<void> {
-    if (request.engine === 'pro') {
-      if (!(await isSunshineRunning())) throw new LaunchError('Sunshine is not running on the PC. Start it there, or choose a profile with the built in engine.');
-      return;
-    }
     this.stream = new BuiltInStream(request.sessionId, this.context, this.options);
-    await this.stream.start(request.profile ?? DEFAULT_QUALITY, request.game === null);
+    await this.stream.start(request.profile ?? DEFAULT_QUALITY);
   }
 
   show(picture: Picture): void {
@@ -76,9 +71,8 @@ class HostStreamEngine implements StreamEngine {
 
 class BuiltInStream {
   private window: BrowserWindow | null = null;
-  private input: RemoteInput | GameInput | null = null;
-  private wholeDesktop = false;
-  /** The window that is captured in a session with a game. */
+  private input: GameInput | null = null;
+  /** The window that is captured. */
   private game: GameWindow | null = null;
   /** One capture at a time, in the order the windows came. */
   private capturing: Promise<void> = Promise.resolve();
@@ -93,21 +87,19 @@ class BuiltInStream {
     private readonly options: StreamEngineOptions,
   ) {}
 
-  async start(quality: typeof DEFAULT_QUALITY, wholeDesktop: boolean): Promise<void> {
-    const remote = new RemoteInput(this.options.sendInput ?? windowsSendInput());
-    this.input = wholeDesktop ? remote : new GameInput(remote, this.options.desktop);
-    this.wholeDesktop = wholeDesktop;
+  async start(quality: typeof DEFAULT_QUALITY): Promise<void> {
+    // Every key and click goes through GameInput, which lets only those for the game window through.
+    this.input = new GameInput(new RemoteInput(this.options.sendInput ?? windowsSendInput()), this.options.desktop);
     const window = (this.window = this.createWindow());
     this.listen(window);
     try {
       await window.loadFile(join(this.options.files, 'stream.html'));
       await this.call(`setQuality(${JSON.stringify(quality)})`);
-      if (wholeDesktop) await this.call('startCapture()');
     } catch (err) {
       this.options.log(`The screen could not be captured: ${textOf(err)}`);
       throw new LaunchError('The screen of the PC could not be captured');
     }
-    this.tell({ type: 'shown', what: wholeDesktop ? 'desktop' : 'starting' });
+    this.tell({ type: 'shown', what: 'starting' });
     this.awake = powerSaveBlocker.start('prevent-display-sleep');
     this.watch = new ViewerWatch((reason) => this.context.endSession(reason));
   }
@@ -116,7 +108,7 @@ class BuiltInStream {
   show({ shown, window, freeGb }: Picture): void {
     const changed = window?.handle !== this.game?.handle;
     this.game = window;
-    if (this.input instanceof GameInput) this.input.use(window);
+    this.input?.use(window);
     this.tell({ type: 'shown', what: shown, ...(freeGb === undefined ? {} : { freeGb }) });
     if (!changed) return;
     this.failures = 0;
@@ -136,7 +128,6 @@ class BuiltInStream {
   private captureFailed(text: string): void {
     if (!this.window) return;
     this.options.log(`The capture stopped: ${text}`);
-    if (this.wholeDesktop) return this.context.endSession('the screen capture stopped');
     this.failures += 1;
     if (this.failures > MAX_FAILURES) return this.context.endSession('the picture of the game could not be captured');
     setTimeout(() => this.game && this.capture(), RETRY_MS);
@@ -176,17 +167,11 @@ class BuiltInStream {
     const session = electronSession.fromPartition(PARTITION);
     session.setDisplayMediaRequestHandler(({ audioRequested }, answer) => {
       const { game } = this;
-      if (!this.wholeDesktop) {
-        if (!game) return answer({});
-        // Chromium reads these names: one window, and the sound of one program with everything it started.
-        const audio = `applicationLoopback:${game.pid}` as 'loopback';
-        return answer({ video: { id: `window:${game.handle}:0`, name: 'game' }, ...(audioRequested ? { audio } : {}) });
-      }
-      desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }).then(
-        // loopback is the sound that this PC plays, not its microphone.
-        ([screen]) => answer(screen ? { video: screen, audio: 'loopback' } : {}),
-        () => answer({}),
-      );
+      // No game window, no picture: the screen of the PC is never offered.
+      if (!game) return answer({});
+      // Chromium reads these names: one window, and the sound of one program with everything it started.
+      const audio = `applicationLoopback:${game.pid}` as 'loopback';
+      answer({ video: { id: `window:${game.handle}:0`, name: 'game' }, ...(audioRequested ? { audio } : {}) });
     });
     session.setPermissionRequestHandler((_contents, permission, answer) => answer(permission === 'display-capture' || permission === 'media'));
     return new BrowserWindow({

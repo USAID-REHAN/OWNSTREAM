@@ -8,6 +8,11 @@ export type AppMode = (typeof APP_MODES)[number];
 
 export const STREAM_ENGINES = ['builtin', 'pro'] as const;
 export type StreamEngine = (typeof STREAM_ENGINES)[number];
+/**
+ * What a new profile or session may use. Pro mode (Sunshine and Moonlight) was removed on 20 Dec 2026, because
+ * Sunshine always sends the whole desktop of the PC. 'pro' stays above only because old rows may still say it.
+ */
+export const USABLE_ENGINES = ['builtin'] as const satisfies readonly StreamEngine[];
 
 export const SESSION_STATUSES = ['requested', 'active', 'ended', 'failed', 'rejected'] as const;
 export type SessionStatus = (typeof SESSION_STATUSES)[number];

@@ -8,7 +8,7 @@ import { Panel } from '@/ui/layout';
 const ALERTS: Record<AlertEvent, { label: string; hint: string }> = {
   host_offline: { label: 'PC goes offline', hint: 'It lost power or internet, or the app was closed' },
   host_online: { label: 'PC comes online', hint: 'Ownstream Host has connected' },
-  new_device_session: { label: 'A session starts', hint: 'Somebody opened a game or the desktop with your account' },
+  new_device_session: { label: 'A session starts', hint: 'Somebody started a game with your account' },
   stream_ended: { label: 'A session ends', hint: 'With the game and how long it was open' },
   ai_task_finished: { label: 'An agent task finishes', hint: 'Done or failed' },
   ai_task_waiting_approval: { label: 'An agent task needs you', hint: 'It wants to write a file or run a script' },

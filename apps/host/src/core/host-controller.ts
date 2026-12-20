@@ -258,7 +258,6 @@ export class HostController {
       desktop: deps.desktop,
       gameFolder: deps.gameFolder ?? (async () => null),
       fitScreen: () => this.preferences.fitScreen,
-      shareDesktop: () => this.preferences.shareDesktop,
       graceMs: timings.sessionGraceMs,
       watchTickMs: timings.watchTickMs,
       idleCheckMs: timings.idleCheckMs,

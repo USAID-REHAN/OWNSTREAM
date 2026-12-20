@@ -69,11 +69,13 @@ describe('game sessions', () => {
     expect(engine.calls).toEqual([`start ${id}`, 'stop']);
   });
 
-  it('shares the desktop when there is no game', async () => {
+  it('never shares the desktop: a session without a game is refused', async () => {
     await start();
-    const id = host.server.requestSession();
-    await becomes(id, 'active');
+    const id = host.server.requestSession({ game: null });
+    await becomes(id, 'rejected');
+    expect(session(id).note).toMatch(/Only games can be played/);
     expect(host.system.launches).toEqual([]);
+    expect(engine.calls).toEqual([]);
   });
 
   it('ends when the website ends it, without reporting that back', async () => {
@@ -306,11 +308,11 @@ describe('game sessions', () => {
     });
   });
 
-  it('shares the desktop only when the person at the PC allowed it', async () => {
-    await start({ prepare: ({ store }) => savePreferences(store, DEFAULT_PREFERENCES) });
-    const id = host.server.requestSession();
+  it('refuses Pro mode, which would show the whole desktop', async () => {
+    await start();
+    const id = host.server.requestSession({ engine: 'pro' });
     await becomes(id, 'rejected');
-    expect(session(id).note).toMatch(/whole desktop is turned off/);
+    expect(session(id).note).toMatch(/Pro mode was removed/);
     expect(engine.calls).toEqual([]);
   });
 

@@ -137,7 +137,9 @@ export class FakeServer {
   requestSession(request: Partial<SessionRequestPayload> = {}): string {
     const sessionId = randomUUID();
     this.sessions.set(sessionId, { status: 'requested', note: null });
-    const full: SessionRequestPayload = { engine: 'builtin', game: null, profile: null, needsApproval: false, idleTimeoutMinutes: null, ...request, sessionId };
+    // A game by default: the host refuses a session without one.
+    const game = { id: randomUUID(), title: 'Mafia', launch: 'steam' as const, launchTarget: 'steam://rungameid/1030840' };
+    const full: SessionRequestPayload = { engine: 'builtin', game, profile: null, needsApproval: false, idleTimeoutMinutes: null, ...request, sessionId };
     this.host?.emit(RealtimeEvent.SessionRequest, full);
     return sessionId;
   }

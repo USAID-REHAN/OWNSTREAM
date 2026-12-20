@@ -85,7 +85,7 @@ function NoteDialog({ session, onClose }: { session: StreamSession; onClose(): v
   const { update } = useResource<StreamSession, { note: string | null }>('sessions');
   const [note, setNote] = useState(session.note ?? '');
   return (
-    <Dialog title={`Note for ${session.gameTitle ?? 'the desktop session'}`} onClose={onClose}>
+    <Dialog title={`Note for ${session.gameTitle ?? 'this session'}`} onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(event) => {

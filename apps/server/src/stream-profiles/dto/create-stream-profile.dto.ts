@@ -1,4 +1,4 @@
-import { STREAM_ENGINES, StreamEngine } from '@ownstream/shared';
+import { StreamEngine, USABLE_ENGINES } from '@ownstream/shared';
 import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 
 /** Limits match the CHECK constraints on the stream_profiles table. */
@@ -32,6 +32,6 @@ export class CreateStreamProfileDto {
   bitrateKbps?: number;
 
   @IsOptional()
-  @IsIn(STREAM_ENGINES)
+  @IsIn(USABLE_ENGINES, { message: 'Pro mode was removed. Only the stream in the browser is left' })
   engine?: StreamEngine;
 }
