@@ -9,9 +9,10 @@ import { ChannelManager } from './channels';
 import { ChatService } from './chat';
 import type { HostConfig } from './config';
 import { ConnectionStatus, ServerConnection } from './connection';
+import type { Desktop } from './desktop';
 import { GameLibrary } from './games/library';
 import type { HostCommand, HostEvent, HostState, ServerStatus } from './host-state';
-import { Launcher, SystemActions } from './launcher';
+import { Game, Launcher, SystemActions } from './launcher';
 import { ModeMachine } from './mode-machine';
 import { OllamaClient } from './ollama';
 import { OllamaService } from './ollama-service';
@@ -39,7 +40,8 @@ export interface HostTimings {
   statusRetryMs?: number;
   agentApprovalTimeoutMs?: number;
   sessionRequestTimeoutMs?: number;
-  minRunMs?: number;
+  sessionGraceMs?: number;
+  watchTickMs?: number;
   idleCheckMs?: number;
   ollamaCheckMs?: number;
 }
@@ -54,6 +56,9 @@ export interface HostControllerDeps {
   system: SystemActions;
   idleSeconds: () => number;
   streamEngine?: StreamEngineFactory;
+  desktop?: Desktop;
+  /** Where a game is installed. Only the real PC knows. */
+  gameFolder?: (game: Game) => Promise<string | null>;
   ollamaIsInstalled?: () => boolean;
   /** The folder rule of the agent. Tests use temporary folders, which the real rule refuses. */
   checkWorkspace?: (folder: string) => string | null;
@@ -128,6 +133,7 @@ export class HostController {
         serverUrl: config.serverUrl,
         // A heartbeat that still says "ai" while the PC is leaving would bring the next queued task here.
         mode: () => (this.leaving ? 'streaming' : this.modes.current),
+        sessionId: () => this.sessions.runningId,
         stats: () => this.readStats(),
         retryDelaysMs: timings.retryDelaysMs,
         heartbeatMs: timings.heartbeatMs,
@@ -249,7 +255,12 @@ export class HostController {
       onChange: changed,
       log,
       requestTimeoutMs: timings.sessionRequestTimeoutMs,
-      minRunMs: timings.minRunMs,
+      desktop: deps.desktop,
+      gameFolder: deps.gameFolder ?? (async () => null),
+      fitScreen: () => this.preferences.fitScreen,
+      shareDesktop: () => this.preferences.shareDesktop,
+      graceMs: timings.sessionGraceMs,
+      watchTickMs: timings.watchTickMs,
       idleCheckMs: timings.idleCheckMs,
     });
 
@@ -435,8 +446,9 @@ export class HostController {
 
   private async forgetAccount(message: string): Promise<void> {
     this.token = null;
-    // Also ends the session and the channels.
+    // Also closes the channels. The session would go on for a while without the server.
     this.connection.stop();
+    void this.sessions.end('this PC was removed from the account');
     await this.deps.vault.clear().catch(() => undefined);
     await atMost(GOODBYE_MS, this.agent.stopAll(message));
     this.outbox.clear();
@@ -459,6 +471,7 @@ export class HostController {
       const removed = this.store.keepOnlyConversations(conversationIds);
       if (removed > 0) this.activity.add(`Deleted the saved messages of ${removed} removed ${removed === 1 ? 'chat' : 'chats'}`);
     }
+    this.sessions.serverBack();
     this.outbox.flush();
     this.connectedWaiters.splice(0).forEach((resolve) => resolve());
     void this.refreshDevice();
@@ -467,14 +480,14 @@ export class HostController {
   }
 
   /**
-   * The server closes the channels and the session of a PC that disconnects, so the PC does the same.
-   * A running agent task goes on: after a server restart its result is still welcome.
+   * The server closes the channels of a PC that disconnects, so the PC does the same. A running game goes on
+   * for a while, and a running agent task too: after a server restart its result is still welcome.
    */
   private onDisconnected(): void {
     this.emit({ event: 'disconnected' });
     if (!this.paused && this.token) this.activity.add('Lost the connection to the server');
     this.channels.dropAll();
-    void this.sessions.end('the connection to the server was lost');
+    this.sessions.serverLost();
     this.changed();
   }
 

@@ -37,6 +37,7 @@ await Promise.all([
   build({ ...node, entryPoints: ['src/main/preload.ts'], outfile: 'dist/preload.js' }),
   build({ ...node, entryPoints: ['src/headless.ts'], outfile: 'dist/headless.js' }),
   build({ ...node, entryPoints: ['src/headless-stream.ts'], outfile: 'dist/headless-stream.js' }),
+  build({ ...node, entryPoints: ['src/headless-game.ts'], outfile: 'dist/headless-game.js' }),
   // The 3D scene makes this file big, so it is minified; the app reads it from the disk.
   build({ ...common, platform: 'browser', format: 'iife', minify: true, entryPoints: ['src/renderer/renderer.ts'], outfile: 'dist/renderer/renderer.js' }),
   // The page loads nothing from the internet, so the font comes with the app.

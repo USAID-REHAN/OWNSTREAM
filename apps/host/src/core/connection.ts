@@ -12,6 +12,8 @@ export type ConnectionStatus = 'stopped' | 'connecting' | 'connected' | 'waiting
 export interface ConnectionOptions {
   serverUrl: string;
   mode: () => AppMode;
+  /** The session that went on while there was no connection. */
+  sessionId: () => string | null;
   stats: () => Promise<SystemStats>;
   retryDelaysMs?: number[];
   connectTimeoutMs?: number;
@@ -132,7 +134,7 @@ export class ServerConnection {
   }
 
   private async sayHello(socket: Socket): Promise<void> {
-    const hello: HostHelloPayload = { token: this.token, mode: this.options.mode() };
+    const hello: HostHelloPayload = { token: this.token, mode: this.options.mode(), sessionId: this.options.sessionId() ?? undefined };
     const ack = await this.emit(socket, RealtimeEvent.HostHello, hello);
     if (this.socket !== socket) return;
     if (!ack.ok) {

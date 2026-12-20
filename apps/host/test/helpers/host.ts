@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { HostController, HostControllerDeps } from '../../src/core/host-controller';
 import type { HostEvent } from '../../src/core/host-state';
 import type { SystemActions } from '../../src/core/launcher';
+import { DEFAULT_PREFERENCES, savePreferences } from '../../src/core/preferences';
 import { SqliteStore } from '../../src/core/store';
 import { MemoryVault } from '../../src/test-vaults';
 import { FakeOllama } from './fake-ollama';
@@ -21,6 +22,9 @@ export async function until(check: () => boolean, what: string, timeoutMs = 30_0
 export function tempFolder(prefix = 'ownstream-host-'): string {
   return realpathSync.native(mkdtempSync(join(tmpdir(), prefix)));
 }
+
+/** The number of every program that is started. */
+export const PROGRAM = 500;
 
 /** Writes down what would have been started. */
 export class RecordingSystem implements SystemActions {
@@ -42,12 +46,12 @@ export class RecordingSystem implements SystemActions {
   async startProgram(file: string, folder: string) {
     if (this.fail) throw new Error('EACCES');
     this.launches.push({ how: 'program', target: file, folder });
-    return { exited: new Promise<number | null>((done) => this.exits.push(done)) };
+    return { pid: PROGRAM, exited: new Promise<number | null>((done) => this.exits.push(done)) };
   }
 
   async runCommand(command: string) {
     this.launches.push({ how: 'command', target: command });
-    return { exited: Promise.resolve(this.fail ? 1 : 0) };
+    return { pid: PROGRAM, exited: Promise.resolve(this.fail ? 1 : 0) };
   }
 
   fileExists(): boolean {
@@ -81,6 +85,8 @@ export async function startHost(
   const workspace = join(folder, 'workspace');
   mkdirSync(workspace);
   const store = new SqliteStore(join(dataDir, 'ownstream.db'));
+  // Most tests open a session without a game, which the app refuses unless the person at the PC allowed it.
+  savePreferences(store, { ...DEFAULT_PREFERENCES, shareDesktop: true });
   prepare?.({ server, ollama, store });
   const vault = new MemoryVault(paired ? server.token : null);
   const system = new RecordingSystem();
@@ -105,7 +111,8 @@ export async function startHost(
       pairingRetryDelaysMs: [20],
       outboxRetryMs: 40,
       statusRetryMs: 40,
-      minRunMs: 60,
+      sessionGraceMs: 100,
+      watchTickMs: 5,
       idleCheckMs: 20,
       ...overrides.timings,
     },

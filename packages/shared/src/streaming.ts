@@ -11,7 +11,7 @@ export const MOVES_CHANNEL = 'moves';
 /** The browser sends a ping this often. */
 export const PING_EVERY_MS = 1_000;
 /** The PC ends the session when it has heard nothing from the browser for this long. */
-export const LOST_VIEWER_MS = 15_000;
+export const LOST_VIEWER_MS = 60_000;
 
 export interface StreamQuality {
   width: number;
@@ -44,10 +44,37 @@ export type InputMessage =
 
 export type ViewerMessage = InputMessage | ({ type: 'quality' } & StreamQuality) | { type: 'ping'; t: number };
 
-export type HostMessage = { type: 'pong'; t: number };
+/**
+ * What the PC sends at this moment. "starting": the game has no window yet, so there is no picture.
+ * "hidden": the window of the game is minimised. Only a session without a game ever shows the desktop.
+ */
+export const SHOWN = ['starting', 'game', 'hidden', 'desktop'] as const;
+export type Shown = (typeof SHOWN)[number];
+
+export type HostMessage =
+  | { type: 'pong'; t: number }
+  /** Sent when the control channel opens and after every change. freeGb is set only when the PC is short of memory. */
+  | { type: 'shown'; what: Shown; freeGb?: number };
 
 const MAX_MESSAGE_LENGTH = 200;
 const isInt = (value: unknown, min: number, max: number): value is number => Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+/** Checks one message from a PC. A newer PC may send more than this website knows. */
+export function parseHostMessage(text: unknown): HostMessage | null {
+  if (typeof text !== 'string' || text.length > MAX_MESSAGE_LENGTH) return null;
+  let message: Record<string, unknown>;
+  try {
+    message = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  if (typeof message !== 'object' || message === null) return null;
+  const { type, t, what, freeGb } = message;
+  if (type === 'pong' && typeof t === 'number') return { type, t };
+  const known = SHOWN.find((one) => one === what);
+  if (type !== 'shown' || !known) return null;
+  return { type, what: known, ...(typeof freeGb === 'number' && freeGb >= 0 ? { freeGb } : {}) };
+}
 
 /** Checks one message from a browser. Anything unexpected gives null and is ignored. */
 export function parseViewerMessage(text: unknown): ViewerMessage | null {

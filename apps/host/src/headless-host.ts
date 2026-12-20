@@ -3,11 +3,13 @@ import { hostname, version as osVersion } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { loadConfig } from './core/config';
+import { folderOfGame } from './core/games/game-finder';
 import { HostController } from './core/host-controller';
 import { parseCommand } from './core/host-state';
 import { nodeSystemActions, SystemActions } from './core/launcher';
 import { StatsReader } from './core/stats';
 import { SqliteStore } from './core/store';
+import type { Desktop } from './core/desktop';
 import type { StreamEngineFactory } from './core/stream-engine';
 import { MemoryVault, PlainFileVault } from './test-vaults';
 
@@ -36,11 +38,11 @@ const recorder: SystemActions = {
   },
   startProgram: async (file, folder) => {
     print({ event: 'launch', how: 'program', target: file, folder });
-    return { exited: new Promise(() => undefined) };
+    return { pid: null, exited: new Promise(() => undefined) };
   },
   runCommand: async (command) => {
     print({ event: 'launch', how: 'command', target: command });
-    return { exited: Promise.resolve(0) };
+    return { pid: null, exited: Promise.resolve(0) };
   },
   fileExists: nodeSystemActions.fileExists,
 };
@@ -63,7 +65,15 @@ function started(file: string, args: string[]): Promise<void> {
   });
 }
 
-async function main(streamEngine?: StreamEngineFactory): Promise<void> {
+/** What the streaming test puts in, because it runs in Electron and on Windows. */
+export interface HeadlessParts {
+  streamEngine?: StreamEngineFactory;
+  desktop?: Desktop;
+  /** Starts a stand-in for the game of the library. */
+  startProgram?: SystemActions['startProgram'];
+}
+
+async function main({ streamEngine, desktop, startProgram }: HeadlessParts): Promise<void> {
   const dataDir = process.env.OWNSTREAM_DATA_DIR?.trim();
   if (!dataDir) throw new Error('Set OWNSTREAM_DATA_DIR to an empty folder for this test run');
   const config = loadConfig(process.env, { packaged: false, dataDir });
@@ -79,9 +89,11 @@ async function main(streamEngine?: StreamEngineFactory): Promise<void> {
     store,
     vault,
     stats: new StatsReader(),
-    system: process.env.OWNSTREAM_FAKE_LAUNCH === '1' ? recorder : real,
+    system: { ...(process.env.OWNSTREAM_FAKE_LAUNCH === '1' ? recorder : real), ...(startProgram ? { startProgram } : {}) },
     idleSeconds: () => idleSeconds,
     streamEngine,
+    desktop,
+    gameFolder: async (game) => folderOfGame(game, { steam: null, epicManifests: null }),
     onEvent: print,
   });
 
@@ -152,8 +164,8 @@ function summary(controller: HostController) {
   };
 }
 
-export function runHeadless(streamEngine?: StreamEngineFactory): void {
-  main(streamEngine).catch((err: Error) => {
+export function runHeadless(parts: HeadlessParts = {}): void {
+  main(parts).catch((err: Error) => {
     print({ event: 'fatal', message: err.message });
     process.exit(1);
   });

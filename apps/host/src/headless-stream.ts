@@ -1,26 +1,30 @@
-import { app, BrowserWindow } from 'electron';
+import { app } from 'electron';
 import { join } from 'node:path';
+import { nodeSystemActions } from './core/launcher';
 import { print, runHeadless } from './headless-host';
-import { createStreamEngine } from './stream/stream-engine';
+import { createStreamEngine, useFastCapture } from './stream/stream-engine';
+import { windowsDesktop } from './stream/windows-desktop';
 
-// For the streaming test. Needs Electron: npx electron dist/headless-stream.js
-// Remote input is printed and not carried out, so the mouse of the person at this PC stays where it is.
+// For the streaming test. Needs Electron and Windows: npx electron dist/headless-stream.js
+// Every game of the library is replaced by a small window that moves (headless-game.ts). It is found, brought to the
+// front and captured like a real game. Remote input is printed and not carried out.
 app.on('window-all-closed', () => undefined);
+useFastCapture(app);
 void app.whenReady().then(() => {
-  showMovement();
-  runHeadless(
-    createStreamEngine({
+  const desktop = windowsDesktop();
+  runHeadless({
+    desktop,
+    startProgram: async (file, folder) => {
+      print({ event: 'launch', how: 'program', target: file, folder });
+      const game = await nodeSystemActions.startProgram(process.execPath, __dirname, [join(__dirname, 'headless-game.js')]);
+      print({ event: 'game', pid: game.pid });
+      return game;
+    },
+    streamEngine: createStreamEngine({
       files: join(__dirname, 'stream'),
       log: (text) => print({ event: 'stream_log', text }),
+      desktop,
       sendInput: (inputs, count) => print({ event: 'input', count, bytes: inputs.toString('hex') }),
     }),
-  );
+  });
 });
-
-/** Windows gives a new picture only when something on the screen changes. */
-function showMovement(): void {
-  const window = new BrowserWindow({ width: 360, height: 240, x: 40, y: 40, show: false, frame: false, alwaysOnTop: true, focusable: false, skipTaskbar: true });
-  const page = `<style>body{margin:0;background:#10141f;overflow:hidden}i{position:absolute;width:90px;height:90px;border-radius:50%;background:#2dd4bf;animation:m 1.3s linear infinite alternate}@keyframes m{from{transform:translate(0,0)}to{transform:translate(270px,150px)}}</style><i></i>`;
-  void window.loadURL(`data:text/html,${encodeURIComponent(page)}`);
-  window.once('ready-to-show', () => window.showInactive());
-}

@@ -90,6 +90,8 @@ export interface HostHelloPayload {
   /** The device token the host received when it was paired. */
   token: string;
   mode: AppMode;
+  /** The session that still runs on this PC after a short break of the connection. */
+  sessionId?: string;
 }
 
 export interface ViewerHelloPayload {
@@ -166,12 +168,19 @@ export interface SessionRejectPayload {
   reason?: string;
 }
 
-/** Either side: the session closed. The host adds its averages when it has them. */
+/** Either side: the session closed. The host adds its averages when it has them, and why it closed. */
 export interface SessionEndPayload {
   sessionId: string;
   avgFps?: number;
   avgLatencyMs?: number;
+  reason?: string;
 }
+
+/**
+ * A session goes on without the server for this long: the picture travels straight between the browser and
+ * the PC, so a short break of the connection must not end a game.
+ */
+export const SESSION_GRACE_MS = 60_000;
 
 /**
  * Built in streaming (bonus). The server relays these between the browser tab and the host of an active session.

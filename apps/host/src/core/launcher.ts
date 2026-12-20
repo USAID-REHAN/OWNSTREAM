@@ -7,6 +7,7 @@ import { win32 } from 'node:path';
 export type Game = NonNullable<SessionRequestPayload['game']>;
 
 export interface StartedProgram {
+  pid: number | null;
   /** Resolves with the exit code when the program ends. */
   exited: Promise<number | null>;
 }
@@ -21,7 +22,7 @@ export interface SystemActions {
   /** Opens a shortcut. Returns an error text, or an empty string. */
   openPath(path: string): Promise<string>;
   /** Starts a program that keeps running when this app closes. Throws when it cannot be started. */
-  startProgram(file: string, folder: string): Promise<StartedProgram>;
+  startProgram(file: string, folder: string, args?: string[]): Promise<StartedProgram>;
   /** Runs a command line the user saved, through cmd. */
   runCommand(command: string): Promise<StartedProgram>;
   fileExists(path: string): boolean;
@@ -54,8 +55,8 @@ export class Launcher {
   }
 
   /**
-   * Starts the game. Returns the program when it was started directly, so the session can end with it;
-   * Steam and Epic start the game themselves, so for those it is null.
+   * Starts the game. Returns the program when the app started one itself; Steam and Epic start the game
+   * themselves, so for those it is null.
    */
   async launch(game: Game): Promise<StartedProgram | null> {
     const problem = this.check(game);
@@ -91,7 +92,7 @@ export class Launcher {
     }
   }
 
-  private async runCommand(command: string): Promise<null> {
+  private async runCommand(command: string): Promise<StartedProgram> {
     let started: StartedProgram;
     try {
       started = await this.system.runCommand(command);
@@ -100,8 +101,7 @@ export class Launcher {
     }
     const code = await Promise.race([started.exited, new Promise<undefined>((r) => setTimeout(r, COMMAND_CHECK_MS))]);
     if (code) throw new LaunchError(`The command ended with an error (code ${code})`);
-    // A command often only starts something else, so its end says nothing about the game.
-    return null;
+    return started;
   }
 }
 
@@ -111,7 +111,7 @@ function isEpicLink(target: string): boolean {
 
 /** The parts that work without Electron. The Electron app and the headless shell add the other two. */
 export const nodeSystemActions: Pick<SystemActions, 'startProgram' | 'runCommand' | 'fileExists'> = {
-  startProgram: (file, folder) => start(file, [], { cwd: folder }),
+  startProgram: (file, folder, args = []) => start(file, args, { cwd: folder }),
   // The command line is the user's own, so it goes to cmd exactly as it was saved.
   runCommand: (command) =>
     start(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `"${command}"`], {
@@ -133,7 +133,7 @@ function start(
     child.once('error', reject);
     child.once('spawn', () => {
       child.unref();
-      resolve({ exited });
+      resolve({ pid: child.pid ?? null, exited });
     });
   });
 }

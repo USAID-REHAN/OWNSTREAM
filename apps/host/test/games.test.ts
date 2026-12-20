@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { imageType } from '../src/core/games/covers';
-import { epicGame, findGames, gameFromFile, GamePlaces, parseRegistry, steamGame } from '../src/core/games/game-finder';
+import { epicGame, findGames, folderOfGame, gameFromFile, GamePlaces, parseRegistry, steamGame } from '../src/core/games/game-finder';
 import { cleanTitle, titleOfProgram } from '../src/core/games/game-title';
 import { parseCommand } from '../src/core/host-state';
 import { startHost, tempFolder, TestHost, until } from './helpers/host';
@@ -92,6 +92,45 @@ describe('titles', () => {
   it('looks past the folders that only hold the program', () => {
     expect(titleOfProgram('D:\\Games\\Days Gone\\Binaries\\Win64\\BendGame.exe')).toBe('Days Gone');
     expect(titleOfProgram('D:\\MafiaDefinitiveEdition.exe')).toBe('Mafia Definitive Edition');
+  });
+});
+
+describe('the folder of a game', () => {
+  let folder: string;
+  beforeEach(() => void (folder = tempFolder()));
+  afterEach(() => rmSync(folder, { recursive: true, force: true }));
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), text);
+  };
+
+  it('comes from Steam, also in a second library', async () => {
+    const escape = (path: string) => path.replaceAll('\\', '\\\\');
+    write('steam/steamapps/libraryfolders.vdf', `"path"  "${escape(join(folder, 'second'))}"`);
+    write('second/steamapps/appmanifest_1259420.acf', '"appid" "1259420"\n"name" "Days Gone"\n"installdir" "Days Gone"');
+    const places = { steam: join(folder, 'steam'), epicManifests: null };
+    const at = (id: number) => folderOfGame({ launch: 'steam', launchTarget: `steam://rungameid/${id}` }, places);
+    expect((await at(1259420))?.endsWith(join('second', 'steamapps', 'common', 'Days Gone'))).toBe(true);
+    expect(await at(50130)).toBeNull();
+  });
+
+  it('comes from Epic Games', async () => {
+    const item = { DisplayName: 'Fortnite', AppName: 'Fortnite', CatalogNamespace: 'fn', CatalogItemId: 'abc', InstallLocation: 'D:/Epic/Fortnite' };
+    write('manifests/one.item', JSON.stringify({ ...item, DisplayName: 'Other', AppName: 'Other', CatalogItemId: 'x', InstallLocation: 'D:/Epic/Other' }));
+    write('manifests/two.item', JSON.stringify(item));
+    const places = { steam: null, epicManifests: join(folder, 'manifests') };
+    for (const path of ['fn%3Aabc%3AFortnite', 'Fortnite']) {
+      const launchTarget = `com.epicgames.launcher://apps/${path}?action=launch&silent=true`;
+      expect(await folderOfGame({ launch: 'epic', launchTarget }, places)).toBe('D:\\Epic\\Fortnite');
+    }
+  });
+
+  it('is the folder of a program, also inside a command', async () => {
+    const none = { steam: null, epicManifests: null };
+    expect(await folderOfGame({ launch: 'exe', launchTarget: EXE }, none)).toBe('D:\\Games\\Mafia');
+    expect(await folderOfGame({ launch: 'command', launchTarget: `start "" "${EXE}" -skip` }, none)).toBe('D:\\Games\\Mafia');
+    expect(await folderOfGame({ launch: 'command', launchTarget: 'start notepad' }, none)).toBeNull();
+    expect(await folderOfGame({ launch: 'epic', launchTarget: 'C:\\Users\\me\\Fortnite.lnk' }, none)).toBeNull();
   });
 });
 

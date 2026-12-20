@@ -1,7 +1,9 @@
-import { RealtimeAck, RealtimeEvent, SessionEndPayload, SessionRejectPayload, SessionRequestPayload } from '@ownstream/shared';
+import { DEFAULT_QUALITY, RealtimeAck, RealtimeEvent, SESSION_GRACE_MS, SessionEndPayload, SessionRejectPayload, SessionRequestPayload } from '@ownstream/shared';
 import type { ApprovalDesk } from './approvals';
 import { NO_ANSWER, NOT_CONNECTED } from './connection';
-import { LaunchError, Launcher, StartedProgram } from './launcher';
+import type { Desktop } from './desktop';
+import { GameWatch } from './game-watch';
+import { Game, LaunchError, Launcher } from './launcher';
 import type { Outbox } from './outbox';
 import { parseSessionId, parseSessionRequest } from './payloads';
 import type { HostStore } from './store';
@@ -9,11 +11,11 @@ import type { RtcSignal, StreamEngine } from './stream-engine';
 
 /** The server gives up on a request after two minutes, so both questions together have to fit into that time. */
 export const REQUEST_TIMEOUT_MS = 115_000;
-/** A program that ends sooner than this was probably only a launcher that started the real game. */
-const MIN_RUN_MS = 60_000;
 const IDLE_CHECK_MS = 10_000;
 /** The server refuses a longer reason. */
 const MAX_REASON = 200;
+/** A big game needs about this much. */
+const LITTLE_MEMORY_GB = 6;
 
 export interface SessionView {
   sessionId: string;
@@ -30,6 +32,7 @@ interface OpenSession {
   /** Aborted when the session is closed, also while the person at the PC is still being asked. */
   closed: AbortController;
   idleTimer: NodeJS.Timeout | null;
+  watch: GameWatch | null;
 }
 
 export interface SessionManagerDeps {
@@ -45,13 +48,22 @@ export interface SessionManagerDeps {
   idleSeconds: () => number;
   /** The person at the PC wants to be asked about every session. */
   askAlways: () => boolean;
+  /** The windows of this PC. Missing in tests, and then a session never shows or ends with a game. */
+  desktop?: Desktop;
+  /** The folder a game is installed in, or null. */
+  gameFolder: (game: Game) => Promise<string | null>;
+  /** The screen takes the size of the stream while somebody plays, and the game fills it. */
+  fitScreen: () => boolean;
+  /** The website may open the whole desktop. */
+  shareDesktop: () => boolean;
   /** Minutes without a key press after which this PC ends a session by itself, or null. */
   idleLimit: () => number | null;
   onStatus: (sessionId: string, status: 'asking' | 'starting' | 'active' | 'ended' | 'rejected', reason?: string) => void;
   onChange: () => void;
   log: (text: string) => void;
   requestTimeoutMs?: number;
-  minRunMs?: number;
+  graceMs?: number;
+  watchTickMs?: number;
   idleCheckMs?: number;
 }
 
@@ -61,6 +73,7 @@ export interface SessionManagerDeps {
  */
 export class SessionManager {
   private current: OpenSession | null = null;
+  private graceTimer: NodeJS.Timeout | null = null;
 
   constructor(private readonly deps: SessionManagerDeps) {}
 
@@ -87,13 +100,12 @@ export class SessionManager {
     const refusal = this.deps.refusal() ?? (this.current ? 'Another session is already open on the PC' : null);
     if (refusal) return this.reject(request.sessionId, refusal);
 
-    const session: OpenSession = { request, status: 'asking', startedAt: null, closed: new AbortController(), idleTimer: null };
+    const session: OpenSession = { request, status: 'asking', startedAt: null, closed: new AbortController(), idleTimer: null, watch: null };
     this.current = session;
     this.deps.log(`Session requested: ${titleOf(request)}`);
     this.deps.onChange();
     try {
-      const program = await this.open(session);
-      if (program) void this.endWithProgram(session, program);
+      await this.open(session);
     } catch (err) {
       // Closed in the meantime: whoever closed it has already cleaned up.
       if (session.closed.signal.aborted) return;
@@ -120,22 +132,41 @@ export class SessionManager {
     return this.close(reason, true);
   }
 
+  /** The session a game still runs in, for the server to recognise it after a break. */
+  get runningId(): string | null {
+    return this.current?.status === 'active' ? this.current.request.sessionId : null;
+  }
+
+  /** The picture goes straight to the browser, so a running game can do without the server for a while. */
+  serverLost(): void {
+    const reason = 'the connection to the server was lost';
+    if (!this.runningId) return void this.end(reason);
+    this.graceTimer ??= setTimeout(() => void this.end(reason), this.deps.graceMs ?? SESSION_GRACE_MS);
+  }
+
+  serverBack(): void {
+    if (this.graceTimer) clearTimeout(this.graceTimer);
+    this.graceTimer = null;
+  }
+
   /** Asks, checks and starts. Throws when the session cannot be opened. */
-  private async open(session: OpenSession): Promise<StartedProgram | null> {
+  private async open(session: OpenSession): Promise<void> {
     const { request, closed } = session;
     const { game, sessionId } = request;
+    if (!game && !this.deps.shareDesktop()) throw new Refused('Sharing the whole desktop is turned off on the PC. Somebody has to allow it there, in the settings of Ownstream Host');
     const problem = game && this.deps.launcher.check(game);
     if (problem) throw new Refused(problem);
+    const folder = game ? await this.deps.gameFolder(game).catch(() => null) : null;
+    closed.signal.throwIfAborted();
     await this.askPermission(session);
 
     session.status = 'starting';
     this.deps.onStatus(sessionId, 'starting');
     this.deps.onChange();
-    let program: StartedProgram | null = null;
     try {
       await this.deps.engine.start(request);
       closed.signal.throwIfAborted();
-      program = game ? await this.deps.launcher.launch(game) : null;
+      if (game) await this.play(session, game, folder);
       closed.signal.throwIfAborted();
 
       const ack = await this.deps.send(RealtimeEvent.SessionApprove, { sessionId });
@@ -152,7 +183,34 @@ export class SessionManager {
     this.deps.log(`Session started: ${titleOf(request)}`);
     this.deps.onStatus(sessionId, 'active');
     this.deps.onChange();
-    return program;
+  }
+
+  /** Starts the game and follows its window. In Pro mode Sunshine sends the picture, so the screen stays as it is. */
+  private async play(session: OpenSession, game: Game, folder: string | null): Promise<void> {
+    const { desktop, engine } = this.deps;
+    const { request, closed } = session;
+    const builtin = request.engine === 'builtin';
+    if (desktop) {
+      if (builtin && folder === null && game.launch !== 'command') {
+        throw new LaunchError(`The folder of this game was not found, so the PC cannot show only the game. Check that ${game.launch === 'steam' ? 'Steam' : 'Epic Games'} has installed it`);
+      }
+      const free = desktop.freeMemoryGb();
+      if (free < LITTLE_MEMORY_GB) this.deps.log(`Only ${free.toFixed(1)} GB of memory is free. Windows may close the game. Close other programs before playing`);
+      const fit = builtin && this.deps.fitScreen();
+      if (fit) desktop.useSize(sizeFor(request.profile ?? DEFAULT_QUALITY));
+      session.watch = new GameWatch(desktop, {
+        fill: fit,
+        tickMs: this.deps.watchTickMs,
+        onPicture: (picture) => engine.show(picture),
+        onClosed: (reason) => void this.end(reason),
+      });
+    }
+    const program = await this.deps.launcher.launch(game);
+    closed.signal.throwIfAborted();
+    session.watch?.follow({ root: program?.pid ?? null, folder });
+    void program?.exited.then((code) => {
+      if (code && this.current === session) this.deps.log(`The program of ${game.title} ended with error 0x${(code >>> 0).toString(16).toUpperCase()}`);
+    });
   }
 
   /** The server did not accept the approval: the request was withdrawn, or the connection broke just now. */
@@ -205,13 +263,18 @@ export class SessionManager {
     // While it is still starting, open() stops the engine itself.
     const averages = status === 'active' ? await this.stopEngine() : {};
     if (!report) return;
-    const payload: SessionEndPayload = { sessionId, ...averages };
+    const payload: SessionEndPayload = { sessionId, ...averages, reason: sentence(reason) };
     await this.deps.outbox.post(RealtimeEvent.SessionEnd, payload);
   }
 
   private forget(session: OpenSession): void {
     if (session.idleTimer) clearInterval(session.idleTimer);
     if (this.current === session) this.current = null;
+    this.serverBack();
+    if (session.watch) {
+      session.watch.stop();
+      this.deps.desktop?.restoreSize();
+    }
     session.closed.abort();
     this.deps.onChange();
   }
@@ -243,19 +306,15 @@ export class SessionManager {
       if (idleMs >= minutes * 60_000) void this.close(`nobody used it for ${minutes} minutes`, true);
     }, this.deps.idleCheckMs ?? IDLE_CHECK_MS);
   }
-
-  private async endWithProgram(session: OpenSession, program: StartedProgram): Promise<void> {
-    const startedAt = Date.now();
-    await program.exited;
-    const ranLongEnough = Date.now() - startedAt >= (this.deps.minRunMs ?? MIN_RUN_MS);
-    if (ranLongEnough && this.current === session) await this.close('the game was closed', true);
-  }
 }
 
 /** The session was refused here. The message is shown on the website. */
 class Refused extends Error {}
 
 const inRange = (value: number | undefined, max: number): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max;
+/** A small stream looks best when the PC draws Full HD and the picture is made smaller afterwards. */
+const sizeFor = ({ width, height }: { width: number; height: number }) => ({ width: Math.max(width, DEFAULT_QUALITY.width), height: Math.max(height, DEFAULT_QUALITY.height) });
+const sentence = (text: string) => (text[0].toUpperCase() + text.slice(1)).slice(0, MAX_REASON);
 const titleOf = (request: SessionRequestPayload) => request.game?.title ?? 'the desktop of this PC';
 
 export function duration(ms: number): string {

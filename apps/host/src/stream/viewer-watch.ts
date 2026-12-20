@@ -1,7 +1,7 @@
 import { LOST_VIEWER_MS } from '@ownstream/shared';
 
-/** The browser needs some time to open the page and connect. */
-export const FIRST_CONTACT_MS = 60_000;
+/** The browser tries three times for 20 seconds. Then somebody has to read the message and press its button. */
+export const FIRST_CONTACT_MS = 180_000;
 
 /**
  * The safety rule of section 10.3: when the browser is gone, the PC must not keep sending its screen and

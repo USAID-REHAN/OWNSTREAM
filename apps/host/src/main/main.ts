@@ -4,14 +4,15 @@ import { hostname, version as osVersion } from 'node:os';
 import { join } from 'node:path';
 import { HostConfig, loadConfig, PRODUCTION_SERVER_URL } from '../core/config';
 import { CoverCache } from '../core/games/covers';
-import { findGames, gameFromFile, placesOnThisPc } from '../core/games/game-finder';
+import { findGames, folderOfGame, gameFromFile, placesOnThisPc } from '../core/games/game-finder';
 import { HostController } from '../core/host-controller';
 import type { HostCommand, HostState } from '../core/host-state';
 import { nodeSystemActions, SystemActions } from '../core/launcher';
 import { StatsReader } from '../core/stats';
 import { SqliteStore } from '../core/store';
 import { atMost } from '../core/wait';
-import { createStreamEngine } from '../stream/stream-engine';
+import { createStreamEngine, useFastCapture } from '../stream/stream-engine';
+import { windowsDesktop } from '../stream/windows-desktop';
 import { SafeStorageVault } from './safe-storage-vault';
 import { HostTray } from './tray';
 import { HostWindow } from './window';
@@ -47,6 +48,7 @@ function readConfig(): HostConfig {
 
 async function run(config: HostConfig): Promise<void> {
   const store = new SqliteStore(join(config.dataDir, 'ownstream.db'));
+  const desktop = windowsDesktop();
   let stopping = false;
 
   const controller = new HostController({
@@ -58,7 +60,9 @@ async function run(config: HostConfig): Promise<void> {
     stats: new StatsReader(),
     system: systemActions,
     idleSeconds: () => powerMonitor.getSystemIdleTime(),
-    streamEngine: createStreamEngine({ files: join(__dirname, 'stream'), log: (text) => console.log(text) }),
+    streamEngine: createStreamEngine({ files: join(__dirname, 'stream'), log: (text) => console.log(text), desktop }),
+    desktop,
+    gameFolder: async (game) => folderOfGame(game, await placesOnThisPc([])),
     onChange: (state) => {
       if (stopping) return;
       window.update();
@@ -199,6 +203,7 @@ process.on('uncaughtException', logError);
 // Tests give every copy of the app its own folder; the lock below is per folder.
 if (process.env.OWNSTREAM_DATA_DIR) app.setPath('userData', process.env.OWNSTREAM_DATA_DIR);
 app.setAppUserModelId(APP_ID);
+useFastCapture(app);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();

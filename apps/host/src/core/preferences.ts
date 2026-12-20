@@ -28,6 +28,10 @@ export interface Preferences {
   preloadModel: boolean;
   /** The website may give the agent tasks on this PC. */
   agent: boolean;
+  /** The screen gets the size of the stream while somebody plays, and the game fills it. */
+  fitScreen: boolean;
+  /** The website may open the whole desktop, not only games. */
+  shareDesktop: boolean;
   /** More folders to look for games in, next to the usual places. */
   gameFolders: string[];
 }
@@ -45,6 +49,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   model: null,
   preloadModel: true,
   agent: true,
+  fitScreen: true,
+  shareDesktop: false,
   gameFolders: [],
 };
 
@@ -70,6 +76,8 @@ const CHECKS: { [K in keyof Preferences]: (value: unknown) => boolean } = {
   model: (value) => value === null || (typeof value === 'string' && MODEL_NAME.test(value)),
   preloadModel: isBoolean,
   agent: isBoolean,
+  fitScreen: isBoolean,
+  shareDesktop: isBoolean,
   gameFolders: (value) => Array.isArray(value) && value.length <= MAX_GAME_FOLDERS && value.every(isFolder),
 };
 

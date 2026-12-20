@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { parseViewerMessage } from '../src/streaming';
+import { parseHostMessage, parseViewerMessage } from '../src/streaming';
 
 const parse = (message: unknown) => parseViewerMessage(JSON.stringify(message));
+
+describe('parseHostMessage', () => {
+  it('reads what the PC shows, and ignores what it does not know', () => {
+    const read = (message: unknown) => parseHostMessage(JSON.stringify(message));
+    assert.deepEqual(read({ type: 'pong', t: 12.5 }), { type: 'pong', t: 12.5 });
+    assert.deepEqual(read({ type: 'shown', what: 'game', freeGb: 1.5 }), { type: 'shown', what: 'game', freeGb: 1.5 });
+    assert.deepEqual(read({ type: 'shown', what: 'starting', freeGb: 'little' }), { type: 'shown', what: 'starting' });
+    for (const other of [{ type: 'shown', what: 'cinema' }, { type: 'new' }, null, [], 'text']) assert.equal(read(other), null);
+    assert.equal(parseHostMessage('{'), null);
+  });
+});
 
 describe('parseViewerMessage', () => {
   it('accepts every kind of message and drops unknown fields', () => {

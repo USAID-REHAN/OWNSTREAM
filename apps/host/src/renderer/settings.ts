@@ -54,7 +54,8 @@ function build(): void {
   );
   section(
     'Reaching this PC',
-    toggle('Ask me before every session', 'Nobody can play or see the desktop until you accept at this PC.', 'askEverySession'),
+    toggle('Ask me before every session', 'Nobody can play until you accept at this PC.', 'askEverySession'),
+    toggle('Allow sharing the whole desktop', 'Then your website can open everything on this PC. When this is off, it can only open games.', 'shareDesktop'),
     idle(),
     toggle('Keep this PC awake', 'Windows does not go to sleep while the website can reach it.', 'keepAwake'),
     toggle('Notifications', 'Windows tells you when a question is waiting for you.', 'notifications'),
@@ -63,7 +64,12 @@ function build(): void {
     element: row('Approved scripts', 'An agent task can only run scripts from this folder.', button('Open folder', 'btn btn-quiet btn-small', () => shell({ action: 'open_scripts' }))),
     update: () => undefined,
   });
-  section('Games', folders(), programs());
+  section(
+    'Games',
+    toggle('Fit the screen while playing', 'The screen changes to Full HD and the game fills it, so the stream is smooth. Your own size comes back when the session ends.', 'fitScreen'),
+    folders(),
+    programs(),
+  );
   section('This PC', ...account());
 
   const ai = toggle('Load the model after a game', 'The first answer comes sooner. It uses memory of the graphics card.', 'preloadModel');

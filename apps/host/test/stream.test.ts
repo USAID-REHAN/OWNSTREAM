@@ -81,19 +81,19 @@ describe('ViewerWatch (T20)', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  it('gives the browser time to connect, then ends the session after 15 silent seconds', () => {
+  it('gives the browser time to connect, then ends the session after a silent minute', () => {
     const lost = vi.fn();
     const watch = new ViewerWatch(lost);
     vi.advanceTimersByTime(FIRST_CONTACT_MS - 1);
     watch.heard();
-    for (let second = 0; second < 120; second++) {
+    for (let second = 0; second < 240; second++) {
       vi.advanceTimersByTime(1_000);
       watch.heard();
     }
-    vi.advanceTimersByTime(14_999);
+    vi.advanceTimersByTime(59_999);
     expect(lost).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
-    expect(lost).toHaveBeenCalledExactlyOnceWith('the browser was gone for 15 seconds');
+    expect(lost).toHaveBeenCalledExactlyOnceWith('the browser was gone for 60 seconds');
     watch.heard();
     vi.advanceTimersByTime(60_000);
     expect(lost).toHaveBeenCalledOnce();

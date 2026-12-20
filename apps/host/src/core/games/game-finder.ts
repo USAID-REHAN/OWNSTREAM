@@ -50,14 +50,17 @@ export async function findGames(places: GamePlaces): Promise<FoundGame[]> {
     .slice(0, MAX_GAMES);
 }
 
-async function inSteam(steam: string | null): Promise<FoundGame[]> {
-  if (!steam) return [];
+/** The steamapps folders of every Steam library on this PC. */
+async function steamLibraries(steam: string): Promise<string[]> {
   const listed = await readFile(join(steam, 'steamapps', 'libraryfolders.vdf'), 'utf8').catch(() => '');
   const libraries = [steam, ...valuesIn(listed, 'path')].map((folder) => win32.normalize(folder).replace(/\\$/, ''));
-  const unique = [...new Map(libraries.map((folder) => [folder.toLowerCase(), folder])).values()];
+  return [...new Map(libraries.map((folder) => [folder.toLowerCase(), join(folder, 'steamapps')])).values()];
+}
+
+async function inSteam(steam: string | null): Promise<FoundGame[]> {
+  if (!steam) return [];
   const found = await Promise.all(
-    unique.map(async (library) => {
-      const apps = join(library, 'steamapps');
+    (await steamLibraries(steam)).map(async (apps) => {
       const files = (await names(apps)).filter((name) => /^appmanifest_\d+\.acf$/.test(name));
       return Promise.all(files.map((name) => readFile(join(apps, name), 'utf8').then(steamGame, () => null)));
     }),
@@ -100,6 +103,36 @@ export function epicGame(text: string): FoundGame | null {
   if (!parts.every((part) => /^[A-Za-z0-9._-]+$/.test(part))) return null;
   const link = `com.epicgames.launcher://apps/${parts.join('%3A')}?action=launch&silent=true`;
   return { title: title.slice(0, 100), launch: 'epic', launchTarget: link, from: 'Installed with Epic Games' };
+}
+
+/**
+ * The folder a game is installed in. With it the app knows which programs belong to a game that Steam or Epic
+ * started. Null when it cannot be told.
+ */
+export async function folderOfGame({ launch, launchTarget: target }: Pick<FoundGame, 'launch' | 'launchTarget'>, places: Pick<GamePlaces, 'steam' | 'epicManifests'>): Promise<string | null> {
+  if (launch === 'steam') {
+    const id = /\d+$/.exec(target)?.[0];
+    if (!places.steam || !id) return null;
+    for (const apps of await steamLibraries(places.steam)) {
+      const [folder] = valuesIn(await readFile(join(apps, `appmanifest_${id}.acf`), 'utf8').catch(() => ''), 'installdir');
+      if (folder) return join(apps, 'common', folder);
+    }
+    return null;
+  }
+  const app = /^com\.epicgames\.launcher:\/\/apps\/([^?]+)/i.exec(target)?.[1];
+  if (launch === 'epic' && app) {
+    if (!places.epicManifests) return null;
+    const wanted = app.split(/%3A/i).at(-1);
+    for (const name of (await names(places.epicManifests)).filter((file) => file.toLowerCase().endsWith('.item'))) {
+      const text = await readFile(join(places.epicManifests, name), 'utf8').catch(() => '');
+      if (epicGame(text)?.launchTarget.split('?')[0].split('%3A').at(-1)?.split('/').at(-1) !== wanted) continue;
+      const { InstallLocation: folder } = JSON.parse(text) as { InstallLocation?: unknown };
+      return typeof folder === 'string' ? win32.normalize(folder) : null;
+    }
+    return null;
+  }
+  const program = launch === 'command' ? /"([A-Za-z]:\\[^"]+\.exe)"/i.exec(target)?.[1] : target;
+  return program && /\.exe$/i.test(program) ? win32.dirname(program) : null;
 }
 
 async function inGog(games: GamePlaces['gog']): Promise<FoundGame[]> {
