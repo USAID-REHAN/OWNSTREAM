@@ -6,7 +6,8 @@ const WHEEL_STEP = 120;
 
 /**
  * Sends the keyboard and the mouse to the PC while the mouse is locked to the video (Pointer Lock).
- * The user clicks the video to start and presses Esc to stop; the browser itself guarantees the second part.
+ * The user clicks the video to start. Ctrl, Alt and Shift together stop it, and Esc does too unless the browser is
+ * in full screen, where the game gets that key.
  */
 export class InputCapture {
   private readonly abort = new AbortController();
@@ -27,6 +28,10 @@ export class InputCapture {
       document.addEventListener(
         name,
         (event) => {
+          if (this.active && event.ctrlKey && event.altKey && event.shiftKey) {
+            event.preventDefault();
+            return this.stop();
+          }
           if (!BROWSER_KEYS.has(event.code) && event.code) this.take(event, { type: 'key', code: event.code, down: name === 'keydown' });
         },
         { signal, capture: true },

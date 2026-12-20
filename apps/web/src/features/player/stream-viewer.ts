@@ -1,14 +1,15 @@
 import {
   CONTROL_CHANNEL,
   DEFAULT_QUALITY,
-  HostMessage,
   IceServers,
   InputMessage,
   MOVES_CHANNEL,
+  parseHostMessage,
   PING_EVERY_MS,
   RealtimeEvent,
   RtcDescriptionPayload,
   RtcIcePayload,
+  Shown,
   StreamQuality,
   ViewerMessage,
 } from '@ownstream/shared';
@@ -27,13 +28,17 @@ export interface StreamState {
   delayMs: number | null;
   /** The two computers could not reach each other directly, so a relay server carries the encrypted video. */
   relayed: boolean;
+  /** What the PC sends. Null until it said so. */
+  shown: Shown | null;
+  /** Set when the PC is short of memory. */
+  freeGb: number | null;
 }
 
 const CONNECT_TIMEOUT_MS = 20_000;
 /** A short break in the network often repairs itself. */
 const REPAIR_MS = 4_000;
 const MAX_ATTEMPTS = 3;
-const NOTHING_YET = { stream: null, hasSound: false, fps: null, mbps: null, delayMs: null, relayed: false };
+const NOTHING_YET = { stream: null, hasSound: false, fps: null, mbps: null, delayMs: null, relayed: false, shown: null, freeGb: null };
 
 /**
  * The browser's end of a built in stream. Asks the PC for video and sound over WebRTC and sends input
@@ -75,6 +80,11 @@ export class StreamViewer {
 
   sendInput(message: InputMessage): void {
     this.send(message.type === 'mouse_move' ? this.moves : this.control, message);
+  }
+
+  /** Any input makes the PC bring the game to the front again. This one does nothing else. */
+  bringBack(): void {
+    this.sendInput({ type: 'wheel', dy: 0 });
   }
 
   /** Asks for another picture size, frame rate or bitrate while the stream runs. Null is the automatic quality. */
@@ -127,8 +137,9 @@ export class StreamViewer {
       this.sendQuality();
     };
     this.control.onmessage = ({ data }) => {
-      const message = JSON.parse(String(data)) as HostMessage;
-      if (message.type === 'pong') this.patch({ delayMs: Math.round(performance.now() - message.t) });
+      const message = parseHostMessage(data);
+      if (message?.type === 'pong') this.patch({ delayMs: Math.round(performance.now() - message.t) });
+      if (message?.type === 'shown') this.patch({ shown: message.what, freeGb: message.freeGb ?? null });
     };
 
     const stream = new MediaStream();

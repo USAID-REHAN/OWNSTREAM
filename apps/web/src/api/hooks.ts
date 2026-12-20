@@ -39,8 +39,13 @@ export const useAgentTasks = () => useList<AgentTask[]>('agent-tasks');
 export const useAlertRules = () => useList<AlertRule[]>('alert-rules');
 export const useAccessRules = () => useList<AccessRule[]>('access-rules');
 
+/** The server says when a session starts. That message can come while the page is still loading, so a waiting page also asks. */
 export const useSession = (id: string) =>
-  useQuery({ queryKey: ['sessions', id], queryFn: () => api<StreamSession>(`/sessions/${id}`) });
+  useQuery({
+    queryKey: ['sessions', id],
+    queryFn: () => api<StreamSession>(`/sessions/${id}`),
+    refetchInterval: ({ state }) => (state.data?.status === 'requested' ? 2_000 : false),
+  });
 
 /** One call that changes something, then reloads the lists it affects. */
 export function useSave<Input = void, Output = unknown>(save: (input: Input) => Promise<Output>, ...affects: Resource[]) {

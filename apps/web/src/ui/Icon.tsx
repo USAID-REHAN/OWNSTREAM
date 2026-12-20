@@ -21,6 +21,8 @@ const PATHS = {
   warning: 'M12 4l9 16H3zM12 10v4M12 17h.01',
   more: 'M6 12h.01M12 12h.01M18 12h.01',
   expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  shrink: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
+  wide: 'M3 7h18v10H3z',
   sound: 'M4 10v4h3l5 4V6L7 10zM16 9a4 4 0 0 1 0 6',
   muted: 'M4 10v4h3l5 4V6L7 10zM16 10l4 4M20 10l-4 4',
 } as const;

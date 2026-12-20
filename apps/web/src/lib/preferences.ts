@@ -13,6 +13,12 @@ export interface Preferences {
   /** The quality profile for a game that has none of its own. Null: automatic. */
   streamProfileId: string | null;
   streamSound: boolean;
+  /** 0 to 100. */
+  streamVolume: number;
+  /** Frame rate, delay and speed on top of the picture. */
+  streamStats: boolean;
+  /** The player takes the whole width of the window. */
+  streamWide: boolean;
   notifyAgent: boolean;
 }
 
@@ -24,6 +30,9 @@ export const DEFAULT_PREFERENCES: Preferences = {
   enterSends: true,
   streamProfileId: null,
   streamSound: true,
+  streamVolume: 100,
+  streamStats: false,
+  streamWide: false,
   notifyAgent: false,
 };
 
@@ -50,6 +59,9 @@ export function parsePreferences(text: string | null): Preferences {
     enterSends: bool(saved.enterSends, d.enterSends),
     streamProfileId: textOrNull(saved.streamProfileId),
     streamSound: bool(saved.streamSound, d.streamSound),
+    streamVolume: typeof saved.streamVolume === 'number' && saved.streamVolume >= 0 && saved.streamVolume <= 100 ? saved.streamVolume : d.streamVolume,
+    streamStats: bool(saved.streamStats, d.streamStats),
+    streamWide: bool(saved.streamWide, d.streamWide),
     notifyAgent: bool(saved.notifyAgent, d.notifyAgent),
   };
 }

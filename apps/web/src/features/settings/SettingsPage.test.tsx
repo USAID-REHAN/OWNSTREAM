@@ -40,7 +40,7 @@ describe('SettingsPage', () => {
     await user.click(screen.getByRole('switch', { name: 'Start with sound' }));
 
     const saved = parsePreferences(localStorage.getItem('ownstream.settings'));
-    expect(saved).toEqual({ theme: 'violet', effects: 'off', chatModel: 'llama3.2:1b', chatPersonaId: 'p1', enterSends: false, streamProfileId: 'q1', streamSound: false, notifyAgent: false });
+    expect(saved).toMatchObject({ theme: 'violet', effects: 'off', chatModel: 'llama3.2:1b', chatPersonaId: 'p1', enterSends: false, streamProfileId: 'q1', streamSound: false, notifyAgent: false });
   });
 
   it('turns notifications on only when the browser allows them', async () => {

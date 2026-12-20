@@ -107,10 +107,52 @@ describe('PlayerPage', () => {
     expect(pc.sent.at(-1)).toMatchObject({ event: RealtimeEvent.RtcIce, payload: { sessionId: 's1', candidate: { candidate: 'candidate:1' } } });
 
     act(() => connection.become('connected'));
+    await user.click(screen.getByRole('button', { name: 'Quality and readings' }));
+    await user.click(screen.getByLabelText('Show frame rate and delay'));
     expect(screen.getByText('Encrypted, straight from your PC')).toBeInTheDocument();
-    await screen.findByRole('option', { name: /720p 60/ });
-    await user.selectOptions(screen.getByLabelText('Quality'), 'p1');
+    await user.click(await screen.findByLabelText(/720p 60/));
     expect(connection.channels.control.sent.at(-1)).toEqual({ type: 'quality', width: 1280, height: 720, frameRate: 60, bitrateKbps: 8000 });
+  });
+
+  it('opens the player by itself when the message that the session started was missed', async () => {
+    let loads = 0;
+    await openPlayer(() => ({ ...SESSION, status: loads++ ? 'active' : 'requested' }));
+    expect(screen.getByText(/^Waiting for Home gaming PC/)).toBeInTheDocument();
+    expect(await screen.findByLabelText('Live picture of Days Gone', undefined, { timeout: 3_000 })).toBeInTheDocument();
+  });
+
+  it('shows nothing of the PC until the game has a window, and only then lets you play', async () => {
+    const user = userEvent.setup();
+    const { pc } = await openPlayer();
+    await waitFor(() => expect(offers(pc)).toHaveLength(1));
+    const [connection] = FakeConnection.all;
+    const { control } = connection.channels;
+    const says = (message: object) => act(() => control.onmessage?.({ data: JSON.stringify(message) }));
+    act(() => connection.become('connected'));
+
+    says({ type: 'shown', what: 'starting', freeGb: 2.5 });
+    expect(screen.getByText('Starting Days Gone')).toBeInTheDocument();
+    expect(screen.getByText(/only about 2.5 GB of memory left/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Click to play' })).toBeNull();
+    expect(screen.getByLabelText('Live picture of Days Gone')).toHaveClass('opacity-0');
+
+    says({ type: 'shown', what: 'game' });
+    expect(screen.getByRole('button', { name: 'Click to play' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Live picture of Days Gone')).not.toHaveClass('opacity-0');
+    expect(screen.queryByText(/GB of memory left/)).toBeNull();
+
+    says({ type: 'shown', what: 'hidden' });
+    await user.click(screen.getByRole('button', { name: 'Bring it back' }));
+    expect(control.sent.at(-1)).toEqual({ type: 'wheel', dy: 0 });
+  });
+
+  it('keeps the size and the volume for the next game', async () => {
+    const user = userEvent.setup();
+    await openPlayer();
+    await user.click(screen.getByRole('button', { name: 'Wide (T)' }));
+    expect(screen.getByRole('button', { name: 'Normal size (T)' })).toBeInTheDocument();
+    await user.keyboard('t');
+    expect(screen.getByRole('button', { name: 'Wide (T)' })).toBeInTheDocument();
   });
 
   it('starts a new connection when the old one fails, and stops trying at some point', async () => {
@@ -165,6 +207,11 @@ describe('InputCapture', () => {
       { type: 'mouse_button', button: 2, down: true },
       { type: 'wheel', dy: 120 },
     ]);
+
+    document.exitPointerLock = vi.fn();
+    fireEvent.keyDown(target, { code: 'ShiftLeft', ctrlKey: true, altKey: true, shiftKey: true });
+    expect(document.exitPointerLock).toHaveBeenCalledOnce();
+    expect(sent).toHaveLength(3);
 
     locked = null;
     fireEvent(document, new Event('pointerlockchange'));

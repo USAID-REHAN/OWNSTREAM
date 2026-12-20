@@ -54,7 +54,11 @@ export function StartSessionDialog({ game, onClose }: { game: Game | null; onClo
               </option>
             ))}
           </Select>
-          <p className="text-sm text-muted">During a session, anyone signed in to your account can see and control this PC. Keep your password to yourself.</p>
+          <p className="text-sm text-muted">
+            {game
+              ? 'The website shows and controls only the game, not the rest of the PC. Close other big programs on the PC first, so the game has enough memory.'
+              : 'This opens everything on the PC, so it has to be allowed in the settings of Ownstream Host on that PC first. Anyone signed in to your account can then control it.'}
+          </p>
           <ErrorNotice error={start.error} />
           <div className="flex justify-end gap-2">
             <Button onClick={onClose}>Cancel</Button>
