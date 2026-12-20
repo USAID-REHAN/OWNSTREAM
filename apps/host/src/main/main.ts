@@ -11,6 +11,7 @@ import { nodeSystemActions, SystemActions } from '../core/launcher';
 import { StatsReader } from '../core/stats';
 import { SqliteStore } from '../core/store';
 import { atMost } from '../core/wait';
+import { ollamaOnThisPc } from '../core/ollama-program';
 import { createStreamEngine, useFastCapture } from '../stream/stream-engine';
 import { windowsDesktop } from '../stream/windows-desktop';
 import { SafeStorageVault } from './safe-storage-vault';
@@ -63,6 +64,7 @@ async function run(config: HostConfig): Promise<void> {
     streamEngine: createStreamEngine({ files: join(__dirname, 'stream'), log: (text) => console.log(text), desktop }),
     desktop,
     gameFolder: async (game) => folderOfGame(game, await placesOnThisPc([])),
+    ollamaProgram: ollamaOnThisPc(),
     onChange: (state) => {
       if (stopping) return;
       window.update();

@@ -15,6 +15,7 @@ import type { HostCommand, HostEvent, HostState, ServerStatus } from './host-sta
 import { Game, Launcher, SystemActions } from './launcher';
 import { ModeMachine } from './mode-machine';
 import { OllamaClient } from './ollama';
+import { findOllama, OllamaProgram } from './ollama-program';
 import { OllamaService } from './ollama-service';
 import { Outbox } from './outbox';
 import { PairingFlow } from './pairing';
@@ -59,7 +60,10 @@ export interface HostControllerDeps {
   desktop?: Desktop;
   /** Where a game is installed. Only the real PC knows. */
   gameFolder?: (game: Game) => Promise<string | null>;
+  /** Tests only: whether Ollama counts as installed. Without ollamaProgram the app never starts Ollama itself. */
   ollamaIsInstalled?: () => boolean;
+  /** Finds and starts Ollama on the real PC. */
+  ollamaProgram?: OllamaProgram;
   /** The folder rule of the agent. Tests use temporary folders, which the real rule refuses. */
   checkWorkspace?: (folder: string) => string | null;
   onChange?: (state: HostState) => void;
@@ -180,7 +184,8 @@ export class HostController {
         },
         log,
       },
-      deps.ollamaIsInstalled,
+      deps.ollamaProgram ?? { find: () => ((deps.ollamaIsInstalled ?? (() => findOllama() !== null))() ? 'ollama' : null) },
+      config.ollamaUrl,
     );
     this.approvals = new ApprovalDesk({
       onChange: changed,
@@ -282,7 +287,8 @@ export class HostController {
     } catch {
       this.activity.add('The approved_scripts folder could not be created');
     }
-    void this.ollama.refresh();
+    // AI mode needs Ollama: it is started here when it is installed but not running.
+    void this.ollama.want(this.modes.is('ai'));
     this.ollamaTimer = setInterval(() => void this.ollama.refresh(), this.deps.timings?.ollamaCheckMs ?? 15_000);
 
     let notice: string | null = null;
@@ -561,6 +567,7 @@ export class HostController {
     await atMost(GOODBYE_MS, Promise.all(stopped));
     this.channels.dropAll();
     await this.ollama.unloadAll();
+    await this.ollama.want(false);
   }
 
   private async announceMode(mode: AppMode, changed: boolean): Promise<void> {
@@ -571,7 +578,9 @@ export class HostController {
     await this.connection.send(RealtimeEvent.ModeChanged, { mode });
     this.outbox.release();
     if (changed) this.prefer({ lastMode: mode });
-    if (changed && mode === 'ai' && this.preferences.preloadModel) void this.ollama.preload();
+    if (mode === 'ai') {
+      void this.ollama.want(true).then(() => (changed && this.preferences.preloadModel ? this.ollama.preload() : undefined));
+    }
   }
 
   // ---- Pause --------------------------------------------------------------------------------------
