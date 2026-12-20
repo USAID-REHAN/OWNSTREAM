@@ -92,3 +92,13 @@ One entry per working day: what was done, which Jira cards, and which commits.
 - New player on the website with the controls on top of the picture (SCRUM-101).
 - Tests: 30 shared, 240 server, 15 integration, 69 website, 237 host app, 15 system and 8 stream tests pass. Guides updated (SCRUM-94). A long test with a real game is still open (SCRUM-103).
 - Jira cards: SCRUM-51, 82, 94, 99, 100, 101, 103
+
+## Sun 20 Dec 2026
+
+- The installed host app 0.2.1 did not have the work of 17 December yet, so it still acted like a remote desktop. That work is now committed, and the rest of the remote desktop is gone: sharing the whole desktop and Pro mode (Sunshine and Moonlight) were removed from the website, the server and the host app. A session always starts one game (SCRUM-97, SCRUM-99).
+- A game can be added only once, and every game in the host app has a remove button. The duplicate on the live site came from a game that stayed behind "for any PC" after pairing again (SCRUM-82).
+- Mafia: Definitive Edition starts in full screen without a frame, from its own settings file; the old file is kept as a backup (SCRUM-82).
+- AI mode starts Ollama by itself and Play mode ends it again, so nobody has to start it on the gaming PC (SCRUM-79).
+- The five backend terms the course asks for: own JWT code (Supabase ES256 and a 15-minute host JWT with HS256), a Bloom filter in front of the revocation list, Redis for the shared state of several server copies and the rate limits, nginx load balancing with two copies in Docker, and the endpoints in Swagger UI and `docs/API_ENDPOINTS.md`.
+- Tried with Docker: requests alternate between the copies, one copy can stop, the rate limit counts for both, a removed PC is refused on the other copy at once, and the server keeps working while Redis is down (that test found a 10-second wait, now fixed).
+- Tests: 30 shared, 274 server, 16 integration, 69 website, 245 host app and 15 system tests pass. Guides, demo script and test results updated (SCRUM-93, SCRUM-94).

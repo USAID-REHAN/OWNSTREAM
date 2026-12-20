@@ -35,7 +35,20 @@ browser (apps/web)  <--- encrypted chat, WebRTC video --->  home PC (apps/host +
 ```
 
 The server knows who owns what and passes messages on. Chat text, file contents and agent logs travel encrypted
-between the browser and the PC, and are saved only on the PC.
+between the browser and the PC, and are saved only on the PC. A game session shows only the window of one game, never
+the desktop of the PC.
+
+### Backend: JWT, Redis, Bloom filter, load balancing, endpoints
+
+| Term | In Ownstream |
+|---|---|
+| **JWT** | The website's Supabase tokens (ES256) are checked by the server with Supabase's public keys. The host app swaps its pairing token for its own JWT of 15 minutes (HS256) at `POST /api/host/token`. Own code on `node:crypto` in `apps/server/src/auth/jwt.ts` |
+| **Bloom filter** | Removed PCs and deleted accounts go on a revocation list; a Bloom filter answers "surely not revoked" without a lookup (`apps/server/src/cluster/bloom-filter.ts`) |
+| **Redis** | Shared state of the server copies: live copies, connected PCs, chat channels, stream pairs, revoked tokens, rate limits, and the Socket.IO Redis adapter (`apps/server/src/cluster`). Optional: without `REDIS_URL` the server is one copy |
+| **Load balancing** | nginx with least connections in front of two copies of the server (`deploy/nginx/nginx.conf`, `docker-compose.yml`). The header `X-Served-By` names the copy |
+| **Endpoints** | Swagger UI at `/api/docs`, OpenAPI at `/api/docs-json`, and the generated list in `docs/API_ENDPOINTS.md` |
+
+More in `docs/CHANGES_AND_DECISIONS.md` (20 Dec 2026).
 
 ## Run the server locally
 
@@ -80,7 +93,8 @@ npm run dev:host
 
 ### With Docker
 
-With Docker Desktop installed, this starts a local Postgres (with the Neon schema), the server and the website
+With Docker Desktop installed, this starts a local Postgres (with the Neon schema), Redis, two copies of the server behind
+an nginx load balancer (http://localhost:3000, API docs at http://localhost:3000/api/docs) and the website
 (http://localhost:4173) together:
 
 ```bash
@@ -111,28 +125,33 @@ so one image works for every environment.
 | `TELEGRAM_BOT_TOKEN` | no | Bot token from BotFather. Without it, Telegram linking and alerts are off |
 | `TELEGRAM_WEBHOOK_SECRET` | with Telegram | Random string; Telegram must send it with every webhook call |
 | `STUN_URLS`, `TURN_URL`, `TURN_USERNAME`, `TURN_CREDENTIAL` | no | WebRTC help servers for the bonus streaming module |
+| `JWT_SECRET` | no | Key for the host app's JWTs (at least 32 characters). Without it, a key is derived from `DEVICE_TOKEN_PEPPER` |
+| `REDIS_URL` | no | Redis for several copies of the server. Without it, one copy keeps everything in memory |
+| `INSTANCE_ID` | no | Name of this copy in logs, `X-Served-By` and `/api/health` |
 
 ## API endpoints
 
+The full, generated list is in `docs/API_ENDPOINTS.md` and at `/api/docs` on the running server.
 All routes start with `/api`. Every route needs `Authorization: Bearer <Supabase access token>` unless the table says otherwise.
 Another user's record always answers 404. Ready-made requests are in `docs/postman` (see its README).
 
 | Module | Method and path | What it does |
 |---|---|---|
-| Health | `GET /health` | Server and database check (no login) |
+| Health | `GET /health`, `GET /health/ready` | Database, Redis, which copy answered, JWT and revocation counters; `ready` answers 503 until the database is up (no login) |
 | F1 Profile | `GET /me`, `PATCH /me` | Read or change the display name and avatar |
 | F1 Profile | `DELETE /me` | Delete the account and all its data |
 | F2 Host app | `POST /host/pairing-code` | Host gets a six digit code and a pairing secret (no login) |
 | F2 Host app | `GET /host/pairing-status/:code` | Host checks the code with `X-Pairing-Secret`; gets its device token once (no login) |
-| F2 Host app | `GET /host/device` | Host checks its saved token (`Authorization: Device <token>`); also says whose account it is |
-| F2 Host app | `DELETE /host/device` | Host unpairs itself (device token) |
+| F2 Host app | `POST /host/token` | Host swaps its device token (`Authorization: Device <token>`) for a JWT of 15 minutes |
+| F2 Host app | `GET /host/device` | Host checks its login (`Authorization: Bearer <device JWT>`, or the device token); also says whose account it is |
+| F2 Host app | `DELETE /host/device` | Host unpairs itself; its token and JWTs stop working at once |
 | F2 Devices | `POST /devices/pair` | User types the code shown on the host |
 | F2 Devices | `GET /devices`, `PATCH /devices/:id`, `DELETE /devices/:id` | List, rename, unpair (unpairing revokes the token at once) |
 | F3 Host app | `GET /host/games/search?q=` | Search RAWG through the server, with covers from Steam (device token) |
 | F3 Host app | `POST`, `GET /host/games`, `PATCH`, `DELETE /host/games/:id` | The host app adds, lists, changes and removes the games of its PC (device token) |
 | F3 Games | `GET /games`, `PATCH /games/:id` | The library on the website; `GET` filters by `q`, `favorite`, `genre`, `hostDeviceId`. Only favourite, notes and stream profile can be changed |
 | F4 Stream profiles | `POST`, `GET /stream-profiles`, `PATCH`, `DELETE /stream-profiles/:id` | Resolution, frame rate and bitrate presets |
-| F5 Sessions | `POST /sessions` | Ask the PC for a session: ownership, access rules, then the PC approves and launches the game |
+| F5 Sessions | `POST /sessions` | Ask the PC for a session with `gameId` (required; the desktop is never shared): ownership, access rules, then the PC approves and launches the game |
 | F5 Sessions | `GET /sessions`, `GET /sessions/:id` | History, filters `status`, `hostDeviceId`, `limit` |
 | F5 Sessions | `PATCH /sessions/:id` | `{ "action": "end" }` ends it; `{ "note": "..." }` adds a note |
 | F5 Sessions | `GET /sessions/:id/ice-servers` | STUN and TURN servers for the stream of an active session |

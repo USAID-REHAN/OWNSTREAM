@@ -1,16 +1,16 @@
 # Test results
 
-Last full run: 17 December 2026.
+Last full run: 20 December 2026.
 
 ## Automated tests
 
 | What | Command | Tests | Result |
 |---|---|---|---|
 | Shared package: encryption, message contract, launch targets, stream messages | `npm test -w packages/shared` | 30 | pass |
-| Server, unit tests | `npm test -w apps/server` | 240 | pass |
-| Server, integration tests with a real Postgres | `npm run test:e2e` | 15 | pass |
+| Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits | `npm test -w apps/server` | 274 | pass |
+| Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation | `npm run test:e2e` | 16 | pass |
 | Website: pages, settings and encrypted connection | `npm test -w apps/web` | 69 | pass |
-| Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input | `npm test -w apps/host` | 237 | pass |
+| Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input | `npm test -w apps/host` | 245 | pass |
 | Whole system in a real browser | `npm run test:system` | 15 | pass |
 | Built in stream on the gaming laptop: a stand-in game in a real window, with its sound, and WebRTC | `npm run test:stream` | 8 | pass, also with `FULL_SCREEN=1` |
 
@@ -65,6 +65,24 @@ picture is captured instead of the screen. A real game uses the graphics card it
 | Picture again after a page reload | About 2.5 seconds, with the loading of the page |
 | A key that is held down | Released at once when the mouse is free again |
 
+## Load balancing and Redis, with Docker
+
+Two copies of the server (`server1`, `server2`) behind nginx, with Redis, from `docker-compose.yml`. Tried on
+20 December 2026.
+
+| Check | Result |
+|---|---|
+| 8 requests one after the other, then 40 at the same time | 4 and 4, then 20 and 20 between server1 and server2 (header `X-Served-By`) |
+| `server2` stopped, 8 requests | all 8 answered by server1, none failed |
+| 12 pairing codes asked for in a row, the limit is 5 a minute | 5 accepted, 7 refused (429), from both copies alike: the count is in Redis |
+| A JWT of a PC on both copies, then the PC removes itself on server1 | 200 on both; right after, 401 on server2 |
+| A PC connects over WebSocket through nginx (to server1), then is removed on server2 | server1 closes its socket within a second, and its entry in Redis is gone |
+| Redis stopped | both copies answer in 10 to 50 ms, `/api/health` says `"redis":"down"`, `/api/health/ready` 503, pairing still works; back by itself when Redis starts |
+| Swagger UI at `/api/docs` | opens in the browser, 54 endpoints |
+
+The first Redis test failed: every request waited more than 10 seconds while Redis was stopped. It was fixed (see
+below) and tried again.
+
 ## Security checks
 
 - Full Git history, all builds, all working files and both Docker images were searched for the real secret values and for
@@ -77,6 +95,10 @@ picture is captured instead of the screen. A real game uses the graphics card it
 
 | Problem | Found by |
 |---|---|
+| While Redis was stopped, every request waited more than 10 seconds for it | Stopping Redis under two copies |
+| nginx sent every request to server1, because each of its worker processes counted the connections alone | Load balancer test with Docker |
+| `JWT_SECRET=` with nothing after it, as in `.env.example`, would have stopped the server from starting | Server unit test |
+| The same game could be added a second time after unpairing and pairing again, as a game "for any PC" | Data of the live site, then a server unit test |
 | The player page could wait forever when the session started while the page was still loading | Repeated runs of the stream test |
 | When the server forgot an encrypted channel, opening a new one cancelled the question that was being sent | Website test |
 | A persona that was chosen right before a question was not used for it | System test |

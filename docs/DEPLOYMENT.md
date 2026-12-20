@@ -33,6 +33,26 @@ deploys them. Nothing on the home PC has to be reachable from the internet.
 In the service `ownstream-server`, open **Environment** and set `PUBLIC_WEB_URL` to the address of the website, without a
 slash at the end. Save; the server restarts by itself. Without this step the browser blocks every call (CORS).
 
+## 2b. Redis and the JWT key of the server (version 0.3.0)
+
+The server works without these two, as one copy. With them the live server uses the same Redis code as the two copies in
+`docker-compose.yml`.
+
+1. In the Render dashboard choose **New**, then **Key Value**. Name it `ownstream-redis`, choose the same region as
+   `ownstream-server`, the instance type **Free**, and the maxmemory policy **noeviction**. Create it.
+2. Open it and copy the **Internal Key Value URL** (it starts with `redis://`). Only services of the same account and
+   region can use it, so it never leaves Render.
+3. In `ownstream-server`, **Environment**, add:
+
+   | Key | Value |
+   |---|---|
+   | `REDIS_URL` | the internal URL from step 2 |
+   | `JWT_SECRET` | a long random value, at least 32 characters (Render can make one with **Generate**) |
+
+4. Save. After the restart, `https://ownstream-server.onrender.com/api/health` says `"redis":"up"`.
+
+`render.yaml` describes the same: a blueprint creates the Key Value and fills in `REDIS_URL` by itself.
+
 ## 3. Allow the website in Supabase
 
 In Supabase open **Authentication**, **URL Configuration**:
@@ -57,16 +77,29 @@ so Windows shows "Windows protected your PC". Choose **More info**, then **Run a
 
 ## 5. Check the deployment
 
-1. `https://ownstream-server.onrender.com/api/health` answers `{"status":"ok","db":"up"}`. The first call can take a minute,
+1. `https://ownstream-server.onrender.com/api/health` answers `{"status":"ok","db":"up",...}`, with `"redis":"up"` after
+   step 2b (or `null` without it). The first call can take a minute,
    because free services sleep.
 2. Open the website, create an account, and confirm the email.
 3. Start Ownstream Host on the PC, type its code on the Devices page, and ask a question in AI chat.
+
+## Two copies behind a load balancer, on this PC
+
+```powershell
+docker compose up -d --build redis server1 server2 lb
+```
+
+This starts Postgres, Redis, two copies of the server and nginx in front of them on http://localhost:3000 (set
+`$env:LB_PORT=3080` first when port 3000 is taken). Each answer names the copy in the header `X-Served-By`. The API docs
+are at http://localhost:3000/api/docs. `docs/API_ENDPOINTS.md` is made again from them with
+`node apps/server/scripts/api-endpoints.mjs http://localhost:3000/api/docs-json`.
 
 ## If something does not work
 
 | What you see | What to check |
 |---|---|
 | "The Ownstream server could not be reached" on every page | `PUBLIC_WEB_URL` on the server must be exactly the address in the browser |
+| `/api/health` says `"redis":"down"` | The Key Value is in another region, or `REDIS_URL` is the external URL. The server keeps working as one copy meanwhile |
 | Login fails for every account | Free Supabase projects are paused after a week without use. Open the project in the Supabase dashboard and press **Restore project** |
 | The link in an email opens the wrong address | Step 3, Site URL and Redirect URLs |
 | A new setting has no effect | Render restarts a service after **Save**; reload the page afterwards |

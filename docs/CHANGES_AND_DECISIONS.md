@@ -229,3 +229,64 @@ The first session with a real game showed three problems: the browser controlled
 **Player**
 
 - The player shows only the picture, as on a video site. The controls lie on top of it and go away while nobody moves the mouse.
+
+## Games only, Ollama by itself, and the five backend terms (20 Dec 2026)
+
+Testing the installed host app 0.2.1 showed that it still behaved like a remote desktop: it did not have the work of
+17 December yet. The same game could be added twice, there was no quick way to remove one, and Mafia started in a small
+window. The course also asks for five terms: JWT, load balancing, Redis, Bloom filter and endpoints.
+
+**Only games, never the desktop**
+
+- Sharing the whole desktop is gone, not only switched off. The website has no button for it, the server refuses a session
+  without a game (400, "Ownstream shares only games, never the desktop of the PC"), and the host app refuses one too.
+- Pro mode (Sunshine and Moonlight) is gone, because Moonlight always shows the whole screen. Old stream profiles and
+  sessions that say `pro` are played in the browser. The value stays in the database so old rows still read.
+- Decision: one rule in three places (website, server, PC). Each of them alone would be enough today, but the PC must not
+  trust the server, and the server must not trust the website.
+
+**Games**
+
+- A game can be added once. The server compares the launch target (ignoring case) and the game of the search (RAWG ID)
+  with the games of the PC and with the games saved for "any PC", which is where the duplicate came from: a game stayed
+  behind with no PC after unpairing and pairing again. The host app checks the launch target before it asks the server.
+- Every cover in the library of the host app has a remove button (X) in its corner, with a question before it removes.
+- Mafia: Definitive Edition keeps its screen settings in `Documents\My Games\Mafia Definitive Edition\Saves\videoconfig.cfg`.
+  Its format is not documented, so it was found by trying: the 3rd and 4th numbers are the size and the 5th is full screen.
+  `1920 1080` with full screen set gives a window without a frame over the whole screen, which can be captured. The old
+  file is kept next to it as `videoconfig.cfg.ownstream-backup`.
+
+**AI mode starts Ollama**
+
+- When the PC switches to AI mode and Ollama is installed but not running, the host app starts `ollama serve` itself
+  (hidden, with `OLLAMA_HOST` of its settings) and waits up to 30 seconds for it. When the PC switches to Play mode, it ends
+  the Ollama it started, so the game gets the memory. An Ollama that the user started is left alone.
+- Tried on the gaming laptop: found in `D:\Ollama\App`, ready with the model after 6.2 seconds, and no Ollama process left
+  after Play mode.
+
+**The five backend terms**
+
+| Term | What Ownstream does | Where |
+|---|---|---|
+| Endpoints | 54 REST endpoints, shown and tried out in Swagger UI at `/api/docs`, the OpenAPI document at `/api/docs-json`, and `docs/API_ENDPOINTS.md` made from it, with the Socket.IO events | `apps/server/src/common/api-docs.ts`, `apps/server/scripts/api-endpoints.mjs` |
+| JWT | The website's Supabase tokens (ES256) are now checked by the server itself with the public keys of Supabase, instead of asking Supabase for each new token. The host app gets its own JWT for 15 minutes (HS256) from `POST /api/host/token`; of the REST routes only this one still gets the long pairing token, like a refresh token (the realtime connection still signs in with it in `host:hello`). The JWT code is our own, on `node:crypto`, so every check can be explained | `apps/server/src/auth/jwt.ts`, `supabase-jwt.service.ts`, `devices/device-access-tokens.service.ts`, `apps/host/src/core/server-api.ts` |
+| Bloom filter | A JWT cannot be taken back, so removed PCs and deleted accounts go on a revocation list. A Bloom filter answers first; "surely not revoked" needs no lookup. Sized for 10 000 entries at 0.1 % false positives: m = -n ln p / (ln 2)^2 = 143 776 bits (18 KB) and k = (m/n) ln 2 = 10 hash functions, made by double hashing from one SHA-256 | `apps/server/src/cluster/bloom-filter.ts`, `revocation-list.service.ts` |
+| Redis | Several copies of the server share their state through Redis: which copy is alive, which PC is on which copy, open chat channels, stream pairs, revoked tokens, and the rate-limit counts (one Lua script, so two copies cannot both let a request over the limit through). The Socket.IO Redis adapter passes events between the copies. Without `REDIS_URL` the server is one copy and keeps all this in memory | `apps/server/src/cluster/`, `common/socket-io.adapter.ts`, `realtime/host-registry.service.ts` |
+| Load balancing | `docker-compose.yml` runs two copies behind nginx with `least_conn`, WebSocket upgrade headers, shared counts between the nginx workers (`zone`), and the next copy when one fails. Every answer says which copy gave it (`X-Served-By`) | `deploy/nginx/nginx.conf`, `docker-compose.yml` |
+
+Decisions:
+
+- Least connections instead of round robin, because a stream keeps one WebSocket open for hours.
+- No sticky sessions: both apps use WebSocket only, so a connection never moves, and the shared state is in Redis.
+- Redis is a helper, not a must. When it is down, every copy goes on alone and answers in the same time (tried by
+  stopping Redis); `/api/health` says `redis: down` and `/api/health/ready` answers 503. This was not so at first: the
+  test showed that every request waited more than 10 seconds for Redis, so commands now fail after 2 seconds and are not
+  sent at all while Redis is not connected.
+- The live server on the free Render plan is one copy. `render.yaml` adds a free Render Key Value (Redis) for it, so the
+  same code path runs live. Two copies on Render would need a paid plan, so the load balancer is shown with Docker.
+- Known limit: without Redis (the live server until the Key Value is added) the revocation list lives only in memory.
+  If the server restarts within 15 minutes after a PC was removed, a JWT of that PC works again until it ends by itself.
+  The pairing token itself is deleted, so the PC cannot get a new JWT.
+- Tried with Docker: requests alternate between server1 and server2 (20 and 20 of 40 at once); with server2 stopped all
+  go to server1 without an error; 5 pairing codes a minute are allowed in total, not per copy; a PC removed on server1
+  has its JWT refused on server2 at once.

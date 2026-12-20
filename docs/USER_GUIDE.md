@@ -47,6 +47,10 @@ The AI runs in a free program called Ollama.
 1. If the host app says that Ollama is not installed, choose **Get Ollama** and install it.
 2. If the model is missing, open **AI model** and choose **Download qwen2.5:3b**. This takes about 1.9 GB.
 
+You never have to start Ollama yourself. When the PC switches to AI mode, Ownstream Host starts Ollama if it is not
+running yet, and when the PC switches to Play mode, it ends the Ollama that it started, so the game gets that memory.
+An Ollama that you started yourself is left alone.
+
 ![The host app offers to download the model](images/host-model-missing.png)
 
 ## 5. Ask your first question
@@ -71,7 +75,7 @@ Open **Agent**. Write what it should do, name one folder on the PC, and tick wha
 
 ![The agent asks before it writes a file](images/agent-approval.png)
 
-## 7. Play a game or share the desktop
+## 7. Play a game
 
 Games are added on the gaming PC, by the person who sits at it:
 
@@ -79,6 +83,9 @@ Games are added on the gaming PC, by the person who sits at it:
 2. The app lists the games that Steam, Epic Games and GOG have installed. Choose **Add** next to one.
 3. A game that is not in the list: drop the game or its shortcut into the window, or click there to choose the file.
    A Steam link, an Epic link or a command can be typed too.
+
+A game can be added only once: the app and the server refuse the same file or link, and the same game of the search,
+a second time. To take a game off the list, use the **X** in the corner of its cover in **Games**, and confirm.
 
 The app looks up the name, the cover and the details by itself. If it found the wrong game, choose the right one.
 
@@ -96,9 +103,10 @@ Then play from anywhere:
 
 ![The host app asks before a session starts](images/host-question.png)
 
-**Only the game is shown.** The website shows the window of the game, plays only its sound, and sends the keyboard and
-mouse only while the game is in front on the PC. Until the game has opened, the player says that it is starting. You
-never see the rest of the PC. Keep your password to yourself all the same: whoever is signed in can start your games, and
+**Only the game is shown.** Ownstream is not a remote desktop: a session always starts one game, and there is no way
+to see or use the rest of the PC. The website shows the window of the game, plays only its sound, and sends the keyboard
+and mouse only while the game is in front on the PC. Until the game has opened, the player says that it is starting.
+When the game is closed, the session ends. Keep your password to yourself all the same: whoever is signed in can start your games, and
 a game may open a browser of its own.
 
 ![The player, here with the test picture that stands in for a game](images/player.png)
@@ -123,12 +131,6 @@ and **Borderless** or **Windowed**: a game in "exclusive" full screen cannot be 
 
 **Close other big programs on the PC first.** Windows closes a game when the memory runs out. The player and the host app
 warn you when there is little left.
-
-**The whole desktop** can be shared too, but only after somebody turned on **Allow sharing the whole desktop** in the
-settings of Ownstream Host on that PC. It is off at first.
-
-For fast games you can also choose a quality profile with **Pro mode**. It uses the free programs Sunshine on the PC and
-Moonlight on the other device. Moonlight shows the whole screen, not only the game.
 
 Every session is listed on the **Sessions** page, where you can also make quality profiles.
 
@@ -167,7 +169,7 @@ The website and the host app each have their own settings.
 |---|---|
 | Website, for this browser | Colours and the 3D picture. Model and persona of new chats, and whether Enter sends. Stream quality and sound. Notifications when the agent needs you |
 | Website, for your account | Name, password, sign out here or everywhere, delete the account |
-| Host app, for this PC | Colours and the 3D picture. Start with Windows, the mode after the start, what closing the window does. Ask before every session, allow sharing the whole desktop, end an unused session, keep the PC awake, notifications. Fit the screen while playing. Folders for scripts and games, programs that may start. Name of the PC, saved data, unpair |
+| Host app, for this PC | Colours and the 3D picture. Start with Windows, the mode after the start, what closing the window does. Ask before every session, end an unused session, keep the PC awake, notifications. Fit the screen while playing. Folders for scripts and games, programs that may start. Name of the PC, saved data, unpair |
 
 Three colour themes are available: Ice and ember, Emerald and gold, Violet and rose. The first colour is for AI mode, the
 second one for Play mode. On a slow computer set **3D picture** to **Off**.
@@ -191,7 +193,7 @@ second one for Play mode. On a slow computer set **3D picture** to **Off**.
 | The PC is offline | Is it switched on, and is Ownstream Host running? Look for its icon next to the clock |
 | The server cannot be reached | The free server sleeps when nobody uses it. Wait about a minute and try again |
 | The code is not accepted | A code works once, for five minutes. Type the one that the app shows now |
-| Ollama is not running | Start Ollama on the PC. The host app shows when it is ready |
+| Ollama is not running | Switch the PC to AI mode again; the host app starts Ollama by itself. If its log says that Ollama could not be started, start Ollama on the PC once by hand to see its error |
 | The first answer is slow | The model is being loaded. The next answers are faster |
 | The player does not connect | Some networks block direct connections. Try another network |
 | A session is refused | The message names the rule. Change it on **Rules** |

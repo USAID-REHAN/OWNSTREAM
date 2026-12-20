@@ -1,6 +1,6 @@
 # Postman collection
 
-`Ownstream_API.postman_collection.json` holds every backend request (58 requests). The security tests with two
+`Ownstream_API.postman_collection.json` holds every backend request (60 requests). The security tests with two
 accounts are in their own collection (see the end of this page). The main collection is grouped by module:
 Health, Login, F1 Profile, F2 Host (no login), F2 Devices, F3 Games (host app and website), F4 Stream profiles, F5 Sessions, F6 Conversations,
 F7 Personas, F8 Agent tasks, F9 Alert rules, F9 Telegram and F10 Access rules.
@@ -33,10 +33,14 @@ The environment is not committed because it holds keys. Never put keys or passwo
 4. The device now shows in **GET /devices**.
 5. Copy the device token into `deviceToken`. **GET /host/device** then shows what the host app sees, and
    **DELETE /host/device** unpairs the test host from its own side.
+6. **POST /host/token** swaps the device token for a JWT that is valid for 15 minutes and saves it in the
+   `deviceJwt` variable. **GET /host/device (JWT)** sends it the way the host app does since 0.3.0. After
+   **DELETE /host/device** or **DELETE /devices/:id** the same JWT is refused at once (revocation list).
 
 **POST /sessions**, **POST /conversations** and **POST /agent-tasks** need `hostDeviceId`: replace
 `<id from GET /devices>` with the `deviceId` from step 3.
-For **POST /sessions**, replace `<id from GET /games>` with a game ID, or remove `gameId` to share the desktop.
+For **POST /sessions**, replace `<id from GET /games>` with a game ID. `gameId` is required: Ownstream shares only
+games, never the desktop of the PC.
 
 ## What to expect
 
