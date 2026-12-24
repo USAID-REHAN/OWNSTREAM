@@ -106,7 +106,7 @@ describe('the folder of a game', () => {
     writeFileSync(join(folder, path), text);
   };
 
-  it('comes from Steam, also in a second library', async () => {
+  it.runIf(onWindows)('comes from Steam, also in a second library', async () => {
     const escape = (path: string) => path.replaceAll('\\', '\\\\');
     write('steam/steamapps/libraryfolders.vdf', `"path"  "${escape(join(folder, 'second'))}"`);
     write('second/steamapps/appmanifest_1259420.acf', '"appid" "1259420"\n"name" "Days Gone"\n"installdir" "Days Gone"');
