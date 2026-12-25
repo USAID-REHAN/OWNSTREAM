@@ -19,7 +19,7 @@ export function DevicesPage() {
 
   return (
     <Page title="Devices" about="The PCs that belong to your account. A browser needs no pairing, only your login.">
-      <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid items-start gap-4 lg:grid-cols-[1.4fr_1fr]">
         <Panel title="Your PCs">
           <ErrorNotice error={error} retry={() => void refetch()} />
           {isPending && <Loading rows={2} />}
@@ -28,7 +28,7 @@ export function DevicesPage() {
             {pcs?.map((device) => {
               const live = hosts[device.id];
               return (
-                <li key={device.id} className="flex flex-wrap items-center gap-4 rounded-2xl bg-field/60 p-4">
+                <li key={device.id} className="flex flex-wrap items-center gap-3 rounded-2xl bg-field/60 p-3">
                   <Icon name="pc" size={32} className={live ? 'text-acc' : 'text-muted'} />
                   <div className="min-w-0 flex-1 basis-48">
                     <div className="flex flex-wrap items-center gap-2">

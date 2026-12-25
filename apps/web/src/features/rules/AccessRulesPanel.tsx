@@ -38,16 +38,16 @@ export function AccessRulesPanel() {
 
   return (
     <Panel title="Access rules">
-      <p className="mb-5 text-muted">Checked every time a game is started. They do not affect AI chat.</p>
+      <p className="mb-3 text-sm text-muted">Checked every time a game starts. AI chat is unaffected.</p>
       <ErrorNotice error={error} retry={() => void refetch()} />
       {isPending && <Loading rows={4} />}
       {rules && (
-        <div className="space-y-4">
+        <div className="space-y-2">
           {RULE_TYPES.map((type) => {
             const rule = ruleOf(type);
             const { label, hint, fields, summary } = RULES[type];
             return (
-              <div key={type} className="rounded-2xl bg-field/60 p-4">
+              <div key={type} className="rounded-xl bg-field/60 p-3">
                 <Switch label={label} hint={hint} checked={rule?.enabled ?? false} disabled={saving} onChange={(next) => toggle(type, next)} />
                 {rule && fields && (
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">

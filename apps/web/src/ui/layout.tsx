@@ -29,11 +29,11 @@ export function Page({ title, about, action, children, narrow, view = 'page', qu
   useTitle(title);
   useRoomView(view, quiet);
   return (
-    <div className={cx(GUTTER, 'w-full space-y-6 pt-4 pb-16 sm:pt-8', narrow ? 'max-w-[52rem]' : 'max-w-[84rem]')}>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className={cx(GUTTER, 'w-full space-y-4 pt-2 pb-6 sm:pt-4', narrow ? 'max-w-[52rem]' : 'max-w-[84rem]')}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-[clamp(1.9rem,3vw,2.6rem)]">{title}</h1>
-          {about && <p className="mt-2 max-w-[60ch] text-pretty text-[#c3cad8]">{about}</p>}
+          <h1 className="text-[clamp(1.75rem,2.5vw,2.25rem)]">{title}</h1>
+          {about && <p className="mt-1 max-w-[60ch] text-pretty text-sm text-[#c3cad8]">{about}</p>}
         </div>
         {action}
       </div>
@@ -44,7 +44,7 @@ export function Page({ title, about, action, children, narrow, view = 'page', qu
 
 export function Panel({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx('pane p-5 sm:p-6', className)}>
+    <section className={cx('pane p-4 sm:p-5', className)}>
       {(title || action) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {title && <h2 className="text-[1.15rem]">{title}</h2>}

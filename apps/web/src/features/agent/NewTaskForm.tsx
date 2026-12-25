@@ -39,7 +39,7 @@ export function NewTaskForm({ hostId, onCreated }: { hostId: string; onCreated(t
       }
     >
       <form
-        className="space-y-4"
+        className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
           create.mutate({ hostDeviceId: hostId, ...values }, {
@@ -51,7 +51,7 @@ export function NewTaskForm({ hostId, onCreated }: { hostId: string; onCreated(t
         }}
       >
         <TextField label="Title" required maxLength={100} value={values.title} onChange={(event) => set({ title: event.target.value })} />
-        <TextArea label="What should it do?" required maxLength={2000} value={values.instruction} onChange={(event) => set({ instruction: event.target.value })} />
+        <TextArea label="What should it do?" rows={2} required maxLength={2000} value={values.instruction} onChange={(event) => set({ instruction: event.target.value })} />
         <TextField
           label="Folder on your PC"
           required
@@ -59,11 +59,11 @@ export function NewTaskForm({ hostId, onCreated }: { hostId: string; onCreated(t
           value={values.workspaceFolder}
           onChange={(event) => set({ workspaceFolder: event.target.value })}
           placeholder="D:\Notes"
-          hint="The full path. The agent cannot leave this folder."
+          hint="Full path. The agent stays inside this folder."
         />
         <fieldset>
           <legend className="mb-2 text-sm font-medium">What may it use?</legend>
-          <div className="space-y-2">
+          <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
             {TOOLS.map(({ tool, name, about }) => (
               <label key={tool} className="flex items-start gap-2.5">
                 <input
@@ -74,13 +74,13 @@ export function NewTaskForm({ hostId, onCreated }: { hostId: string; onCreated(t
                 />
                 <span>
                   {name}
-                  <span className="block text-sm text-muted">{about}</span>
+                  <span className="block text-xs leading-snug text-muted">{about}</span>
                 </span>
               </label>
             ))}
           </div>
         </fieldset>
-        <p className="text-sm text-muted">The title, the instructions and the folder are saved on the Ownstream server. File contents and the log are not.</p>
+        <p className="text-xs leading-snug text-muted">Task details are saved on Ownstream. File contents and logs stay on your PC.</p>
         <ErrorNotice error={create.error} />
         <Button type="submit" look="primary" busy={create.isPending} disabled={values.allowedTools.length === 0} className="w-full">
           Start task

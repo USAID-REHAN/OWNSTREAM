@@ -40,13 +40,13 @@ export function AgentPage() {
       {pc && live?.mode !== 'ai' && (
         <Notice>{live ? `${pc.name} is in Play mode. New tasks wait until it is back in AI mode.` : `${pc.name} is offline. New tasks wait until it is back online.`}</Notice>
       )}
-      <div className="grid items-start gap-6 lg:grid-cols-[22rem_1fr]">
-        <div className="space-y-6">
+      <div className="grid min-h-0 items-start gap-4 lg:grid-cols-[minmax(19rem,0.78fr)_minmax(0,1.7fr)]">
+        <div className="space-y-4">
           {pc && <NewTaskForm hostId={pc.id} onCreated={(task) => void navigate(`/tasks/${task.id}`)} />}
           <Panel title="Your tasks">
             {isPending && <Loading />}
             {mine?.length === 0 && <p className="text-muted">No tasks yet.</p>}
-            <ul className="-mx-2 max-h-96 space-y-1 overflow-y-auto">
+            <ul className="-mx-2 max-h-44 space-y-1 overflow-y-auto">
               {mine?.map((task) => (
                 <li key={task.id}>
                   <Link

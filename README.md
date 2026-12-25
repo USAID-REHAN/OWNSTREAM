@@ -114,7 +114,7 @@ Start PostgreSQL with `docker compose up -d postgres` before running the integra
 
 Full Stack Web Development Lab, BSCS 5A, Fall 2026.
 
-- **M. Usaidullah Rehan** (241815) · [Work log](team/usaid/WORKLOG.md)
-- **M. Bilal** (241914) · [Work log](team/bilal/WORKLOG.md)
+- **[M. Usaidullah Rehan](https://github.com/USAID-REHAN)** (241815) · [Work log](team/usaid/WORKLOG.md)
+- **[M. Bilal](https://github.com/codeBilal-exe)** (241914) · [Work log](team/bilal/WORKLOG.md)
 
 Work is tracked on the OWNSTREAM Jira board under the `SCRUM` project key.

@@ -45,7 +45,7 @@ export function TaskDetail({ task, live }: { task: AgentTask; live: LiveHost | n
         </div>
       }
     >
-      <div className="space-y-5">
+      <div className="max-h-[calc(100dvh-17rem)] space-y-4 overflow-y-auto pr-1 max-lg:max-h-none max-lg:overflow-visible">
         <div>
           <p className="max-w-[75ch] whitespace-pre-wrap">{task.instruction}</p>
           <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
@@ -148,7 +148,7 @@ function TaskLog({ lines, status, error, retry, queued, online }: ReturnType<typ
       {status === 'loading' && lines.length === 0 && <Loading rows={2} label="Reading the log from your PC" />}
       {status === 'ready' && lines.length === 0 && <p className="text-muted">{queued ? 'The task has not started yet.' : 'There is no log for this task on the PC.'}</p>}
       {lines.length > 0 && (
-        <ol aria-live="polite" className="space-y-2.5">
+        <ol aria-live="polite" className="max-h-64 space-y-2 overflow-y-auto rounded-xl bg-black/15 p-3">
           {lines.map((line) => (
             <LogLine key={line.seq} line={line} />
           ))}

@@ -22,8 +22,8 @@ export function SessionHistory() {
       {isPending && <Loading />}
       {sessions?.length === 0 && <Empty title="No sessions yet">Play a game from your library, and it will be listed here with its length and quality.</Empty>}
       {sessions && sessions.length > 0 && (
-        <div className="relative overflow-x-auto">
-          <table className="w-full text-left">
+        <div className="relative max-h-[calc(100dvh-15rem)] overflow-auto">
+          <table className="w-full min-w-[42rem] text-left text-sm">
             <thead className="text-sm text-muted">
               <tr>
                 {HEADINGS.map((heading) => (
@@ -38,7 +38,7 @@ export function SessionHistory() {
             </thead>
             <tbody>
               {sessions.map((session) => (
-                <tr key={session.id} className="border-t border-line align-top [&>td]:py-3 [&>td]:pr-4">
+                <tr key={session.id} className="border-t border-line align-top [&>td]:py-2 [&>td]:pr-3">
                   <td className="font-medium">{session.gameTitle ?? 'Desktop'}</td>
                   <td>{devices?.find((d) => d.id === session.hostDeviceId)?.name ?? ''}</td>
                   <td className="whitespace-nowrap">{formatDateTime(session.startedAt ?? session.createdAt)}</td>

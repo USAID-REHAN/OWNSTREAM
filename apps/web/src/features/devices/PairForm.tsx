@@ -33,7 +33,7 @@ export function PairForm() {
 
   return (
     <Panel title="Pair a PC">
-      <ol className="mb-5 list-decimal space-y-1.5 pl-5 text-muted marker:text-acc">
+      <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-muted marker:text-acc">
         <li>
           Install{' '}
           <a href={HOST_DOWNLOAD_URL} target="_blank" rel="noreferrer" className="font-medium text-text underline underline-offset-4 hover:text-acc">
@@ -44,7 +44,7 @@ export function PairForm() {
         <li>Type the code it shows. A code works once and lasts five minutes.</li>
       </ol>
       <form
-        className="space-y-4"
+        className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
           pair.mutate(code, {

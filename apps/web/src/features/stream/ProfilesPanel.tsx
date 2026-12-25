@@ -24,9 +24,9 @@ export function ProfilesPanel() {
       <ErrorNotice error={error} retry={() => void refetch()} />
       {isPending && <Loading rows={2} />}
       {profiles?.length === 0 && <Empty title="No profiles yet">Without a profile, streams use 1080p at 60 FPS. Make one for slow internet or for a 4K screen.</Empty>}
-      <ul className="grid gap-3 md:grid-cols-2">
+      <ul className="max-h-[calc(100dvh-19rem)] space-y-2 overflow-y-auto">
         {profiles?.map((profile) => (
-          <li key={profile.id} className="flex items-start justify-between gap-3 rounded-2xl bg-field/60 p-4">
+          <li key={profile.id} className="flex items-start justify-between gap-2 rounded-xl bg-field/60 p-3">
             <div>
               <h3 className="flex flex-wrap items-center gap-2 text-base">
                 {profile.name}

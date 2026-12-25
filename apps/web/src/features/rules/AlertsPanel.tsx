@@ -30,7 +30,7 @@ export function AlertsPanel() {
       <ErrorNotice error={error} retry={() => void refetch()} />
       {isPending && <Loading rows={4} />}
       {rules && (
-        <div className="space-y-4">
+        <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
           {ALERT_EVENTS.map((event) => (
             <Switch key={event} {...ALERTS[event]} checked={rules.some((r) => r.event === event && r.enabled)} disabled={saving} onChange={(next) => toggle(event, next)} />
           ))}
