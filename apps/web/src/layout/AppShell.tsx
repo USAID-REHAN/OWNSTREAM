@@ -32,12 +32,12 @@ export function AppShell() {
       <a href="#content" className="btn sr-only z-50 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Skip to the page
       </a>
-      <header className={cx(GUTTER, 'flex flex-wrap items-center gap-x-2 gap-y-1.5 bg-linear-to-b from-ground via-ground/75 to-transparent py-4 lg:gap-x-8 lg:py-5')}>
-        <Link to="/" aria-label="Ownstream, home">
+      <header className="site-header mb-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 px-4 py-3 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-x-3">
+        <Link to="/" aria-label="Ownstream, home" className="lg:justify-self-start">
           <Logo />
         </Link>
-        <IconButton icon={menuOpen ? 'close' : 'menu'} label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => setOpenOn(menuOpen ? null : pathname)} className="max-lg:order-2 lg:hidden" />
-        <nav aria-label="Pages" className={cx('menu max-lg:order-4 max-lg:w-full', !menuOpen && 'max-lg:hidden')}>
+        <IconButton icon={menuOpen ? 'close' : 'menu'} label={menuOpen ? 'Close menu' : 'Open menu'} aria-controls="site-pages" aria-expanded={menuOpen} onClick={() => setOpenOn(menuOpen ? null : pathname)} className="max-lg:order-2 lg:hidden" />
+        <nav id="site-pages" aria-label="Pages" className={cx('menu max-lg:order-4 max-lg:w-full', !menuOpen && 'max-lg:hidden')}>
           <ul className="flex flex-wrap gap-0.5 max-lg:flex-col">
             {navItems.map((item) => (
               <li key={item.to}>
@@ -45,7 +45,7 @@ export function AppShell() {
                   to={item.to}
                   end={item.to === '/'}
                   className={({ isActive }) =>
-                    cx('flex min-h-10 items-center rounded-full px-3.5 text-[0.95rem] font-medium whitespace-nowrap transition-colors', isActive ? 'bg-white/10 text-white' : 'text-[#c0c7d5] hover:text-white')
+                    cx('flex min-h-10 items-center rounded-full px-3 text-[0.95rem] font-medium whitespace-nowrap transition-colors xl:px-3.5', isActive ? 'bg-white/10 text-white' : 'text-[#c0c7d5] hover:bg-white/5 hover:text-white')
                   }
                 >
                   {item.label}
@@ -55,8 +55,8 @@ export function AppShell() {
           </ul>
         </nav>
         {/* On a phone the PC gets a line of its own under the logo. */}
-        <div className="flex items-center gap-4 max-lg:contents lg:ml-auto">
-          <div className="max-lg:order-3 max-lg:w-full">
+        <div className="flex items-center justify-end gap-3 max-lg:contents">
+          <div className="min-w-0 wrap-anywhere max-lg:order-3 max-lg:w-full">
             <PcStatus />
           </div>
           <Account />
@@ -64,7 +64,7 @@ export function AppShell() {
       </header>
       {waking && (
         <div className={GUTTER}>
-          <Notice>The server was asleep and is starting. This can take up to a minute.</Notice>
+          <Notice>The server is taking longer than usual to respond.</Notice>
         </div>
       )}
       <main id="content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
@@ -88,7 +88,7 @@ function Account() {
   const { data: me } = useMe();
   const initials = (me?.displayName ?? '').split(/\s+/).map((word) => word[0]).slice(0, 2).join('').toUpperCase();
   return (
-    <Link to="/settings#account" title={me ? `Signed in as ${me.displayName}` : undefined} className="rounded-full max-lg:order-1 max-lg:ml-auto">
+    <Link to="/settings#account" title={me ? `Signed in as ${me.displayName}` : undefined} className="shrink-0 rounded-full max-lg:order-1 max-lg:ml-auto">
       <span className="sr-only">Signed in as {me?.displayName ?? '...'}</span>
       {me?.avatarUrl ? (
         <img src={me.avatarUrl} alt="" referrerPolicy="no-referrer" className="size-9 rounded-full object-cover ring-1 ring-white/25" />

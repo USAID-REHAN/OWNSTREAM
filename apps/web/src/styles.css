@@ -106,7 +106,29 @@
     }
   }
 
-  /* The pages menu of a phone, which opens over the page. */
+  .site-header {
+    position: relative;
+    width: calc(100% - clamp(1.5rem, 6.8vw, 6.5rem));
+    max-width: 86rem;
+    margin-inline: auto;
+    border-radius: 0 0 1.5rem 1.5rem;
+    background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--solid) 68%, transparent) 80%);
+    backdrop-filter: blur(20px) saturate(1.25);
+    box-shadow: 0 18px 35px -26px #000c;
+  }
+
+  .site-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--line);
+    border-top: 0;
+    border-radius: inherit;
+    mask-image: linear-gradient(transparent, #000 80%);
+    pointer-events: none;
+  }
+
+  /* The pages menu of a phone. */
   @media (max-width: 1023px) {
     .menu {
       padding: 12px;
@@ -119,7 +141,9 @@
   /* The readings of the PC, each tied by a line to its part in the scene. */
   .tags {
     display: flex;
-    gap: 2.2rem;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-inline: 1rem;
   }
   .tags b {
     display: block;
@@ -137,6 +161,7 @@
     position: absolute;
     inset: 0;
     display: block;
+    padding: 0;
     pointer-events: none;
   }
   .tags[data-tied] > svg {

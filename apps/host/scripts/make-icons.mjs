@@ -1,133 +1,153 @@
-// Draws the app and tray icons and writes them to assets/. Run with: npm run icons -w apps/host
-// The pictures are simple shapes, so they are calculated here instead of kept in a drawing program.
-import { mkdir, writeFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { crc32, deflateSync } from 'node:zlib';
+// Generates the website and Windows icons from the supplied Ownstream artwork.
+// Run with: npm run icons -w apps/host
+import { readFile, writeFile } from 'node:fs/promises';
+import { PNG } from 'pngjs';
 
-// The colours of the theme Ice and ember (packages/look/src/themes.ts): the first one is AI mode, the second Play mode.
-const ICE = [0x4d, 0x8d, 0xff];
-const EMBER = [0xff, 0x5a, 0x2e];
-const WHITE = [0xff, 0xff, 0xff];
-const GREY = [0x9a, 0xa3, 0xb8];
-const GREEN = [0x4a, 0xde, 0x80];
-const TILE_TOP = [0x1b, 0x26, 0x48];
-const TILE_BOTTOM = [0x07, 0x09, 0x0f];
-/** Each pixel is the average of this many points in both directions, which makes the edges smooth. */
-const SAMPLES = 6;
+const image = PNG.sync.read(await readFile(new URL('./ownstream-logo.png', import.meta.url)));
+const clamp = (value) => Math.max(0, Math.min(1, value));
 
-// ---- The picture, in a square that goes from 0 to 1 -------------------------------------------------
-
-const clamp = (value) => Math.min(Math.max(value, 0), 1);
-const smooth = (from, to, value) => {
-  const t = clamp((value - from) / (to - from));
-  return t * t * (3 - 2 * t);
-};
-const mix = (a, b, t) => a.map((value, i) => value + (b[i] - value) * t);
-const add = (a, b, t) => a.map((value, i) => Math.min(value + b[i] * t, 255));
-
-/** How far a point is outside (above 0) or inside (below 0) the tile with its round corners. */
-function tileEdge(x, y) {
-  const round = 0.22;
-  const dx = Math.abs(x - 0.5) - (0.48 - round);
-  const dy = Math.abs(y - 0.5) - (0.48 - round);
-  return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - round;
-}
-
-/** Ice at the top left, ember at the bottom right and white where the two meet. */
-function light(x, y, state) {
-  if (state === 'paused') return GREY;
-  const across = (x - 0.5 + (y - 0.5)) / 0.48;
-  return across < 0 ? mix(WHITE, ICE, smooth(0.02, 0.5, -across)) : mix(WHITE, EMBER, smooth(0.02, 0.5, across));
-}
-
-/** The blades of a PC fan inside the ring. They catch the light of the ring. */
-function fan(color, x, y, far, state) {
-  const hub = 0.07;
-  if (far > 0.264) return color;
-  if (far < hub) return mix(TILE_TOP, light(x, y, state), far > hub - 0.014 ? 0.75 : 0.12);
-  const turn = (Math.atan2(y - 0.5, x - 0.5) / (2 * Math.PI)) * 7 + far * 6.6;
-  const along = turn - Math.floor(turn);
-  if (along > 0.74 || far < hub + 0.012) return color;
-  const shine = 0.14 + 0.5 * (along / 0.74) ** 2 * smooth(hub, 0.26, far) + 0.12 * smooth(0.14, 0.26, far);
-  return mix(TILE_TOP, light(x, y, state), shine);
-}
-
-/** The colour of one point, or null outside the tile. Small pictures get a thicker ring and no fan, so they stay readable. */
-function point(x, y, size, state) {
-  const edge = tileEdge(x, y);
-  if (edge > 0) return null;
-  const detailed = size >= 48;
-  const paused = state === 'paused';
-  const radius = detailed ? 0.342 : paused ? 0.37 : 0.315;
-  const half = detailed ? 0.04 : paused ? 0.045 : 0.085;
-  const far = Math.hypot(x - 0.5, y - 0.5);
-  const fromRing = Math.abs(far - radius) - half;
-  const glow = light(x, y, state);
-
-  let color = mix(TILE_TOP, TILE_BOTTOM, smooth(0, 0.85, y));
-  if (edge > -0.012 && detailed) color = add(color, glow, 0.22);
-  if (detailed) color = fan(color, x, y, far, state);
-  if (detailed) color = add(color, glow, 0.5 * Math.exp(-Math.max(fromRing, 0) / 0.04));
-  // The middle of the ring is almost white, like a tube that gives light.
-  if (fromRing <= 0) color = detailed ? mix(glow, WHITE, 0.72 * clamp(-fromRing / half) ** 1.5) : glow;
-
-  if (paused) {
-    const bar = Math.abs(Math.abs(x - 0.5) - 0.125) < 0.0625 && Math.abs(y - 0.5) < 0.1875;
-    if (bar) color = WHITE;
+function artworkBounds() {
+  let left = image.width;
+  let top = image.height;
+  let right = 0;
+  let bottom = 0;
+  for (let y = 0; y < image.height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      // Barely visible pixels outside the mark should not determine its size.
+      if (image.data[(y * image.width + x) * 4 + 3] < 8) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x + 1);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y + 1);
+    }
   }
-  if (state === 'active') {
-    const fromDot = Math.hypot(x - 0.77, y - 0.77);
-    if (fromDot < 0.23) color = fromDot < 0.17 ? GREEN : TILE_BOTTOM;
-  }
-  return color;
+  if (left >= right || top >= bottom) throw new Error('The logo contains no visible artwork.');
+  const side = Math.max(right - left, bottom - top);
+  return { x: (left + right - side) / 2, y: (top + bottom - side) / 2, side };
 }
 
-/** Returns size * size pixels as red, green, blue, alpha. */
-function draw(size, state) {
+const bounds = artworkBounds();
+
+/** Average the source area represented by each destination pixel, weighting colours by alpha. */
+function renderMark(size, scale) {
   const pixels = Buffer.alloc(size * size * 4);
-  for (let py = 0; py < size; py++) {
-    for (let px = 0; px < size; px++) {
-      let covered = 0;
-      const sum = [0, 0, 0];
-      for (let sy = 0; sy < SAMPLES; sy++) {
-        for (let sx = 0; sx < SAMPLES; sx++) {
-          const color = point((px + (sx + 0.5) / SAMPLES) / size, (py + (sy + 0.5) / SAMPLES) / size, size, state);
-          if (!color) continue;
-          covered += 1;
-          color.forEach((value, i) => (sum[i] += value));
+  const step = bounds.side / (size * scale);
+  const padding = size * (1 - scale) / 2;
+  for (let y = 0; y < size; y++) {
+    const y0 = bounds.y + (y - padding) * step;
+    const y1 = y0 + step;
+    for (let x = 0; x < size; x++) {
+      const x0 = bounds.x + (x - padding) * step;
+      const x1 = x0 + step;
+      let alpha = 0;
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      for (let row = Math.max(0, Math.floor(y0)); row < Math.min(image.height, Math.ceil(y1)); row++) {
+        const height = Math.min(row + 1, y1) - Math.max(row, y0);
+        for (let col = Math.max(0, Math.floor(x0)); col < Math.min(image.width, Math.ceil(x1)); col++) {
+          const width = Math.min(col + 1, x1) - Math.max(col, x0);
+          const source = (row * image.width + col) * 4;
+          const weight = width * height * image.data[source + 3];
+          alpha += weight;
+          red += image.data[source] * weight;
+          green += image.data[source + 1] * weight;
+          blue += image.data[source + 2] * weight;
         }
       }
-      const at = (py * size + px) * 4;
-      if (covered > 0) sum.forEach((value, i) => (pixels[at + i] = Math.round(value / covered)));
-      pixels[at + 3] = Math.round((covered / SAMPLES ** 2) * 255);
+      if (!alpha) continue;
+      pixels.set([
+        Math.round(red / alpha),
+        Math.round(green / alpha),
+        Math.round(blue / alpha),
+        Math.round(alpha / (step * step)),
+      ], (y * size + x) * 4);
     }
   }
   return pixels;
 }
 
-// ---- File formats -------------------------------------------------------------------------------------
+/** Blend one colour over a pixel, retaining transparency at the edge of the tile. */
+function overlay(pixels, at, color, alpha) {
+  if (!alpha) return;
+  const behind = (pixels[at + 3] / 255) * (1 - alpha);
+  const total = alpha + behind;
+  for (let channel = 0; channel < 3; channel++) {
+    pixels[at + channel] = Math.round((color[channel] * alpha + pixels[at + channel] * behind) / total);
+  }
+  pixels[at + 3] = Math.round(total * 255);
+}
 
-function png(size, pixels) {
-  const chunk = (type, data) => {
-    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-    const out = Buffer.alloc(body.length + 8);
-    out.writeUInt32BE(data.length, 0);
-    body.copy(out, 4);
-    out.writeUInt32BE(crc32(body), body.length + 4);
-    return out;
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
-  header.set([8, 6, 0, 0, 0], 8);
-  const rows = Buffer.alloc(size * (size * 4 + 1));
-  for (let y = 0; y < size; y++) pixels.copy(rows, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(rows, { level: 9 })),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
+function draw(size, state) {
+  const mark = renderMark(size, state === 'normal' ? 0.76 : 0.70);
+  const pixels = Buffer.alloc(mark.length);
+  for (let y = 0; y < size; y++) {
+    const py = (y + 0.5) / size;
+    for (let x = 0; x < size; x++) {
+      const px = (x + 0.5) / size;
+      const dx = Math.abs(px - 0.5) - 0.27;
+      const dy = Math.abs(py - 0.5) - 0.27;
+      const edge = Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - 0.21;
+      const at = (y * size + x) * 4;
+      overlay(pixels, at, [22 - 14 * py, 33 - 23 * py, 55 - 36 * py], clamp(0.5 - edge * size));
+      overlay(pixels, at, mark.subarray(at, at + 3), mark[at + 3] / 255);
+      if (state === 'normal') continue;
+      const badgeX = px - 0.78;
+      const badgeY = py - 0.78;
+      const distance = Math.hypot(badgeX, badgeY);
+      overlay(pixels, at, [9, 13, 22], clamp(0.5 + (0.215 - distance) * size));
+      const badge = state === 'active' ? [74, 222, 128] : [255, 196, 97];
+      overlay(pixels, at, badge, clamp(0.5 + (0.163 - distance) * size));
+      if (state === 'paused') {
+        const bar = Math.max(Math.abs(Math.abs(badgeX) - 0.045) - 0.023, Math.abs(badgeY) - 0.076);
+        overlay(pixels, at, [20, 16, 11], clamp(0.5 - bar * size));
+      }
+    }
+  }
+  return pixels;
+}
+
+function encodePng(size, pixels) {
+  return PNG.sync.write({ width: size, height: size, data: pixels });
+}
+
+/** NSIS uses opaque, bottom-up 24-bit BMPs for its welcome sidebar and page header. */
+function installerBitmap(width, height, markSize, markLeft, markTop, background) {
+  const mark = renderMark(markSize, 0.94);
+  const stride = Math.ceil((width * 3) / 4) * 4;
+  const bitmap = Buffer.alloc(54 + stride * height);
+  bitmap.write('BM', 0, 'ascii');
+  bitmap.writeUInt32LE(bitmap.length, 2);
+  bitmap.writeUInt32LE(54, 10);
+  bitmap.writeUInt32LE(40, 14);
+  bitmap.writeInt32LE(width, 18);
+  bitmap.writeInt32LE(height, 22);
+  bitmap.writeUInt16LE(1, 26);
+  bitmap.writeUInt16LE(24, 28);
+  bitmap.writeUInt32LE(stride * height, 34);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const color = background(x / width, y / height);
+      const localX = x - markLeft;
+      const localY = y - markTop;
+      if (localX >= 0 && localX < markSize && localY >= 0 && localY < markSize) {
+        const sample = (localY * markSize + localX) * 4;
+        const alpha = mark[sample + 3] / 255;
+        for (let channel = 0; channel < 3; channel++) {
+          color[channel] = color[channel] * (1 - alpha) + mark[sample + channel] * alpha;
+        }
+      }
+      const at = 54 + (height - 1 - y) * stride + x * 3;
+      bitmap.set([Math.round(color[2]), Math.round(color[1]), Math.round(color[0])], at);
+    }
+  }
+  return bitmap;
+}
+
+function sidebarBackground(x, y) {
+  const blue = Math.exp(-18 * ((x - 0.24) ** 2 + (y - 0.18) ** 2));
+  const warm = Math.exp(-22 * ((x - 0.98) ** 2 + (y - 0.72) ** 2));
+  return [9 + 10 * blue + 31 * warm, 13 + 24 * blue + 9 * warm, 22 + 54 * blue + 5 * warm];
 }
 
 /** Small icons are stored as plain bitmaps, because some parts of Windows cannot read PNG at those sizes. */
@@ -153,7 +173,7 @@ function bitmap(size, pixels) {
 function ico(sizes, state) {
   const images = sizes.map((size) => {
     const pixels = draw(size, state);
-    return { size, data: size >= 128 ? png(size, pixels) : bitmap(size, pixels) };
+    return { size, data: size >= 128 ? encodePng(size, pixels) : bitmap(size, pixels) };
   });
   const head = Buffer.alloc(6 + images.length * 16);
   head.writeUInt16LE(1, 2);
@@ -172,15 +192,18 @@ function ico(sizes, state) {
   return Buffer.concat([head, ...images.map((image) => image.data)]);
 }
 
-const assets = fileURLToPath(new URL('../assets/', import.meta.url));
-await mkdir(assets, { recursive: true });
+const assets = new URL('../assets/', import.meta.url);
 const traySizes = [16, 20, 24, 32, 40, 48];
-const files = {
-  'icon.ico': ico([16, 24, 32, 48, 64, 128, 256], 'normal'),
-  'icon.png': png(256, draw(256, 'normal')),
-  'tray.ico': ico(traySizes, 'normal'),
-  'tray-active.ico': ico(traySizes, 'active'),
-  'tray-paused.ico': ico(traySizes, 'paused'),
-};
-for (const [name, data] of Object.entries(files)) await writeFile(assets + name, data);
-console.log(`Wrote ${Object.keys(files).join(', ')}`);
+
+await Promise.all([
+  writeFile(new URL('logo.png', assets), encodePng(128, renderMark(128, 0.94))),
+  writeFile(new URL('icon.png', assets), encodePng(256, draw(256, 'normal'))),
+  writeFile(new URL('icon.ico', assets), ico([16, 24, 32, 48, 64, 128, 256], 'normal')),
+  writeFile(new URL('tray.ico', assets), ico(traySizes, 'normal')),
+  writeFile(new URL('tray-active.ico', assets), ico(traySizes, 'active')),
+  writeFile(new URL('tray-paused.ico', assets), ico(traySizes, 'paused')),
+  writeFile(new URL('../../web/public/favicon.ico', import.meta.url), ico([16, 32, 48], 'normal')),
+  writeFile(new URL('../installer/sidebar.bmp', import.meta.url), installerBitmap(164, 314, 110, 27, 73, sidebarBackground)),
+  writeFile(new URL('../installer/header.bmp', import.meta.url), installerBitmap(150, 57, 37, 100, 10, () => [255, 255, 255])),
+]);
+console.log('Wrote Ownstream logo, app, tray, favicon and installer images.');

@@ -99,9 +99,6 @@ small {
   font-stretch: 112%;
   letter-spacing: -0.02em;
 }
-.logo-light {
-  stroke: var(--acc);
-}
 .status {
   position: absolute;
   inset: auto 0 0;

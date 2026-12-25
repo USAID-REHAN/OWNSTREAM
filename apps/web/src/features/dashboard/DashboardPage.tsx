@@ -23,38 +23,40 @@ export function DashboardPage() {
 
   if (pc === null) {
     return (
-      <div className={cx(GUTTER, 'flex flex-1 flex-col justify-center pt-4 pb-16')}>
+      <div className={cx(GUTTER, 'mx-auto w-full max-w-[84rem] py-4 sm:py-6')}>
         <GettingStarted />
       </div>
     );
   }
   return (
-    <>
-      <section className={cx(GUTTER, 'flex min-h-[max(32rem,calc(100dvh-13rem))] flex-col justify-center gap-6 pt-4 pb-10 max-md:min-h-[calc(100dvh-5.5rem)] max-md:justify-end max-md:gap-4 max-md:pb-6')}>
-        {pc === undefined ? <Loading rows={2} /> : live ? <Online pc={pc} live={live} /> : <Offline pc={pc} />}
-      </section>
-      <div className={cx(GUTTER, 'grid items-start gap-5 pb-16 lg:grid-cols-[1.5fr_1fr]')}>
+    <div className={cx(GUTTER, 'mx-auto grid w-full max-w-[84rem] items-start gap-4 py-3 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-6')}>
+      <section className="space-y-2">
+        <div className="pane flex flex-col gap-3 p-4 sm:p-5">
+          {pc === undefined ? <Loading rows={2} /> : live ? <Online pc={pc} live={live} /> : <Offline pc={pc} />}
+        </div>
+        {pc && live && <Readings live={live} />}
         <Waiting />
+      </section>
+      <div className="space-y-3">
         <RecentSessions />
         <TelegramPanel />
       </div>
-    </>
+    </div>
   );
 }
 
 function Online({ pc, live }: { pc: Device; live: LiveHost }) {
   return (
     <>
-      <Readings live={live} />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <ModeSwitch hostId={pc.id} mode={live.mode} />
-        <p className="text-[#c3cad8]">
-          {pc.name}, <span>Online</span>
+        <p className="flex min-w-0 flex-1 items-baseline gap-1 text-[#c3cad8]" title={pc.name}>
+          <span className="truncate">{pc.name},</span> <span>Online</span>
         </p>
       </div>
       {live.mode === 'ai' ? (
         <>
-          <Headline title="Ask your own PC anything">The answer is written on your graphics card and encrypted all the way to this browser.</Headline>
+          <Headline title="Ask your own PC anything">Your PC generates the answer and sends it to this browser encrypted.</Headline>
           <AskBox hostId={pc.id} />
         </>
       ) : (
@@ -67,9 +69,10 @@ function Online({ pc, live }: { pc: Device; live: LiveHost }) {
 function Offline({ pc }: { pc: Device }) {
   return (
     <>
-      <Headline title={`${pc.name} is out of reach`}>Turn the PC on and start Ownstream Host. This page notices it within a few seconds.</Headline>
+      <Headline title="Your PC is out of reach">Turn on your PC and open Ownstream Host to reconnect.</Headline>
       <p className="text-muted">
-        <span>Offline</span>, last seen {formatAgo(pc.lastSeenAt)}
+        <span className="block truncate font-medium text-text" title={pc.name}>{pc.name}</span>
+        Last seen {formatAgo(pc.lastSeenAt)}
       </p>
     </>
   );
@@ -77,10 +80,10 @@ function Offline({ pc }: { pc: Device }) {
 
 function Headline({ title, children }: { title: string; children: string }) {
   return (
-    <>
-      <h1 className="title-huge max-w-[10em]">{title}</h1>
-      <p className="max-w-[46ch] text-lg text-pretty text-[#c3cad8]">{children}</p>
-    </>
+    <div className="space-y-2">
+      <h1 className="text-[clamp(1.85rem,3.1vw,2.8rem)] leading-[1.08] wrap-anywhere">{title}</h1>
+      <p className="max-w-[48ch] text-pretty text-[#c3cad8]">{children}</p>
+    </div>
   );
 }
 
@@ -130,7 +133,7 @@ function Waiting() {
     waiting && { key: 'task', title: 'The agent needs your approval', text: waiting.title, to: `/tasks/${waiting.id}`, action: 'Review' },
   ].filter((item) => !!item);
   return items.map(({ key, title, text, to, action }) => (
-    <div key={key} role="status" className="pane flex flex-wrap items-center justify-between gap-4 p-4 pl-6 lg:col-span-2">
+    <div key={key} role="status" className="pane flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
       <div className="min-w-0">
         <h2>{title}</h2>
         <p className="truncate text-muted">{text}</p>
@@ -157,13 +160,15 @@ function RecentSessions() {
       {isPending && <Loading rows={2} />}
       {sessions?.length === 0 && <p className="text-muted">Play a game, and it will be listed here.</p>}
       <ul className="divide-y divide-line">
-        {sessions?.slice(0, 4).map((session) => (
-          <li key={session.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5">
-            <span className="min-w-40 flex-1 font-medium">{session.gameTitle ?? 'Desktop'}</span>
-            <span className="text-[0.95rem] text-muted">
-              {formatDateTime(session.startedAt ?? session.createdAt)}
-              {session.lengthSeconds !== null && `, ${formatLength(session.lengthSeconds)}`}
-            </span>
+        {sessions?.slice(0, 3).map((session) => (
+          <li key={session.id} className="flex items-center justify-between gap-2 py-2">
+            <div className="min-w-0 lg:flex lg:items-baseline lg:gap-2.5">
+              <p className="truncate font-medium">{session.gameTitle ?? 'Desktop'}</p>
+              <p className="shrink-0 text-sm text-muted">
+                {formatDateTime(session.startedAt ?? session.createdAt)}
+                {session.lengthSeconds !== null && `, ${formatLength(session.lengthSeconds)}`}
+              </p>
+            </div>
             <Pill tone={SESSION_STATUS[session.status].tone}>{SESSION_STATUS[session.status].label}</Pill>
           </li>
         ))}
@@ -181,7 +186,7 @@ function TelegramPanel() {
       <p className="mb-4 text-muted">
         {me?.telegramLinked
           ? `${on} ${on === 1 ? 'alert is' : 'alerts are'} on. The bot also answers /status and /stop.`
-          : 'Get a message when your PC goes offline, a task finishes or a task waits for your approval.'}
+          : 'Get notified about PC downtime and agent tasks.'}
       </p>
       <Link to="/rules" className={buttonClass('secondary', true)}>
         {me?.telegramLinked ? 'Change alerts' : 'Link Telegram'}

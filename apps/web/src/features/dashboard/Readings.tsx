@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import type { LiveHost } from '@/realtime/realtime-client';
 import { points } from '@/room/room-state';
 
-/** On a smaller screen the labels would lie on top of the text. */
-const WIDE = 1100;
+/** Keep labels in the dashboard until there is room beside its cards. */
+const WIDE = 1800;
 const LABEL_WIDTH = 140;
 /** The height of each label, as a part of the height of the scene. */
 const HEIGHTS = [0.62, 0.3, 0.46];
@@ -46,7 +46,7 @@ export function Readings({ live }: { live: LiveHost }) {
     { label: 'Memory', value: live.ram },
   ];
   return (
-    <div ref={box} className="tags order-last text-[0.92rem] leading-tight text-[#c0c7d5]">
+    <div ref={box} className="tags text-[0.92rem] leading-tight text-[#c0c7d5]">
       <svg aria-hidden="true">
         {readings.map(({ label }) => (
           <g key={label}>

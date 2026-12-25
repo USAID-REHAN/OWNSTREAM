@@ -1,5 +1,6 @@
 import { AgentApprovalPayload, AgentFinishedPayload, RealtimeEvent } from '@ownstream/shared';
 import { useNavigate } from 'react-router';
+import appIcon from '../../../host/assets/icon.png';
 import { useAgentTasks } from '@/api/hooks';
 import { preferences } from '@/lib/preferences';
 import { useRealtimeEvent } from './RealtimeProvider';
@@ -16,7 +17,7 @@ export function useAgentNotifications(): void {
   const show = (taskId: string, title: string) => {
     if (!preferences.get().notifyAgent || !document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
     // The tag replaces an older message about the same task.
-    const note = new Notification(title, { body: tasks?.find((task) => task.id === taskId)?.title, tag: taskId, icon: '/favicon.svg' });
+    const note = new Notification(title, { body: tasks?.find((task) => task.id === taskId)?.title, tag: taskId, icon: appIcon });
     note.onclick = () => {
       window.focus();
       void navigate(`/tasks/${taskId}`);

@@ -11,6 +11,7 @@ RUN npm ci -w apps/web -w packages/shared -w packages/look
 COPY packages/shared packages/shared
 COPY packages/look packages/look
 COPY apps/web apps/web
+COPY apps/host/assets/icon.png apps/host/assets/logo.png apps/host/assets/
 RUN npm run build -w apps/web
 
 FROM node:22-slim AS runtime

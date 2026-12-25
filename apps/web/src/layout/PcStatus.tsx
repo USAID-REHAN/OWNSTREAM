@@ -24,10 +24,16 @@ export function PcStatus() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.95rem] text-[#c0c7d5]">
       {live && <SafetyCode hostId={pc.id} />}
-      <span className="flex items-center gap-2.5">
-        <i className={cx('size-2 rounded-full', state === 'online' ? 'bg-acc shadow-[0_0_14px_2px_var(--acc)]' : 'bg-muted/60')} />
+      <span className="flex min-w-0 items-center gap-2.5">
+        <span
+          aria-hidden="true"
+          className={cx(
+            'size-2 shrink-0 rounded-full',
+            state === 'online' ? 'bg-good shadow-[0_0_10px_2px_var(--good)]' : 'bg-ground ring-1 ring-line ring-inset',
+          )}
+        />
         {pcs.length > 1 ? (
-          <select aria-label="PC to use" value={pc.id} onChange={(event) => choosePc(event.target.value)} className="well min-h-9 py-1 pl-3 text-[0.95rem]">
+          <select aria-label="PC to use" value={pc.id} onChange={(event) => choosePc(event.target.value)} className="well min-h-9 min-w-0 py-1 pl-3 text-[0.95rem]">
             {pcs.map((device) => (
               <option key={device.id} value={device.id}>
                 {device.name}
@@ -35,9 +41,9 @@ export function PcStatus() {
             ))}
           </select>
         ) : (
-          pc.name
+          <span className="min-w-0 truncate" title={pc.name}>{pc.name}</span>
         )}
-        <span className={state === 'online' ? 'sr-only' : 'text-muted'}>{state === 'online' ? 'is online' : state === 'offline' ? 'is offline' : 'connecting...'}</span>
+        <span className="sr-only">{state === 'online' ? 'is online' : state === 'offline' ? 'is offline' : 'connecting...'}</span>
       </span>
     </div>
   );

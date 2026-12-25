@@ -46,4 +46,5 @@ await Promise.all([
   build({ ...common, platform: 'browser', format: 'iife', entryPoints: ['src/stream/stream-window.ts'], outfile: 'dist/stream/stream-window.js' }),
   cp(here('src/stream/stream.html'), here('dist/stream/stream.html')),
   cp(here('src/renderer/index.html'), here('dist/renderer/index.html')),
+  cp(here('assets/logo.png'), here('dist/renderer/logo.png')),
 ]);

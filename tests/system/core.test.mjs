@@ -117,6 +117,7 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
     await see('Connect your PC in three steps');
 
     await open('/settings');
+    await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Account', exact: true }).click();
     await button('Sign out').click();
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
     await shoot('01-sign-in');
@@ -326,6 +327,7 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
   it('T18 deletes the account everywhere and forgets it on the PC', async () => {
     await open('/settings');
     await shoot('16-settings', { fullPage: true });
+    await page.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: 'Account', exact: true }).click();
     await button('Delete my account').click();
     await page.getByRole('dialog').getByRole('textbox').fill('DELETE');
     await page.getByRole('dialog').getByRole('button', { name: /Delete/ }).click();

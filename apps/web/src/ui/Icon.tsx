@@ -18,6 +18,7 @@ const PATHS = {
   send: 'M4 12l16-7-6 15-3-6z',
   stop: 'M7 7h10v10H7z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  download: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
   warning: 'M12 4l9 16H3zM12 10v4M12 17h.01',
   more: 'M6 12h.01M12 12h.01M18 12h.01',
   expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',

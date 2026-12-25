@@ -22,6 +22,7 @@
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "pngjs": "^7.0.0",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.4",
     "systeminformation": "^5.33.34",
@@ -54,6 +55,9 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
+      "include": "installer/installer.nsh",
+      "installerHeader": "installer/header.bmp",
+      "installerSidebar": "installer/sidebar.bmp",
       "artifactName": "Ownstream-Host-Setup-${version}.exe"
     }
   }

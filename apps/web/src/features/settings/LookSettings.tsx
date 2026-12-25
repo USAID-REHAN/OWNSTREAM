@@ -8,11 +8,11 @@ import { Panel } from '@/ui/layout';
 export function LookSettings() {
   const { theme, effects } = useStore(preferences);
   return (
-    <Panel title="Look">
-      <fieldset className="mb-5 grid gap-3 sm:grid-cols-3">
+    <Panel title="Appearance">
+      <fieldset className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
         <legend className="sr-only">Colours</legend>
         {THEME_NAMES.map((name) => (
-          <label key={name} className="theme-card has-focus-visible:outline-2 has-focus-visible:outline-offset-3" style={{ '--a': THEMES[name].ai, '--b': THEMES[name].play } as CSSProperties}>
+          <label key={name} className="theme-card min-w-0 wrap-anywhere has-focus-visible:outline-2 has-focus-visible:outline-offset-3 max-sm:[&_i]:h-9" style={{ '--a': THEMES[name].ai, '--b': THEMES[name].play } as CSSProperties}>
             <i />
             <span>
               <input type="radio" name="theme" className="sr-only" checked={theme === name} onChange={() => setPreferences({ theme: name })} />

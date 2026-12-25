@@ -30,11 +30,13 @@ describe('SettingsPage', () => {
 
     await user.click(screen.getByRole('radio', { name: 'Violet and rose' }));
     await user.selectOptions(screen.getByLabelText('3D picture'), 'off');
+    await user.click(screen.getByRole('link', { name: 'Chat' }));
     await screen.findByRole('option', { name: 'llama3.2:1b' });
     await user.selectOptions(screen.getByLabelText('Model'), 'llama3.2:1b');
     await screen.findByRole('option', { name: 'Exam coach' });
     await user.selectOptions(screen.getByLabelText('Persona'), 'p1');
     await user.click(screen.getByRole('switch', { name: 'Enter sends the question' }));
+    await user.click(screen.getByRole('link', { name: 'Playing' }));
     await screen.findByRole('option', { name: /Hotel Wi-Fi/ });
     await user.selectOptions(screen.getByLabelText('Stream quality'), 'q1');
     await user.click(screen.getByRole('switch', { name: 'Start with sound' }));
@@ -49,6 +51,7 @@ describe('SettingsPage', () => {
     vi.stubGlobal('Notification', Object.assign(vi.fn(), { requestPermission: ask }));
     fakeApi(API);
     renderPage(<SettingsPage />);
+    await user.click(screen.getByRole('link', { name: 'Notifications' }));
     const box = screen.getByRole('switch', { name: 'Tell me in this browser' });
     await user.click(box);
     expect(await screen.findByText(/does not allow notifications/)).toBeInTheDocument();
@@ -63,6 +66,7 @@ describe('SettingsPage', () => {
     const user = userEvent.setup();
     fakeApi(API);
     renderPage(<SettingsPage />);
+    await user.click(screen.getByRole('link', { name: 'Account' }));
     await user.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(auth.signOut).toHaveBeenLastCalledWith({ scope: 'local' });
     await user.click(screen.getByRole('button', { name: 'Sign out everywhere' }));
@@ -73,12 +77,27 @@ describe('SettingsPage', () => {
     const user = userEvent.setup();
     const calls = fakeApi({ ...API, 'DELETE /me': undefined });
     renderPage(<SettingsPage />);
+    await user.click(screen.getByRole('link', { name: 'Account' }));
     await user.click(await screen.findByRole('button', { name: 'Delete my account' }));
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByRole('button', { name: 'Delete everything' })).toBeDisabled();
     await user.type(dialog.getByRole('textbox'), 'DELETE');
     await user.click(dialog.getByRole('button', { name: 'Delete everything' }));
     await waitFor(() => expect(calls.some((c) => c.route === 'DELETE /me')).toBe(true));
+  });
+
+  it('opens Profile from the account link and keeps edits when switching sections', async () => {
+    const user = userEvent.setup();
+    fakeApi(API);
+    renderPage(<SettingsPage />, { path: '/settings', at: '/settings#account' });
+
+    const name = await screen.findByRole('textbox', { name: 'Name' });
+    await user.clear(name);
+    await user.type(name, 'New name');
+    await user.click(screen.getByRole('link', { name: 'Password' }));
+    expect(screen.queryByRole('textbox', { name: 'Name' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Profile' }));
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('New name');
   });
 });
 

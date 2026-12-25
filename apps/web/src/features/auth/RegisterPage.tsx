@@ -53,7 +53,7 @@ export function RegisterPage() {
         </>
       }
     >
-      <form onSubmit={onSubmit((form) => void register(form))} className="space-y-4">
+      <form onSubmit={onSubmit((form) => void register(form))} className="space-y-3">
         <TextField label="Your name" name="name" autoComplete="name" required maxLength={60} />
         <TextField label="Email" name="email" type="email" autoComplete="email" required />
         <TextField label="Password" name="password" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD_LENGTH} hint={`At least ${MIN_PASSWORD_LENGTH} characters`} />
