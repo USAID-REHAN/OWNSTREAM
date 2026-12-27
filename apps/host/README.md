@@ -25,7 +25,7 @@ Host runs on Windows 10 and 11. The gaming PC needs to be awake and connected wh
 | AI mode | Starts Ollama when needed and serves local chat and agent requests. Chat history stays in local SQLite. |
 | Agent tasks | Gives the agent access to a selected folder and asks for approval before writes or running an approved script. |
 | Play mode | Starts a game from the library and streams its window and audio over WebRTC. The browser sends back game input. |
-| Sharing controls | Shows pairing, active connections, and mode. The tray can pause or resume sharing. It shows a green badge when active and an amber badge when paused. |
+| Sharing controls | Shows pairing, active connections, and mode. The tray can pause or resume sharing. It shows a green dot when active and turns grey with a pause sign when paused. |
 
 ## Run from source
 
@@ -57,7 +57,7 @@ npm run package:host
 The build writes `Ownstream-Host-Setup-<version>.exe` to `apps/host/release`. To preview the wizard, open the `.exe`, click **Next** until you reach **Desktop shortcut**, then click **Cancel** before **Install**. The checkbox starts unchecked. Setup creates a desktop shortcut only when it is checked.
 
 - The [installer script](installer/installer.nsh) defines the branded welcome screen and shortcut option.
-- The [icon generator](scripts/make-icons.mjs) uses the [Ownstream logo artwork](scripts/ownstream-logo.png) to build the app icon, tray variants, website favicon, and wizard images. Run `npm run icons -w apps/host` after changing the artwork.
+- The [icon generator](scripts/make-icons.mjs) draws the Ownstream logo, a ring of blue and orange light around a PC fan, for the app icon, tray variants, website favicon, and wizard images. Run `npm run icons -w apps/host` after changing it.
 - The [release workflow](../../.github/workflows/release_host.yml) builds and publishes the installer when a `host-v*` tag is pushed. See the [release procedure](../../docs/DEPLOYMENT.md#4-host-app-installer).
 
 ## Source and tests

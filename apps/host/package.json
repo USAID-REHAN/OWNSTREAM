@@ -1,7 +1,7 @@
 {
   "name": "@ownstream/host",
   "productName": "Ownstream Host",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Ownstream Host: the Windows app that runs on the home gaming PC",
   "author": "M. Usaidullah Rehan and M. Bilal",
@@ -22,7 +22,6 @@
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
-    "pngjs": "^7.0.0",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.4",
     "systeminformation": "^5.33.34",
