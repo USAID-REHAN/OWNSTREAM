@@ -51,6 +51,7 @@ export class FakeServer {
   /** False after the user removed this PC on the website. */
   paired = true;
   ownerName: string | null = 'Usaid';
+  readonly ownerPassword = 'the password of Usaid';
   conversationIds: unknown = [];
   mode: AppMode | null = null;
   host: Socket | null = null;
@@ -358,6 +359,10 @@ export class FakeServer {
       const jwt = `jwt-${randomUUID()}`;
       this.accessTokens.add(jwt);
       return json(res, 200, { accessToken: jwt, tokenType: 'Bearer', expiresIn: 900 });
+    }
+    if (req.method === 'POST' && path === '/api/host/password-check') {
+      if (!this.paired || !this.authorized(req)) return json(res, 401, { message: 'Unknown or unpaired device' });
+      return json(res, 200, { correct: (JSON.parse(Buffer.concat(parts).toString()) as { password: string }).password === this.ownerPassword });
     }
     if (path === '/api/host/device') {
       if (!this.paired || !this.authorized(req)) return json(res, 401, { message: 'Unknown or unpaired device' });

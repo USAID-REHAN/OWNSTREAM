@@ -46,6 +46,8 @@ export interface SessionManagerDeps {
   refusal: () => string | null;
   /** Seconds since the last key press or mouse move on this PC. */
   idleSeconds: () => number;
+  /** Nobody can answer a question at a locked PC. */
+  isLocked: () => boolean;
   /** The person at the PC wants to be asked about every session. */
   askAlways: () => boolean;
   /** The windows of this PC. Missing in tests, and then a session never shows or ends with a game. */
@@ -233,6 +235,9 @@ export class SessionManager {
     const { game } = request;
     const deadline = Date.now() + (this.deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS);
     const ask = async (kind: 'session' | 'program', title: string, message: string, detail?: string) => {
+      if (this.deps.isLocked()) {
+        throw new Refused(kind === 'session' ? 'The PC is locked, so nobody can accept this session there' : 'The PC is locked. Start this game once while it is unlocked, and allow it there');
+      }
       this.deps.onStatus(request.sessionId, 'asking');
       const { result } = this.deps.approvals.ask({ kind, title, message, detail, timeoutMs: deadline - Date.now(), signal: closed.signal });
       const answer = await result;

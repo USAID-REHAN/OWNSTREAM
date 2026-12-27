@@ -1,0 +1,164 @@
+@import '@ownstream/look/look.css';
+@import './padlock.css';
+
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  margin: 0;
+  overflow: hidden;
+  background: var(--base);
+  color: var(--ink);
+  font: 400 17px/1.5 var(--font);
+  user-select: none;
+}
+p,
+h1 {
+  margin: 0;
+}
+/* One slow light behind the padlock. */
+.light {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(46vmin 46vmin at 50% 46%, color-mix(in srgb, var(--acc) 42%, transparent), transparent);
+  animation: breathe 7s ease-in-out infinite alternate;
+}
+/* On a 4K screen the moving light took a quarter of the pictures from the game under it. */
+body[data-playing='true'] .light {
+  animation-play-state: paused;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.45;
+  }
+}
+main {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: min(420px, 90vw);
+  text-align: center;
+}
+.time {
+  font-size: 76px;
+  font-weight: 560;
+  font-stretch: 114%;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.lock {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  margin: 38px 0 22px;
+  border-radius: 50%;
+  background: linear-gradient(color-mix(in srgb, var(--acc) 72%, #fff), var(--acc));
+  color: #07090f;
+  --hole: var(--acc);
+  box-shadow:
+    inset 0 1px #ffffff9c,
+    0 18px 70px -8px var(--acc);
+  transition: box-shadow 0.4s;
+}
+.lock svg {
+  width: 54px;
+}
+h1 {
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.soft {
+  color: var(--soft);
+}
+.small {
+  font-size: 14px;
+}
+.bad {
+  color: var(--bad);
+}
+#problem:empty {
+  display: none;
+}
+form {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin-top: 26px;
+}
+label {
+  font-size: 15px;
+  font-weight: 560;
+}
+.password {
+  position: relative;
+}
+.password input {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 70px 0 16px;
+  font: inherit;
+}
+.eye {
+  position: absolute;
+  inset: 5px 5px 5px auto;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.eye:hover {
+  color: #fff;
+}
+#hint {
+  margin-top: 26px;
+}
+form.wrong .password {
+  animation: shake 0.36s;
+}
+@keyframes shake {
+  25% {
+    transform: translateX(-9px);
+  }
+  50% {
+    transform: translateX(7px);
+  }
+  75% {
+    transform: translateX(-4px);
+  }
+}
+body[data-open='true'] {
+  opacity: 0;
+  transition: opacity 0.35s 0.35s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .light,
+  form.wrong .password {
+    animation: none;
+  }
+}
+@media (max-height: 640px) {
+  .time {
+    font-size: 48px;
+  }
+  .lock {
+    width: 72px;
+    height: 72px;
+    margin: 18px 0 12px;
+  }
+  .lock svg {
+    width: 36px;
+  }
+}

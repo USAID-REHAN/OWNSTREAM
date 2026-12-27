@@ -37,6 +37,10 @@
         <button id="end-session" type="button" class="btn btn-danger" hidden>End session</button>
         <button id="pause" type="button" class="btn btn-quiet" hidden>Pause sharing</button>
         <button id="resume" type="button" class="btn" hidden>Resume sharing</button>
+        <button id="lock" type="button" class="lock-switch" role="switch" aria-checked="false" aria-describedby="lock-hint" data-closed="false" hidden>
+          <span class="lock-track"><span id="lock-knob" class="lock-knob"></span></span>
+          <span class="lock-text"><b>Lock this PC</b><small id="lock-hint" class="soft">The website still works</small></span>
+        </button>
       </div>
     </aside>
 
@@ -126,6 +130,20 @@
         <button id="confirm-no" type="button" class="btn btn-quiet">Cancel</button>
         <button id="confirm-yes" type="button" class="btn btn-danger"></button>
       </div>
+    </dialog>
+    <dialog id="lock-setup" aria-labelledby="lock-title" aria-describedby="lock-about">
+      <form id="lock-form">
+        <h2 id="lock-title">Lock this PC</h2>
+        <p id="lock-about" class="soft">The lock covers the screen, and nobody at the PC can open anything. Chats, agent tasks and games of the website go on. You unlock it with the password you enter here.</p>
+        <label class="field"><span id="lock-label"></span><input id="lock-password" class="well" type="password" autocomplete="off" maxlength="200" spellcheck="false" /></label>
+        <label class="reveal"><input id="lock-reveal" type="checkbox" /> Show the password</label>
+        <p class="soft small">The app asks for it only the first time. Keep a password for Windows too: it protects the PC after a restart, and when somebody opens the Task Manager.</p>
+        <p id="lock-problem" class="bad" role="alert" hidden></p>
+        <div class="buttons">
+          <button id="lock-cancel" type="button" class="btn btn-quiet">Cancel</button>
+          <button id="lock-yes" type="submit" class="btn">Lock now</button>
+        </div>
+      </form>
     </dialog>
     <div id="drop" aria-hidden="true" hidden><p>Let go to add this game</p></div>
   </body>

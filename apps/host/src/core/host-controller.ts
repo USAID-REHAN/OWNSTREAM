@@ -21,6 +21,7 @@ import { findOllama, OllamaProgram } from './ollama-program';
 import { OllamaService } from './ollama-service';
 import { Outbox } from './outbox';
 import { PairingFlow } from './pairing';
+import { LockScreen, PcLock } from './pc-lock';
 import { Preferences, readPreferences, savePreferences } from './preferences';
 import { parseConversationId, parseMode } from './payloads';
 import { ApiError, DeviceInfo, ServerApi } from './server-api';
@@ -57,6 +58,9 @@ export interface HostControllerDeps {
   hostOs: string;
   store: HostStore;
   vault: TokenVault;
+  /** What locks this PC, and where the hash of the password is kept. Without them the PC cannot be locked. */
+  lockScreen?: LockScreen;
+  lockVault?: TokenVault;
   stats: StatsSource;
   system: SystemActions;
   idleSeconds: () => number;
@@ -82,6 +86,7 @@ export interface HostControllerDeps {
 
 const PAUSED = 'paused';
 const DEVICE = 'device';
+const LOCKED = 'locked';
 const STREAMING_MESSAGE = 'The PC switched to Play mode';
 const PAUSED_MESSAGE = 'Sharing was paused on the PC';
 /** Saying goodbye to the server must not hold up the person who pressed Pause or Quit. */
@@ -106,6 +111,7 @@ export class HostController {
   private readonly chat: ChatService;
   private readonly agent: AgentRunner;
   private readonly sessions: SessionManager;
+  private readonly lock: PcLock;
 
   private view: HostState['view'] = 'starting';
   private token: string | null = null;
@@ -199,7 +205,7 @@ export class HostController {
       onChange: changed,
       onAsked: (approval) => {
         this.emit({ event: 'approval', id: approval.id, kind: approval.kind, title: approval.title });
-        deps.onAttention?.(approval);
+        if (!this.lock.locked) deps.onAttention?.(approval);
       },
       onClosed: ({ id }, result) => this.emit({ event: 'approval_closed', id, result }),
     });
@@ -239,6 +245,21 @@ export class HostController {
       statusRetryMs: timings.statusRetryMs,
     });
 
+    this.lock = new PcLock({
+      screen: (deps.lockVault && deps.lockScreen) ?? null,
+      vault: deps.lockVault ?? noVault,
+      isPassword: async (password, signal) => {
+        if (!this.token) throw new ApiError('This PC is not paired', null);
+        return this.api.isPassword(this.token, password, signal);
+      },
+      remember: (locked) => {
+        store.setSetting(LOCKED, locked ? '1' : null);
+        this.emit({ event: 'lock', locked });
+      },
+      onChange: changed,
+      log,
+    });
+
     const engine = (deps.streamEngine ?? noStreamEngine)({
       emit: (event: string, payload: object) => void send(event, payload),
       endSession: (reason) => void this.sessions.end(reason),
@@ -265,6 +286,7 @@ export class HostController {
         return this.modes.is('streaming') ? null : 'Switch the PC to Play mode first';
       },
       idleSeconds: deps.idleSeconds,
+      isLocked: () => this.lock.locked,
       askAlways: () => this.preferences.askEverySession,
       idleLimit: () => this.preferences.idleMinutes,
       onStatus: (sessionId, status, reason) => this.emit({ event: 'session', sessionId, status, reason }),
@@ -312,7 +334,12 @@ export class HostController {
       notice = 'The saved sign in of this PC could not be read. Please pair it again.';
       return null;
     });
-    if (!this.token) return this.startPairing(notice);
+    if (!this.token) {
+      this.store.setSetting(LOCKED, null);
+      await this.lock.forget();
+      return this.startPairing(notice);
+    }
+    await this.lock.start(this.store.setting(LOCKED) === '1');
     this.view = 'main';
     if (!this.paused) this.connection.start(this.token);
     this.changed();
@@ -341,6 +368,7 @@ export class HostController {
       browsers: this.channels.list().map(({ id, safetyCode, openedAt }) => ({ id, safetyCode, openedAt })),
       approvals: this.approvals.list(),
       session: this.sessions.view,
+      lock: this.lock.view,
       agent: this.agent.view,
       programs: this.store.allowedPrograms(),
       library: this.library.view,
@@ -353,7 +381,15 @@ export class HostController {
 
   /** Does what a button asks. Returns a problem in plain words, or null. */
   async run(command: HostCommand): Promise<string | null> {
+    // The website goes on working, but at the PC itself nothing can be changed.
+    if (this.lock.locked && command.cmd !== 'unlock') return 'This PC is locked';
     switch (command.cmd) {
+      case 'lock':
+        if (!this.token) return 'Pair this PC first';
+        // The lock is for a PC the website uses. Without a connection, removing the PC there could not open it either.
+        return this.paused ? 'Sharing is paused, so the website could not use the locked PC. Resume sharing first' : this.lock.lock(command.password);
+      case 'unlock':
+        return this.lock.unlock(command.password);
       case 'mode':
         await this.modes.set(command.mode);
         return null;
@@ -475,6 +511,7 @@ export class HostController {
     // Also closes the channels. The session would go on for a while without the server.
     this.connection.stop();
     void this.sessions.end('this PC was removed from the account');
+    await this.lock.forget();
     await this.deps.vault.clear().catch(() => undefined);
     await atMost(GOODBYE_MS, this.agent.stopAll(message));
     this.outbox.clear();
@@ -712,6 +749,8 @@ export class HostController {
     });
   }
 }
+
+const noVault: TokenVault = { isAvailable: async () => false, load: async () => null, save: async () => undefined, clear: async () => undefined };
 
 function startMode({ startMode, lastMode }: Preferences): AppMode {
   return startMode === 'last' ? lastMode : startMode;

@@ -9,11 +9,13 @@ import { HostController } from '../core/host-controller';
 import type { HostCommand, HostState } from '../core/host-state';
 import { nodeSystemActions, SystemActions } from '../core/launcher';
 import { StatsReader } from '../core/stats';
+import type { Desktop } from '../core/desktop';
 import { SqliteStore } from '../core/store';
 import { atMost } from '../core/wait';
 import { ollamaOnThisPc } from '../core/ollama-program';
 import { createStreamEngine, useFastCapture } from '../stream/stream-engine';
 import { windowsDesktop } from '../stream/windows-desktop';
+import { LockWindows } from './lock-windows';
 import { SafeStorageVault } from './safe-storage-vault';
 import { HostTray } from './tray';
 import { HostWindow } from './window';
@@ -48,15 +50,30 @@ function readConfig(): HostConfig {
 
 async function run(config: HostConfig): Promise<void> {
   const store = new SqliteStore(join(config.dataDir, 'ownstream.db'));
-  const desktop = windowsDesktop();
+  const windows = windowsDesktop();
+  // While somebody types the password at the locked PC, the keyboard stays there and does not go back to the game.
+  const desktop: Desktop = { ...windows, focus: (handle) => void (lock.hasKeyboard || windows.focus(handle)) };
+  const lock: LockWindows = new LockWindows({
+    files: join(__dirname, 'lock'),
+    state: () => controller.state,
+    unlock: (password) => controller.run({ cmd: 'unlock', password }),
+    focus: windows.focus,
+    onCovered: () => window.hide(),
+    // Showing the window would take the keyboard from a game somebody is playing.
+    onOpened: () => {
+      if (!controller.state.session) window.show();
+    },
+  });
   let stopping = false;
 
-  const controller = new HostController({
+  const controller: HostController = new HostController({
     config,
     hostName: hostname().slice(0, 60) || 'Windows PC',
     hostOs: osVersion().slice(0, 60),
     store,
     vault: new SafeStorageVault(join(config.dataDir, 'device-token.bin')),
+    lockVault: new SafeStorageVault(join(config.dataDir, 'lock-password.bin')),
+    lockScreen: lock,
     stats: new StatsReader(),
     system: systemActions,
     idleSeconds: () => powerMonitor.getSystemIdleTime(),
@@ -69,6 +86,7 @@ async function run(config: HostConfig): Promise<void> {
       if (stopping) return;
       window.update();
       tray.update(state);
+      lock.update(state);
       keepAwake(state);
     },
     onAttention: (approval) => {
@@ -83,13 +101,15 @@ async function run(config: HostConfig): Promise<void> {
     command,
     shell: doShellAction,
     ask: answer,
-    closed: () => app.quit(),
+    closed: () => void (isLocked() || app.quit()),
   });
+  const isLocked = () => controller.state.lock.locked;
   const open = () => {
+    if (isLocked()) return;
     window.show();
     controller.wake();
   };
-  const tray = new HostTray(assets, { open, command: (value) => void command(value), quit: () => app.quit() });
+  const tray = new HostTray(assets, { open, command: (value) => void command(value), quit: () => void (isLocked() || app.quit()) });
 
   function notify(title: string, body: string): void {
     if (!Notification.isSupported()) return;
@@ -99,6 +119,7 @@ async function run(config: HostConfig): Promise<void> {
   }
 
   async function doShellAction(action: ShellAction): Promise<string | null> {
+    if (isLocked()) return 'This PC is locked';
     switch (action.action) {
       case 'get_ollama':
         await shell.openExternal(OLLAMA_DOWNLOAD_PAGE);
@@ -147,15 +168,15 @@ async function run(config: HostConfig): Promise<void> {
   }
 
   let blocker: number | null = null;
+  let blocked: Parameters<typeof powerSaveBlocker.start>[0] | null = null;
   /** Keeps Windows from sleeping while the website can reach this PC, when the person wants that. */
-  function keepAwake({ preferences, server }: HostState): void {
-    const wanted = preferences.keepAwake && server === 'connected';
-    if (wanted === (blocker !== null)) return;
-    if (blocker === null) blocker = powerSaveBlocker.start('prevent-app-suspension');
-    else {
-      powerSaveBlocker.stop(blocker);
-      blocker = null;
-    }
+  function keepAwake({ preferences, server, lock: { locked } }: HostState): void {
+    // A locked PC also keeps its screen on: when Windows turns it off, it can go to its own lock screen, and that stops every game stream.
+    const wanted = locked ? 'prevent-display-sleep' : preferences.keepAwake && server === 'connected' ? 'prevent-app-suspension' : null;
+    if (wanted === blocked) return;
+    if (blocker !== null) powerSaveBlocker.stop(blocker);
+    blocker = wanted && powerSaveBlocker.start(wanted);
+    blocked = wanted;
   }
 
   process.off('uncaughtException', logError);
@@ -187,7 +208,7 @@ async function run(config: HostConfig): Promise<void> {
   await controller.start();
   tray.update(controller.state);
   keepAwake(controller.state);
-  if (!process.argv.includes(HIDDEN)) window.show();
+  if (!process.argv.includes(HIDDEN) && !isLocked()) window.show();
 }
 
 /** Only where it happened: the message of an error can hold a piece of the text that caused it. */

@@ -1,0 +1,42 @@
+/* The shackle turns on its right leg. It snaps shut with a little weight and springs open. */
+.padlock {
+  display: block;
+  overflow: visible;
+}
+.padlock .shackle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  transform: translateY(-2.2px) rotate(26deg);
+  transform-origin: 16.4px 11.6px;
+  transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.padlock .body {
+  fill: currentColor;
+}
+.padlock .keyhole {
+  stroke: var(--hole, #0b0e14);
+  stroke-width: 2.1;
+  stroke-linecap: round;
+}
+[data-closed='true'] .padlock .shackle {
+  transform: none;
+  transition-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6);
+  transition-duration: 0.22s;
+}
+[data-closed='true'] .padlock {
+  animation: shut 0.42s 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@keyframes shut {
+  30% {
+    transform: translateY(5%) scale(0.95);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .padlock,
+  .padlock .shackle {
+    animation: none !important;
+    transition: none !important;
+  }
+}

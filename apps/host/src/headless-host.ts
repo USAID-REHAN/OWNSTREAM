@@ -19,6 +19,7 @@ import { MemoryVault, PlainFileVault } from './test-vaults';
  *   {"cmd":"mode","mode":"streaming"}   {"cmd":"approve","id":"..."}   {"cmd":"reject","id":"..."}
  *   {"cmd":"pause"}   {"cmd":"resume"}   {"cmd":"end_session"}   {"cmd":"unpair"}   {"cmd":"new_code"}
  *   {"cmd":"download_model"}   {"cmd":"forget_program","id":1}
+ *   {"cmd":"lock","password":"..."}   {"cmd":"unlock","password":"..."}   without covering the screen
  *   {"cmd":"idle","seconds":600}   pretends nobody touched the PC for that long
  *   {"cmd":"state"}                prints the current state
  *   {"cmd":"quit"}
@@ -76,6 +77,7 @@ async function main({ streamEngine, desktop, startProgram }: HeadlessParts): Pro
   const store = new SqliteStore(join(config.dataDir, 'ownstream.db'));
   // "file" keeps the token readable on disk, so a test can restart the host and stay paired.
   const vault = process.env.OWNSTREAM_TEST_VAULT === 'file' ? new PlainFileVault(join(config.dataDir, 'test-token.txt')) : new MemoryVault();
+  const lockVault = process.env.OWNSTREAM_TEST_VAULT === 'file' ? new PlainFileVault(join(config.dataDir, 'test-lock.txt')) : new MemoryVault();
   let idleSeconds = 0;
 
   const controller = new HostController({
@@ -84,6 +86,8 @@ async function main({ streamEngine, desktop, startProgram }: HeadlessParts): Pro
     hostOs: osVersion().slice(0, 60),
     store,
     vault,
+    lockVault,
+    lockScreen: { cover: async () => null, uncover: () => undefined },
     stats: new StatsReader(),
     system: { ...(process.env.OWNSTREAM_FAKE_LAUNCH === '1' ? recorder : real), ...(startProgram ? { startProgram } : {}) },
     idleSeconds: () => idleSeconds,
@@ -146,7 +150,7 @@ async function main({ streamEngine, desktop, startProgram }: HeadlessParts): Pro
 
 /** The state without anything that could hold a secret, a note or a prompt. */
 function summary(controller: HostController) {
-  const { view, server, mode, switchingTo, pairing, device, browsers, approvals, session, agent, ollama, programs } = controller.state;
+  const { view, server, mode, switchingTo, pairing, device, browsers, approvals, session, agent, ollama, programs, lock } = controller.state;
   return {
     view,
     server,
@@ -160,6 +164,7 @@ function summary(controller: HostController) {
     agent: agent && { taskId: agent.taskId, status: agent.status, steps: agent.steps },
     ollama: { state: ollama.state, modelInstalled: ollama.modelInstalled },
     programs,
+    lock,
   };
 }
 

@@ -1,6 +1,6 @@
 import { AGENT_FOLDER } from '@ownstream/shared';
 import { HELP_TEXT } from '../src/telegram/telegram.service';
-import { bearer, startTestApp, TestApp, TestUser } from './test-app';
+import { bearer, startTestApp, TEST_PASSWORD, TestApp, TestUser } from './test-app';
 
 /**
  * Integration tests (SCRUM-57): real HTTP requests through the whole server (guards, validation,
@@ -128,6 +128,18 @@ describe('Ownstream API with two accounts', () => {
     await t.http.delete(`/api/devices/${payload.sub}`).set(bearer(a)).expect(204);
     await t.http.get('/api/host/device').set(asJwt).expect(401);
     await t.http.post('/api/host/token').set(deviceToken).expect(401);
+  });
+
+  it('tells a paired PC whether a password is the one of its owner, a few times a minute and nobody else', async () => {
+    const check = (headers: object, body: object) => t.http.post('/api/host/password-check').set(headers as Record<string, string>).send(body);
+    await check({}, { password: TEST_PASSWORD }).expect(401);
+    await check(bearer(a), { password: TEST_PASSWORD }).expect(401);
+
+    await check(hostToken, { password: TEST_PASSWORD }).expect(200, { correct: true });
+    await check(hostToken, { password: 'wrong' }).expect(200, { correct: false });
+    await check(hostToken, { password: { $ne: null } }).expect(400);
+    // The five tries of this minute are used up, also for the right password.
+    await check(hostToken, { password: TEST_PASSWORD }).expect(429);
   });
 
   it('refuses an expired pairing code (T04)', async () => {

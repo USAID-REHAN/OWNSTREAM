@@ -65,6 +65,10 @@ export class HostWindow {
     this.window.focus();
   }
 
+  hide(): void {
+    this.window.hide();
+  }
+
   /** Puts the window on top of a game or browser for a moment, because somebody has to answer a question. */
   demandAttention(): void {
     this.window.setAlwaysOnTop(true);

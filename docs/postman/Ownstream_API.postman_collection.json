@@ -279,6 +279,42 @@
           "response": []
         },
         {
+          "name": "POST /host/password-check",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{deviceJwt}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/host/password-check",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "host",
+                "password-check"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
           "name": "GET /host/device",
           "request": {
             "auth": {

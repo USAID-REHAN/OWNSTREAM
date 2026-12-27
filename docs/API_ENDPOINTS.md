@@ -1,7 +1,7 @@
 # Ownstream API endpoints
 
 Made by `node apps/server/scripts/api-endpoints.mjs` from the OpenAPI document of the running server
-(56 REST endpoints). The same list can be tried out at **/api/docs** (Swagger UI) on any copy of the
+(57 REST endpoints). The same list can be tried out at **/api/docs** (Swagger UI) on any copy of the
 server; the raw document is at **/api/docs-json**.
 
 ## Logins
@@ -49,6 +49,7 @@ answer 404, and too many requests answer 429 with `Retry-After`.
 | `GET` | `/api/host/pairing-status/{code}` | none | The host app asks whether its code was entered on the website; the device token is handed out once. |
 | `POST` | `/api/host/token` | device token | Swaps the pairing token for a JWT that is valid for 15 minutes (HS256). |
 | `GET` | `/api/host/device` | device JWT or device token | The host app reads its own name and owner. |
+| `POST` | `/api/host/password-check` | device JWT or device token | The lock of the PC asks whether a password is the one of its owner. Answers only yes or no, 5 times a minute. |
 | `DELETE` | `/api/host/device` | device JWT or device token | The PC removes itself. Its token and JWTs stop working at once. |
 | `GET` | `/api/host/games` | device JWT or device token | The host app reads the games of its PC. |
 | `POST` | `/api/host/games` | device JWT or device token | The host app adds a game. The same launch target or the same game twice is refused (409). |

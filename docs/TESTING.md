@@ -1,6 +1,6 @@
 # Test results
 
-Last full run: 27 and 28 December 2026, version 1.1.0 of the host app.
+Last full run: 28 December 2026, version 1.2.0 of the host app. The stream test ran last with version 1.1.0.
 
 ## Automated tests
 
@@ -8,10 +8,10 @@ Last full run: 27 and 28 December 2026, version 1.1.0 of the host app.
 |---|---|---|---|
 | Shared package: encryption, message contract, launch targets, stream messages, heavy load | `npm test -w packages/shared` | 35 | pass |
 | Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits, the relay for game streams | `npm test -w apps/server` | 291 | pass |
-| Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation, the account history, SQL in every kind of field, and broken input | `npm run test:e2e` | 21 | pass |
+| Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation, the account history, SQL in every kind of field, broken input, and the password check for a locked PC | `npm run test:e2e` | 22 | pass |
 | Website: pages, settings, encrypted connection, controller, and answers as files | `npm test -w apps/web` | 136 | pass |
-| Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input | `npm test -w apps/host` | 278 | pass |
-| Whole system in a real browser, with stand-ins for Supabase, the AI model and Telegram | `npm run test:system` | 26 | pass |
+| Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input, the lock | `npm test -w apps/host` | 298 | pass |
+| Whole system in a real browser, with stand-ins for Supabase, the AI model and Telegram | `npm run test:system` | 29 | pass |
 | Built in stream on the gaming laptop: a stand-in game in a real window, with its sound, and WebRTC | `npm run test:stream` | 8 | pass, also with `FULL_SCREEN=1`, and with `RELAY_ONLY=1`, where everything goes through a relay |
 
 The automatic tests use a stand-in for the AI model, so they cannot show how well the real one works. On 27 December the agent also
@@ -105,10 +105,30 @@ Two copies of the server (`server1`, `server2`) behind nginx, with Redis, from `
 | A PC connects over WebSocket through nginx (to server1), then is removed on server2 | server1 closes its socket within a second, and its entry in Redis is gone |
 | Forged JWT | refused with 401 |
 | Redis stopped | both copies answer in 10 to 50 ms (3 ms on 27 December), `/api/health` says `"redis":"down"`, `/api/health/ready` 503, pairing still works; back by itself when Redis starts |
-| Swagger UI at `/api/docs` | opens in the browser, 56 endpoints |
+| Swagger UI at `/api/docs` | opens in the browser, 57 endpoints |
 
 The first Redis test failed: every request waited more than 10 seconds while Redis was stopped. It was fixed (see
 below) and tried again.
+
+## The lock of the PC
+
+On 28 December both ways to lock the gaming laptop were measured with a stand-in game and the capture of its window.
+
+| | Lock of Windows (Win+L) | A window of our own over the game |
+|---|---|---|
+| Game | goes on, 60 pictures per second | goes on, 34 pictures per second (38 without the lock) |
+| Picture for the website | stops after about 1 second and does not come back | goes on, 34 pictures per second (37 without the lock) |
+| Keyboard and mouse of the website | 0 keys reached the game | 5 of 5 keys and clicks reached the game |
+| Input made at the PC | cannot reach the game | 0 of 5 keys and clicks reached the game |
+| AI model | answered in 4 seconds | not measured, it does not use the screen |
+
+The input made at the PC was simulated by a program. The two columns were measured with windows of different sizes, so their
+pictures per second cannot be compared with each other.
+
+The finished lock was then tried on the same laptop with the stand-in game and simulated input. Twelve ways to get out of it, such as
+Win, Win+R, Alt+Tab, Alt+F4 and Ctrl+Shift+Esc, opened nothing. While the game ran, no key or click of the PC reached it, and those of
+the website did. The moving light of the lock took about a quarter of the pictures from the game, so it now stands still while somebody
+plays. After that the game had 34 to 36 pictures per second under the lock, and 22 to 37 without it.
 
 ## Security checks
 

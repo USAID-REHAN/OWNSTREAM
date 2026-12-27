@@ -4,6 +4,7 @@ import type { ApprovalKind, ApprovalResult, ApprovalView } from './approvals';
 import { GameChange, LibraryView, NewGame, parseGameChange, parseNewGame } from './games/library';
 import type { OllamaView } from './ollama-service';
 import type { PairingView } from './pairing';
+import type { LockView } from './pc-lock';
 import { parsePreferences, Preferences } from './preferences';
 import type { SessionView } from './sessions';
 import type { ActivityEntry, AllowedProgram } from './store';
@@ -24,6 +25,7 @@ export interface HostState {
   browsers: { id: string; safetyCode: string; openedAt: string }[];
   approvals: ApprovalView[];
   session: SessionView | null;
+  lock: LockView;
   agent: AgentView | null;
   programs: AllowedProgram[];
   library: LibraryView;
@@ -40,18 +42,23 @@ export type HostCommand =
   | { cmd: 'mode'; mode: AppMode }
   | { cmd: 'approve' | 'reject'; id: string }
   | { cmd: 'pause' | 'resume' | 'end_session' | 'unpair' | 'new_code' | 'download_model' | 'refresh_games' | 'clear_activity' }
+  /** The password is asked for only until the app knows it. */
+  | { cmd: 'lock'; password: string | null }
+  | { cmd: 'unlock'; password: string }
   | { cmd: 'add_game'; game: NewGame }
   | { cmd: 'change_game'; id: string; change: GameChange }
   | { cmd: 'remove_game'; id: string }
   | { cmd: 'set'; preferences: Partial<Preferences> }
   | { cmd: 'forget_program'; id: number };
 
+const MAX_PASSWORD = 200;
+const isPassword = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= MAX_PASSWORD;
 const isId = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f-]{36}$/i.test(value);
 
 /** Returns a clean copy, or null when the command is not one of the list. */
 export function parseCommand(value: unknown): HostCommand | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { cmd, mode, id, game: newGame, change: gameChange, preferences: chosen } = value as Record<string, unknown>;
+  const { cmd, mode, id, game: newGame, change: gameChange, preferences: chosen, password } = value as Record<string, unknown>;
   switch (cmd) {
     case 'mode':
       return mode === 'ai' || mode === 'streaming' ? { cmd, mode } : null;
@@ -59,6 +66,11 @@ export function parseCommand(value: unknown): HostCommand | null {
     case 'reject':
     case 'remove_game':
       return isId(id) ? { cmd, id } : null;
+    case 'lock':
+      if (password === undefined || password === null) return { cmd, password: null };
+      return isPassword(password) ? { cmd, password } : null;
+    case 'unlock':
+      return isPassword(password) ? { cmd, password } : null;
     case 'add_game': {
       const game = parseNewGame(newGame);
       return game && { cmd, game };
@@ -103,6 +115,7 @@ export type HostEvent =
   | { event: 'mode'; mode: AppMode }
   | { event: 'paused' }
   | { event: 'resumed' }
+  | { event: 'lock'; locked: boolean }
   | { event: 'browsers'; safetyCodes: string[] }
   | { event: 'session'; sessionId: string; status: string; reason?: string }
   | { event: 'approval'; id: string; kind: ApprovalKind; title: string }

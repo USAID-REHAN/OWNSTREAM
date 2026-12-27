@@ -20,6 +20,8 @@ export interface TestUser {
   token: string;
 }
 
+export const TEST_PASSWORD = 'the-password-of-every-test-user';
+
 /**
  * Supabase stand-in: each test user gets a made-up access token. Everything else (guards,
  * validation, throttling, services, Postgres) is the real server.
@@ -52,6 +54,9 @@ class FakeSupabase {
       return builder;
     },
   };
+
+  /** Every test user has the same password. */
+  isPassword = async (email: string, password: string) => [...this.users.values()].some((user) => user.email === email) && password === TEST_PASSWORD;
 
   addUser({ app = {}, own = {} }: Metadata = {}): TestUser {
     const user = { id: randomUUID(), token: `token-${randomUUID()}` };

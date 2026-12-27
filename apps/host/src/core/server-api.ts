@@ -89,6 +89,13 @@ export class ServerApi {
     return { name: String(body.name ?? ''), ownerName: typeof body.ownerName === 'string' ? body.ownerName : null };
   }
 
+  /** For the lock of this PC: is this the password of the account it is paired with? */
+  async isPassword(token: string, password: string, signal?: AbortSignal): Promise<boolean> {
+    const { body } = await this.asDevice(token, 'POST', '/api/host/password-check', JSON.stringify({ password }), signal);
+    if (typeof body.correct !== 'boolean') throw new ApiError('The server sent an answer this app does not understand', 200);
+    return body.correct;
+  }
+
   async unpair(token: string): Promise<void> {
     await this.asDevice(token, 'DELETE', '/api/host/device');
     this.access = null;
@@ -126,9 +133,9 @@ export class ServerApi {
    * which answers with a JWT for 15 minutes; every other route gets that JWT. When the server refuses the JWT
    * (it was revoked, or the server got a new secret), a new one is fetched once.
    */
-  private async asDevice(token: string, method: string, path: string, body?: string): Promise<{ body: Json; serverTime: number }> {
+  private async asDevice(token: string, method: string, path: string, body?: string, signal?: AbortSignal): Promise<{ body: Json; serverTime: number }> {
     const send = (authorization: string) =>
-      this.request(method, path, { headers: { Authorization: authorization, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body });
+      this.request(method, path, { headers: { Authorization: authorization, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body, signal });
     const first = await this.authorization(token);
     try {
       return await send(first);

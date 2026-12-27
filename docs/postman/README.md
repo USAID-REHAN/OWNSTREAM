@@ -55,6 +55,7 @@ games, never the desktop of the PC.
 | PATCH /sessions/:id | 200 | `{ "action": "end" }` ends the session; `{ "note": "..." }` adds a note. DELETE works only on an ended session (409 otherwise). |
 | GET /sessions/:id/ice-servers | 200 while the session runs | The STUN and TURN servers for the stream. 404 when the session is not active or belongs to another user. |
 | GET or DELETE /host/device | 200 or 204 | Uses the device token, not the login. 401 after the host was unpaired. |
+| POST /host/password-check | 200, `correct` true or false | For the lock of the PC. Fill in the password of the owner yourself and do not save it. More than 5 a minute gives 429. |
 | POST /telegram/link-code | 201 | A 6 digit code for 10 minutes; send `/start CODE` to the bot. 503 if the server has no bot token. |
 | POST /agent-tasks | 201 | The task stays `queued` until the host app is online in AI mode. |
 | PATCH /agent-tasks/:id (approve or reject) | 409 while queued | Approve and reject work only while the task is `waiting_approval`, which needs the host app running. Cancel works on any open task. |

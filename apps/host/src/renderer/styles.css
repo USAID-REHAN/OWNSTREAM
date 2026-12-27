@@ -1,5 +1,6 @@
 /* The window of the host app. Colours, glass, buttons and game cases come from the shared look. */
 @import '@ownstream/look/look.css';
+@import '../lock/padlock.css';
 
 * {
   box-sizing: border-box;
@@ -135,6 +136,101 @@ small {
 }
 #mode {
   width: 100%;
+}
+
+/* The lock: the knob is a padlock. It slides over, and only then its shackle closes. */
+.lock-switch {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 9px 14px 9px 9px;
+  border: 0;
+  border-radius: 99px;
+  background: #ffffff0f;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px #ffffff24,
+    inset 0 0 0 1px #ffffff14;
+  transition: background 0.2s;
+}
+.lock-switch:hover {
+  background: #ffffff1c;
+}
+.lock-switch:disabled {
+  cursor: default;
+}
+.lock-switch b,
+.lock-switch small {
+  display: block;
+  line-height: 1.3;
+}
+.lock-switch b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.lock-switch small {
+  font-size: 13px;
+}
+.lock-track {
+  position: relative;
+  width: 78px;
+  height: 44px;
+  border-radius: 99px;
+  background: #05070cb0;
+  box-shadow:
+    inset 0 2px 5px #000a,
+    inset 0 0 0 1px #ffffff2e;
+  transition: background 0.3s;
+}
+.lock-knob {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(#fff, #c9d0de);
+  color: #131926;
+  --hole: #dfe4ee;
+  box-shadow: 0 2px 6px #000a;
+  transition: transform 0.4s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+.lock-knob svg {
+  width: 20px;
+}
+.lock-switch:hover .lock-knob {
+  transform: translateX(3px);
+}
+.lock-switch[data-closed='true'] .lock-track {
+  background: var(--acc);
+}
+.lock-switch[data-closed='true'] .lock-knob {
+  transform: translateX(34px);
+}
+.lock-switch[data-closed='true'] .shackle {
+  transition-delay: 0.22s;
+}
+#lock-form {
+  display: grid;
+  gap: 14px;
+}
+.reveal {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 14.5px;
+}
+.reveal input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--acc);
 }
 
 /* ---- The right side ---- */

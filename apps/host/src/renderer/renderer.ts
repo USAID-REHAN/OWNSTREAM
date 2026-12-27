@@ -4,6 +4,7 @@ import type { WindowState } from '../main/window-api';
 import { button, command, confirmThen, create, get, host, onClick, onClickOnce, setText, shell, show, showMessage, syncList } from './dom';
 import { clock, countdown, grouped, showDirectionMarks } from './format';
 import { acceptDrops, onGamesWanted, renderGames, showLibrary } from './games';
+import { renderLock } from './lock-switch';
 import { renderRoom } from './room';
 import { renderSettings } from './settings';
 
@@ -27,6 +28,7 @@ function render(next: WindowState): void {
   if (next.view === 'pairing') renderPairing(next);
   if (main) {
     renderStatus(next);
+    renderLock(next);
     renderQuestions(next);
     renderGames(next);
     renderModel(next);

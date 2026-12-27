@@ -211,6 +211,28 @@ second one for Play mode. On a slow computer set **3D picture** to **Off**.
 
 ![Settings of the host app](images/host-settings.png)
 
+### Lock the PC while you are away
+
+With **Lock this PC** in the host app nobody at the PC can open anything, while the website goes on with chats, agent tasks and games.
+
+1. Choose **Lock this PC**. The first time, enter the password of the account the PC is paired with. The PC needs the internet for this.
+2. The padlock closes and the lock covers every screen.
+3. To unlock, enter the same password. While somebody plays, press any key first: the game then gets no input
+   from the website until nobody has touched the PC for 10 seconds.
+
+This also works without the internet. If you forgot the password, choose a new one on the website, or remove the PC on the Devices page:
+that opens the lock too, but it also deletes the chats saved on the PC.
+
+Good to know:
+
+- Ctrl+Alt+Del and a restart cannot be blocked, so keep a password for Windows as well. When somebody opens the Task Manager, or ends
+  the app, Windows locks itself. After a restart the PC is locked again as soon as Ownstream Host starts.
+- Closing the lid of a laptop normally puts it to sleep, and then the website cannot reach it.
+- Nobody can answer a question at a locked PC. A session that has to be allowed there is refused, and so is a program that was
+  never started before. Agent tasks can still be approved on the website.
+- A game controller plugged into the PC still reaches the game.
+- Do not use the lock of Windows (Win+L) while you play. It stops the picture. The AI goes on.
+
 ## 12. Stop sharing, or leave
 
 | You want to | Do this |

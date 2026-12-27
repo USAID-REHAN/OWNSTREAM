@@ -5,6 +5,7 @@ import { CurrentDevice } from './current-device.decorator';
 import { DeviceAccessToken, DeviceAccessTokens, DeviceIdentity } from './device-access-tokens.service';
 import { DeviceGuard, DeviceRequest } from './device.guard';
 import { DevicesService } from './devices.service';
+import { CheckPasswordDto } from './dto/check-password.dto';
 import { CreatePairingCodeDto } from './dto/create-pairing-code.dto';
 import { HostDeviceService, HostDeviceView } from './host-device.service';
 import { PairingCodeCreated, PairingService, PairingStatus } from './pairing.service';
@@ -56,6 +57,15 @@ export class HostController {
   @UseGuards(DeviceGuard)
   device(@CurrentDevice() device: DeviceIdentity): Promise<HostDeviceView> {
     return this.hostDevice.view(device);
+  }
+
+  /** The lock screen of the host app. Only for a paired PC, only about its owner, and only a few times a minute. */
+  @Post('password-check')
+  @UseGuards(DeviceGuard)
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async checkPassword(@CurrentDevice() device: DeviceIdentity, @Body() dto: CheckPasswordDto): Promise<{ correct: boolean }> {
+    return { correct: await this.hostDevice.isOwnersPassword(device, dto.password) };
   }
 
   /** Unpair button in the host app: removes this PC from the account and revokes its token. */

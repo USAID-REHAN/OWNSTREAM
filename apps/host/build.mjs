@@ -31,6 +31,7 @@ const node = {
 await rm(here('dist'), { recursive: true, force: true });
 await mkdir(here('dist/renderer'), { recursive: true });
 await mkdir(here('dist/stream'), { recursive: true });
+await mkdir(here('dist/lock'), { recursive: true });
 
 await Promise.all([
   build({ ...node, entryPoints: ['src/main/main.ts'], outfile: 'dist/main.js' }),
@@ -44,6 +45,11 @@ await Promise.all([
   build({ ...common, entryPoints: ['src/renderer/styles.css'], outfile: 'dist/renderer/styles.css', loader: { '.woff2': 'file' }, assetNames: '[name]' }),
   build({ ...node, entryPoints: ['src/stream/stream-preload.ts'], outfile: 'dist/stream/stream-preload.js' }),
   build({ ...common, platform: 'browser', format: 'iife', entryPoints: ['src/stream/stream-window.ts'], outfile: 'dist/stream/stream-window.js' }),
+  build({ ...node, entryPoints: ['src/lock/guard.ts'], outfile: 'dist/lock/guard.js' }),
+  build({ ...node, entryPoints: ['src/lock/lock-preload.ts'], outfile: 'dist/lock/lock-preload.js' }),
+  build({ ...common, platform: 'browser', format: 'iife', entryPoints: ['src/lock/lock.ts'], outfile: 'dist/lock/lock.js' }),
+  build({ ...common, entryPoints: ['src/lock/lock.css'], outfile: 'dist/lock/lock.css', loader: { '.woff2': 'file' }, assetNames: '[name]' }),
+  cp(here('src/lock/lock.html'), here('dist/lock/lock.html')),
   cp(here('src/stream/stream.html'), here('dist/stream/stream.html')),
   cp(here('src/renderer/index.html'), here('dist/renderer/index.html')),
   cp(here('assets/logo.png'), here('dist/renderer/logo.png')),

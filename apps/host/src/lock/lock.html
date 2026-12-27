@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Ownstream lock</title>
+    <link rel="stylesheet" href="lock.css" />
+    <script src="lock.js" defer></script>
+  </head>
+  <body>
+    <div class="light" aria-hidden="true"></div>
+    <main>
+      <p id="time" class="time"></p>
+      <p id="date" class="soft"></p>
+      <div id="lock" class="lock" data-closed="false"></div>
+      <h1 id="title">This PC is locked</h1>
+      <p id="text" class="soft"></p>
+      <form id="form" hidden>
+        <label id="label" for="password"></label>
+        <div class="password">
+          <input id="password" class="well" type="password" autocomplete="off" maxlength="200" spellcheck="false" />
+          <button id="eye" type="button" class="eye" aria-pressed="false">Show</button>
+        </div>
+        <button id="unlock" type="submit" class="btn">Unlock</button>
+        <p id="caps" class="soft" hidden>Caps Lock is on</p>
+        <p id="problem" class="bad" role="alert"></p>
+        <p class="soft small">Forgot it? Choose a new password on the Ownstream website, or remove this PC there.</p>
+      </form>
+      <p id="hint" class="soft" hidden>Press any key to unlock</p>
+    </main>
+  </body>
+</html>

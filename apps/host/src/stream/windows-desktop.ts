@@ -1,5 +1,6 @@
 import { chooseMode, Desktop, ProcessInfo, ScreenMode, WindowInfo } from '../core/desktop';
 import { INPUT_SIZE } from './remote-input';
+import { tagged } from './windows-input';
 
 const SNAPSHOT_PROCESSES = 2;
 const QUERY_LIMITED = 0x1000;
@@ -204,7 +205,7 @@ export function windowsDesktop(): Desktop {
     focus(handle) {
       if (IsIconic(handle)) ShowWindowAsync(handle, RESTORE);
       // Windows only lets the program with the last input bring a window to the front. An empty input is enough.
-      SendInput(1, Buffer.alloc(INPUT_SIZE), INPUT_SIZE);
+      SendInput(1, tagged(Buffer.alloc(INPUT_SIZE)), INPUT_SIZE);
       SetForegroundWindow(handle);
       const rect = rectOf(handle);
       const point = { x: 0, y: 0 };

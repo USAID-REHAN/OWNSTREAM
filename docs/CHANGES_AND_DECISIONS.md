@@ -384,6 +384,20 @@ of 28 December, together with 253 tries of SQL injection, of which none worked.
   normal answer become text, because their address could carry words of the chat to another website.
 - The font in our PDFs has no Urdu or Arabic letters. The website then says so and offers Word.
 
+**A lock for the PC (28 December, host app 1.2.0)**
+
+- We compared the lock of Windows with one of our own and measured both (`TESTING.md`). Under Win+L the AI goes on, but the picture of
+  the game stops within a second and no input arrives, so we built our own.
+- One window for each screen covers everything. The stream captures only the window of the game, so the lock is never in the picture.
+- A small program (`apps/host/src/lock/guard.ts`) asks Windows for every key and mouse event. Input of the website carries a mark and
+  passes; everything else is kept back while a game runs. It is a program of its own, because Windows drops a guard that answers
+  slowly, and because Windows gives the keyboard back by itself when it ends.
+- The password goes through a new route, `POST /api/host/password-check`, to Supabase. After the first time the PC knows a hash of it, so
+  nobody is locked out when the server sleeps or the internet is gone.
+- Nothing in Windows itself is changed, for example the Task Manager is not turned off. A crash of the app could otherwise leave the PC
+  like that. Ctrl+Alt+Del cannot be kept back by any program. When the Task Manager comes to the front, or the app ends while the PC
+  is locked, the guard calls the lock of Windows. That stops a running stream, which is better than an open PC.
+
 **Known limits**
 
 - A PC without a page file cannot run a big game next to other big programs. Windows closes the game when the memory is full;
