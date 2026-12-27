@@ -1,5 +1,5 @@
 import { MAX_QUESTION_LENGTH } from '@ownstream/shared';
-import { FormEvent, KeyboardEvent, memo, useEffect, useRef, useState } from 'react';
+import { FormEvent, isValidElement, KeyboardEvent, memo, ReactNode, useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Conversation, Persona } from '@/api/types';
@@ -11,7 +11,10 @@ import { useRealtime } from '@/realtime/RealtimeProvider';
 import { Button } from '@/ui/controls';
 import { Loading, Notice, toastError } from '@/ui/feedback';
 import { Icon } from '@/ui/Icon';
+import { AnswerActions, CopyButton } from './AnswerActions';
 import { ChatMessage, chatFor } from './conversation-chat';
+import { codeFileName } from './files/content';
+import { save } from './files/save';
 import { askWith } from './new-chat';
 
 interface Props {
@@ -33,7 +36,7 @@ export function ChatThread({ hostId, live, conversation, persona }: Props) {
   }, [ready, chat]);
 
   const ask = (text: string) =>
-    void chat.ask({ text, ...askWith(conversation, persona) });
+    void chat.ask({ text, ...askWith(conversation, persona, text) });
 
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
@@ -51,7 +54,7 @@ export function ChatThread({ hostId, live, conversation, persona }: Props) {
         <Icon name="lock" size={15} className="shrink-0 text-acc" />
         Only this browser and your PC can read this.
       </p>
-      <Messages messages={view.messages} reply={view.reply?.text ?? null} loading={view.history === 'loading'} />
+      <Messages title={conversation.title} messages={view.messages} reply={view.reply?.text ?? null} loading={view.history === 'loading'} />
       <div className="space-y-3 p-3 sm:p-4">
         {view.history === 'failed' && (
           <Notice
@@ -112,7 +115,7 @@ export function ChatThread({ hostId, live, conversation, persona }: Props) {
   );
 }
 
-function Messages({ messages, reply, loading }: { messages: ChatMessage[]; reply: string | null; loading: boolean }) {
+function Messages({ title, messages, reply, loading }: { title: string; messages: ChatMessage[]; reply: string | null; loading: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
 
@@ -131,12 +134,12 @@ function Messages({ messages, reply, loading }: { messages: ChatMessage[]; reply
       onScroll={({ currentTarget: el }) => {
         atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
       }}
-      className="flex-1 space-y-5 overflow-y-auto p-5 sm:px-6"
+      className="scroll-box min-h-0 flex-1 space-y-5 p-5 sm:px-6"
     >
       {loading && <Loading label="Reading saved messages from your PC" />}
       {!loading && messages.length === 0 && reply === null && <p className="text-muted">No messages yet. Write your first question below.</p>}
-      {messages.map((message) => (
-        <Message key={message.id} message={message} />
+      {messages.map((message, i) => (
+        <Message key={message.id} message={message} question={message.role === 'assistant' && messages[i - 1]?.role === 'user' ? messages[i - 1].text : null} title={title} />
       ))}
       {reply !== null && (
         <div className="max-w-[75ch]">
@@ -148,7 +151,7 @@ function Messages({ messages, reply, loading }: { messages: ChatMessage[]; reply
   );
 }
 
-const Message = memo(function Message({ message }: { message: ChatMessage }) {
+const Message = memo(function Message({ message, question, title }: { message: ChatMessage; question: string | null; title: string }) {
   const mine = message.role === 'user';
   const details = [
     formatTime(message.at),
@@ -162,9 +165,15 @@ const Message = memo(function Message({ message }: { message: ChatMessage }) {
       {mine ? (
         <div className="max-w-[min(65ch,85%)] my-question px-4.5 py-2.5 wrap-anywhere whitespace-pre-wrap">{message.text}</div>
       ) : (
-        <Answer text={message.text} />
+        <>
+          <Answer text={message.text} />
+          <AnswerActions answer={message.text} question={question} title={title} />
+        </>
       )}
-      <div className="mt-1 text-sm text-muted">{details.join(', ')}</div>
+      <div className={cx('mt-1 flex items-center gap-1 text-sm text-muted', mine && '-mr-2')}>
+        {details.join(', ')}
+        {mine && <CopyButton label="Copy question" copy={() => navigator.clipboard.writeText(message.text)} />}
+      </div>
     </article>
   );
 });
@@ -184,6 +193,7 @@ const Answer = memo(function Answer({ text }: { text: string }) {
               {children}
             </a>
           ),
+          pre: CodeBlock,
           img: ({ alt }) => <em>{alt ? `[picture: ${alt}]` : '[picture]'}</em>,
         }}
       >
@@ -192,3 +202,22 @@ const Answer = memo(function Answer({ text }: { text: string }) {
     </div>
   );
 });
+
+/** Program code with its own buttons, so nobody has to select it by hand. */
+function CodeBlock({ children }: { children?: ReactNode }) {
+  const code = isValidElement<{ className?: string; children?: ReactNode }>(children) ? children.props : null;
+  const text = String(code?.children ?? '').replace(/\n$/, '');
+  const lang = /language-(\S+)/.exec(code?.className ?? '')?.[1] ?? '';
+  return (
+    <div className="overflow-hidden rounded-xl bg-black/45">
+      <div className="flex items-center gap-1 border-b border-line py-0.5 pr-1 pl-4 text-sm text-muted">
+        <span className="min-w-0 flex-1 truncate">{lang || 'text'}</span>
+        <CopyButton label="Copy code" copy={() => navigator.clipboard.writeText(text)} />
+        <Button small look="quiet" icon="download" aria-label="Download code" onClick={() => save(new File([text], codeFileName(lang), { type: 'text/plain;charset=utf-8' }))}>
+          Download
+        </Button>
+      </div>
+      <pre>{children}</pre>
+    </div>
+  );
+}

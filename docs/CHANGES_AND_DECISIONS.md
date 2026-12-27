@@ -373,6 +373,17 @@ Entries that were saved before keep the wrong address.
 was refused with "Internal server error". It now gets a 400, 413 or 415 with a message (`all-exceptions.filter.ts`). Found in the audit
 of 28 December, together with 253 tries of SQL injection, of which none worked.
 
+**Chat: scroll bar, copying and files (28 December)**
+
+- On a computer the chat fills the window and the messages scroll inside it. Before, the whole page grew with the answer.
+- Files are made in the browser (`apps/web/src/features/chat/files`), because the server must not read a chat. An answer is read as
+  Markdown and written as Word (`docx`), PDF (`pdfmake`), text or HTML. The two libraries are only loaded when somebody needs them.
+- When a question asks for a file, the browser adds a note to the instructions of the persona, so that the model writes the content and
+  not a program that makes a file. The host app did not change.
+- A file is always saved and never opened on our address. A web page from the model could otherwise reach the login. Pictures in a
+  normal answer become text, because their address could carry words of the chat to another website.
+- The font in our PDFs has no Urdu or Arabic letters. The website then says so and offers Word.
+
 **Known limits**
 
 - A PC without a page file cannot run a big game next to other big programs. Windows closes the game when the memory is full;

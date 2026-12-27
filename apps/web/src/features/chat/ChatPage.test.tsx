@@ -1,7 +1,7 @@
 import { RealtimeEvent } from '@ownstream/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakePc } from '@/test/fake-pc';
 import { fakeApi, PC, renderPage } from '@/test/render';
 import { ChatPage } from './ChatPage';
@@ -129,5 +129,75 @@ describe('ChatPage', () => {
     await user.click(screen.getByRole('button', { name: 'Switch to AI mode' }));
     expect(await screen.findByText('An earlier question')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/is in Play mode/)).not.toBeInTheDocument());
+  });
+
+  describe('copying and files', () => {
+    let copied: string[];
+    let saved: { name: string; type: string }[];
+    const answers = (text: string, onAsk: (persona: { systemPrompt: string } | null) => void = () => undefined) => {
+      const others = pc.onRequest;
+      pc.onRequest = async (request) => {
+        if (request.type !== 'ask') return others(request);
+        const { requestId } = request;
+        onAsk(request.persona ?? null);
+        await pc.reply(RealtimeEvent.ChatChunk, { type: 'text', requestId, seq: 0, text });
+        await pc.reply(RealtimeEvent.ChatDone, { type: 'reply', requestId, chunks: 1, message: { id: 'r1', at: '2026-12-12T09:01:00Z', model: 'qwen2.5:3b' }, stopped: false, tokensPerSecond: 30 });
+      };
+    };
+    const ask = async (question: string) => {
+      const user = userEvent.setup();
+      vi.stubGlobal('ClipboardItem', undefined);
+      vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(async (text) => void copied.push(text));
+      open();
+      await screen.findByText('An earlier question');
+      await user.type(screen.getByLabelText('Your question'), `${question}{Enter}`);
+      await screen.findByText(/30 tokens per second/);
+      return user;
+    };
+
+    beforeEach(() => {
+      copied = [];
+      saved = [];
+      vi.spyOn(URL, 'createObjectURL').mockImplementation((file) => `blob:${saved.push({ name: (file as File).name, type: (file as File).type })}`);
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    it('copies an answer, a question and only the code', async () => {
+      answers('Use **this**:\n\n```python\nprint(1)\n```');
+      const user = await ask('Show code');
+      await user.click(screen.getByRole('button', { name: 'Copy answer' }));
+      await user.click(screen.getAllByRole('button', { name: 'Copy question' })[0]);
+      await user.click(screen.getByRole('button', { name: 'Copy code' }));
+      expect(copied).toEqual(['Use this:\n\nprint(1)', 'An earlier question', 'print(1)']);
+
+      await user.click(screen.getByRole('button', { name: 'Download code' }));
+      expect(saved).toEqual([expect.objectContaining({ name: 'code.py' })]);
+    });
+
+    it('offers every answer as four kinds of files', async () => {
+      answers('# Keys\n\nA key is unique.');
+      const user = await ask('What is a key?');
+      expect(screen.queryByRole('list', { name: 'Files' })).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Download as' }));
+      for (const kind of ['Word', 'PDF', 'Text', 'HTML']) {
+        await user.click(screen.getByRole('button', { name: `Download as ${kind}` }));
+        await waitFor(() => expect(saved.map(({ name }) => name)).toContain(`Keys.${{ Word: 'docx', PDF: 'pdf', Text: 'txt', HTML: 'html' }[kind]}`), { timeout: 10_000 });
+      }
+    }, 20_000);
+
+    it('shows the file when the question asked for one, and tells the model how it is made', async () => {
+      let instructions = '';
+      answers('# Leave letter\n\nDear teacher', (persona) => (instructions = persona?.systemPrompt ?? ''));
+      const user = await ask('Write a leave letter as a word file');
+      expect(instructions).toMatch(/^Explain step by step\.\n\nThe website turns your answer/);
+      await user.click(screen.getByRole('button', { name: 'Download Leave letter.docx' }));
+      await waitFor(() => expect(saved).toHaveLength(1), { timeout: 10_000 });
+      expect(saved[0].name).toBe('Leave letter.docx');
+    }, 20_000);
   });
 });

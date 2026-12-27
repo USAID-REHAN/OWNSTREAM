@@ -67,13 +67,13 @@ export function ChatPage() {
   }
 
   return (
-    <div className={cx(GUTTER, 'flex w-full max-w-[84rem] flex-1 flex-col gap-3 pb-3')}>
+    <div className={cx(GUTTER, 'flex w-full max-w-[84rem] flex-1 flex-col gap-3 pb-3 lg:min-h-0')}>
       <h1 className="sr-only">Chat</h1>
       <ErrorNotice error={error} retry={() => void refetch()} />
       {pc && <PcBanner hostId={pc.id} name={pc.name} live={live} />}
       {isPending && <Loading rows={4} />}
       {mine && (
-        <div className="pane grid flex-1 gap-3 p-3 lg:h-[calc(100dvh-8.5rem)] lg:min-h-[28rem] lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <div className="pane grid flex-1 gap-3 p-3 lg:min-h-0 lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
           <aside className="flex min-h-0 flex-col gap-3 p-1">
             <Button small icon="plus" busy={busy} disabled={!pc} onClick={startChat} className="w-full shrink-0">
               New chat
@@ -107,7 +107,7 @@ function PcBanner({ hostId, name, live }: { hostId: string; name: string; live: 
 
 function ConversationList({ conversations, selectedId }: { conversations: Conversation[]; selectedId?: string }) {
   return (
-    <nav aria-label="Conversations" className="min-h-0 flex-1 overflow-y-auto max-lg:max-h-36">
+    <nav aria-label="Conversations" className="scroll-box min-h-0 flex-1 max-lg:max-h-36">
       <ul className="space-y-0.5">
         {conversations.map((c) => (
           <li key={c.id}>

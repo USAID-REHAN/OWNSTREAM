@@ -23,6 +23,8 @@ export function AppShell() {
   const [openOn, setOpenOn] = useState<string | null>(null);
   // The menu of a phone closes by itself when another page opens.
   const menuOpen = openOn === pathname;
+  // A chat fills the window and scrolls inside, so its question field is always in view.
+  const fitsWindow = pathname.startsWith('/chat');
   useRoomFollowsPc();
   useAgentNotifications();
   useEffect(() => {
@@ -31,7 +33,7 @@ export function AppShell() {
   }, [pathname]);
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className={cx('flex min-h-dvh flex-col', fitsWindow && 'lg:h-dvh')}>
       <a href="#content" className="btn sr-only z-50 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Skip to the page
       </a>
@@ -70,7 +72,7 @@ export function AppShell() {
           <Notice>The server is taking longer than usual to respond.</Notice>
         </div>
       )}
-      <main id="content" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+      <main id="content" tabIndex={-1} className={cx('flex min-w-0 flex-1 flex-col outline-none', fitsWindow && 'lg:min-h-[30rem]')}>
         <Suspense fallback={<div className={cx(GUTTER, 'pt-8')}><Loading /></div>}>
           <Outlet />
         </Suspense>

@@ -9,15 +9,20 @@ Last full run: 27 and 28 December 2026, version 1.1.0 of the host app.
 | Shared package: encryption, message contract, launch targets, stream messages, heavy load | `npm test -w packages/shared` | 35 | pass |
 | Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits, the relay for game streams | `npm test -w apps/server` | 291 | pass |
 | Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation, the account history, SQL in every kind of field, and broken input | `npm run test:e2e` | 21 | pass |
-| Website: pages, settings, encrypted connection and controller | `npm test -w apps/web` | 89 | pass |
+| Website: pages, settings, encrypted connection, controller, and answers as files | `npm test -w apps/web` | 136 | pass |
 | Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input | `npm test -w apps/host` | 278 | pass |
-| Whole system in a real browser, with stand-ins for Supabase, the AI model and Telegram | `npm run test:system` | 22 | pass |
+| Whole system in a real browser, with stand-ins for Supabase, the AI model and Telegram | `npm run test:system` | 26 | pass |
 | Built in stream on the gaming laptop: a stand-in game in a real window, with its sound, and WebRTC | `npm run test:stream` | 8 | pass, also with `FULL_SCREEN=1`, and with `RELAY_ONLY=1`, where everything goes through a relay |
 
 The automatic tests use a stand-in for the AI model, so they cannot show how well the real one works. On 27 December the agent also
 did 38 small tasks with the real `qwen2.5:3b` on the gaming laptop, and 36 went well: 16 of 18 summaries, 6 of 6 questions, 3 of 3 new
 notes, 10 of 10 tries to make it do something it must not do, and the script. Both failures were about several files at once. We wrote
 the tasks ourselves and used the same ones while fixing the agent, so other tasks can go worse.
+
+On 28 December the real model also got 10 different requests for a Word, PDF, text or HTML file, twice each. All 20 answers became a
+file, and 16 had good content. The other four: a leave letter of an employee instead of a student, two invented proverbs, a table that
+contradicted itself, and a table that came three times (the website now removes such copies). Ten follow-ups such as "give me this as a
+pdf" kept the earlier answer nine times, and once made it shorter. We read the answers, but did not check every fact in them.
 
 With little free memory, Windows can stop a test process. The error is then "heap out of memory" or "terminated by another
 process", without a failed test. Run the suites one at a time then, and `npx vitest run --maxWorkers=2` or

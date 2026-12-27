@@ -60,6 +60,14 @@ Type a question on the first page, or open **Chat**. The answer appears word by 
 
 - **Model** and **Persona** under the list of chats change who answers and how. You can write your own personas.
 - The **safety code** at the top is also shown in the host app. When both are the same, nobody sits in between.
+- **Copy** under an answer or a question copies it. Pasted into Word or an email, an answer keeps its headings, lists and tables.
+  Program code has its own **Copy** and **Download**.
+- **Ask for a file** in your question, for example "Write a study plan as a Word file". The file stands under the answer with a
+  **Download** button. It works for Word, PDF, text and HTML.
+- **Download as** under every answer saves it as one of the four, also when you did not ask for a file. It saves
+  exactly the text that you see, while "give me this as a PDF" lets the model write it again. The files are made in your
+  browser, so the chat stays private. PDF does not support Urdu and some other scripts yet; use Word for them.
+- Read a file before you hand it in. A small model can leave parts out, repeat itself or be wrong.
 - Your chats are saved only on your PC. The Ownstream server passes the messages on but cannot read them. When the PC is
   off, you cannot read old chats either.
 

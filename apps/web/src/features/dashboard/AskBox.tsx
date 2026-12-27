@@ -21,7 +21,7 @@ export function AskBox({ hostId }: { hostId: string }) {
     start(hostId, {
       onSuccess: (conversation) => {
         const persona = personas?.find((one) => one.id === conversation.personaId);
-        void chatFor(realtime, hostId, conversation.id).ask({ text: question, ...askWith(conversation, persona) });
+        void chatFor(realtime, hostId, conversation.id).ask({ text: question, ...askWith(conversation, persona, question) });
         void navigate(`/chat/${conversation.id}`);
       },
       onError: toastError,

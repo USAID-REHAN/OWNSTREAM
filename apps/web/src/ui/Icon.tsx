@@ -21,6 +21,8 @@ const PATHS = {
   stop: 'M7 7h10v10H7z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
   download: 'M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
   warning: 'M12 4l9 16H3zM12 10v4M12 17h.01',
   more: 'M6 12h.01M12 12h.01M18 12h.01',
   expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
