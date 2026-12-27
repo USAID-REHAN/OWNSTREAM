@@ -6,7 +6,20 @@
 
 Ownstream turns your Windows gaming PC into a private AI and game-streaming server. Pair the PC once, then use a browser to chat with an AI running on your own hardware, delegate small file tasks, or play games installed on that PC.
 
-[Download Ownstream Host](https://github.com/USAID-REHAN/OWNSTREAM/releases/latest) · [User guide](docs/USER_GUIDE.md) · [Local setup](#run-locally) · [Deployment](docs/DEPLOYMENT.md)
+<p align="center">
+  <a href="https://github.com/USAID-REHAN/OWNSTREAM/releases/latest">
+    <img src="https://img.shields.io/badge/Download-Ownstream_Host-2ea44f?style=for-the-badge&logo=github&logoColor=white" alt="Download Ownstream Host">
+  </a>
+  <a href="docs/USER_GUIDE.md">
+    <img src="https://img.shields.io/badge/User-Guide-0969da?style=for-the-badge&logo=readthedocs&logoColor=white" alt="User guide">
+  </a>
+  <a href="#run-locally">
+    <img src="https://img.shields.io/badge/Local-Setup-8250df?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Local setup">
+  </a>
+  <a href="docs/DEPLOYMENT.md">
+    <img src="https://img.shields.io/badge/Deployment-Docs-e36209?style=for-the-badge&logo=docker&logoColor=white" alt="Deployment">
+  </a>
+</p>
 
 ## What you can do
 
