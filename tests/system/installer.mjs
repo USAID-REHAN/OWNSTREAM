@@ -4,7 +4,7 @@
 //   node tests/system/installer.mjs --app "apps/host/release/win-unpacked/Ownstream Host.exe"   only opens the app
 // A PC that already has the app is refused, because the setup would replace it. SHOTS=<folder> saves a picture.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -27,19 +27,13 @@ const installed = join(folder, 'Ownstream Host');
 const dataDir = join(folder, 'data');
 mkdirSync(dataDir);
 
-/** The entry in the Windows list of installed apps. */
-function uninstallEntry() {
-  const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
-  const found = execFileSync('reg', ['query', key, '/s', '/f', 'Ownstream Host', '/d', '/e'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  return found.includes('Ownstream Host');
-}
+/** Whether the Windows list of installed apps has it. The name there ends with the version, "Ownstream Host 1.0.0". */
 const listed = () => {
-  try {
-    return uninstallEntry();
-  } catch {
-    // reg ends with an error when it finds nothing.
-    return false;
-  }
+  const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall';
+  // reg ends with 1 when it finds nothing.
+  const { stdout, status } = spawnSync('reg', ['query', key, '/s', '/f', 'Ownstream Host', '/d'], { encoding: 'utf8' });
+  if (status !== 0 && status !== 1) throw new Error('The Windows list of apps could not be read');
+  return /DisplayName\s+REG_SZ\s+Ownstream Host\b/.test(stdout);
 };
 
 /** Answers like the server until somebody enters the code, which nobody does here. */
@@ -84,14 +78,16 @@ try {
     const from = Date.now();
     // Windows wants /D= as the last argument and without quotes.
     execFileSync(file, ['/S', '/currentuser', `/D=${installed}`], { windowsVerbatimArguments: true });
-    await waitFor('the installed files', () => existsSync(join(installed, APP)) && listed(), 120_000);
+    await waitFor('the installed files', () => existsSync(join(installed, APP)), 60_000);
+    await waitFor('the entry in the Windows list of apps', listed, 30_000);
     console.log(`installed in ${((Date.now() - from) / 1000).toFixed(0)} s, and in the Windows list of apps`);
     await openApp(join(installed, APP), 'first start');
     await openApp(join(installed, APP), 'second start');
     const uninstaller = readdirSync(installed).find((name) => /^Uninstall .*\.exe$/.test(name));
     assert.ok(uninstaller, 'there is an uninstaller');
     execFileSync(join(installed, uninstaller), ['/S', '/currentuser']);
-    await waitFor('the app to be removed', () => !existsSync(join(installed, APP)) && !listed(), 120_000);
+    await waitFor('the app to be removed', () => !existsSync(join(installed, APP)), 60_000);
+    await waitFor('the entry to leave the Windows list of apps', () => !listed(), 30_000);
     console.log('removed again, without anything left in the list of apps');
   }
   console.log('PASSED');
