@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { serverWaking } from '@/api/client';
 import { useMe } from '@/api/hooks';
+import { useSignedIn } from '@/auth/AuthProvider';
 import { cx } from '@/lib/format';
 import { useStore } from '@/lib/store';
 import { useCurrentPc } from '@/realtime/host-selection';
@@ -16,6 +17,8 @@ import { PcStatus } from './PcStatus';
 
 export function AppShell() {
   const waking = useStore(serverWaking);
+  // Only decides what the menu shows. The login keeps the role it had when the user signed in.
+  const isAdmin = useSignedIn()?.user.app_metadata?.role === 'admin';
   const { pathname } = useLocation();
   const [openOn, setOpenOn] = useState<string | null>(null);
   // The menu of a phone closes by itself when another page opens.
@@ -39,7 +42,7 @@ export function AppShell() {
         <IconButton icon={menuOpen ? 'close' : 'menu'} label={menuOpen ? 'Close menu' : 'Open menu'} aria-controls="site-pages" aria-expanded={menuOpen} onClick={() => setOpenOn(menuOpen ? null : pathname)} className="max-lg:order-2 lg:hidden" />
         <nav id="site-pages" aria-label="Pages" className={cx('menu max-lg:order-4 max-lg:w-full', !menuOpen && 'max-lg:hidden')}>
           <ul className="flex flex-wrap gap-0.5 max-lg:flex-col">
-            {navItems.map((item) => (
+            {navItems.filter((item) => !item.adminOnly || isAdmin).map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}

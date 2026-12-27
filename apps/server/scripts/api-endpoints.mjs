@@ -57,6 +57,7 @@ const WHAT = {
   'GET /api/access-rules': 'The access rules of the user.',
   'PATCH /api/access-rules/{id}': 'Change an access rule.',
   'DELETE /api/access-rules/{id}': 'Delete an access rule.',
+  'GET /api/admin/accounts': 'Admins only (403 for everybody else): every account with its last sign-in and how many PCs, games and sessions it has saved, and the totals. 50 per page, ?page=<number>.',
   'GET /api/audit-log': 'What happened in the account, newest first: pairing, sessions, rule changes, refused agent steps. Pages with ?before=<id>&limit=<1 to 100>.',
   'POST /api/personas': 'Add an AI persona (name, system prompt, creativity).',
   'GET /api/personas': 'The personas of the user.',

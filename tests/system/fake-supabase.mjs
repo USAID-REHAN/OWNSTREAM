@@ -18,9 +18,10 @@ export async function startFakeSupabase(port = 0) {
     aud: 'authenticated',
     role: 'authenticated',
     email: u.email,
-    app_metadata: { provider: 'email' },
+    app_metadata: { provider: 'email', ...u.appMetadata },
     user_metadata: { display_name: u.name },
     created_at: u.createdAt,
+    last_sign_in_at: u.lastSignInAt,
   });
 
   function addUser(email, password, name) {
@@ -33,6 +34,7 @@ export async function startFakeSupabase(port = 0) {
   // supabase-js reads the expiry time from the token, so it has to look like a JWT.
   const part = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   function newSession(user) {
+    user.lastSignInAt = new Date().toISOString();
     const expiresAt = Math.floor(Date.now() / 1000) + 3600;
     const token = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: user.id, exp: expiresAt, jti: randomUUID() })}.${part('test')}`;
     const refreshToken = randomUUID();
@@ -65,11 +67,27 @@ export async function startFakeSupabase(port = 0) {
     }
     if (path === '/logout') return { status: 204 };
     if (path === '/recover') return { body: {} };
+    if (path === '/admin/users' && method === 'GET' && token === SERVICE_KEY) {
+      const page = Number(query.get('page') || 1);
+      const perPage = Number(query.get('per_page') || 50);
+      const newestFirst = [...users.values()].reverse();
+      const lastPage = Math.max(1, Math.ceil(users.size / perPage));
+      return {
+        headers: { 'x-total-count': String(users.size), link: `</admin/users?page=${lastPage}&per_page=${perPage}>; rel="last"` },
+        body: { users: newestFirst.slice((page - 1) * perPage, page * perPage).map(publicUser), aud: 'authenticated' },
+      };
+    }
     if (path.startsWith('/admin/users/') && token === SERVICE_KEY) {
       const id = path.split('/').pop();
       const found = users.get(id);
       if (!found) return fail(404, 'user_not_found', 'User not found');
       if (method === 'GET') return { body: publicUser(found) };
+      if (method === 'PUT') {
+        // Like the real one: keys are merged, and null removes a key.
+        const merged = { ...found.appMetadata, ...body.app_metadata };
+        found.appMetadata = Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== null));
+        return { body: publicUser(found) };
+      }
       users.delete(id);
       profiles.delete(id);
       return { body: {} };
@@ -77,13 +95,14 @@ export async function startFakeSupabase(port = 0) {
     return fail(404, 'not_found', `No fake for ${method} ${path}`);
   }
 
-  /** PostgREST filters as supabase-js sends them: id=eq.VALUE and id=neq.VALUE. */
+  /** PostgREST filters as supabase-js sends them: id=eq.VALUE, id=neq.VALUE and id=in.(A,B). */
   function profileRows(query) {
     const filters = [...query].filter(([key]) => key !== 'select');
     return [...profiles.values()].filter((row) =>
       filters.every(([key, filter]) => {
         const [operator, ...rest] = filter.split('.');
         const same = String(row[key]) === rest.join('.');
+        if (operator === 'in') return rest.join('.').slice(1, -1).split(',').includes(String(row[key]));
         return operator === 'neq' ? !same : same;
       }),
     );
@@ -115,7 +134,7 @@ export async function startFakeSupabase(port = 0) {
     else if (url.pathname === '/rest/v1/profiles') {
       answer = token === SERVICE_KEY ? profilesTable(req.method, url.searchParams, body, req.headers) : { status: 401, body: { message: 'only the server may read this' } };
     }
-    res.writeHead(answer.status ?? 200, { 'Content-Type': 'application/json' });
+    res.writeHead(answer.status ?? 200, { 'Content-Type': 'application/json', ...answer.headers });
     res.end(answer.body === undefined ? undefined : JSON.stringify(answer.body));
   });
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));

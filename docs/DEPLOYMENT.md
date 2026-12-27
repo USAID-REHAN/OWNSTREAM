@@ -62,6 +62,13 @@ In Supabase open **Authentication**, **URL Configuration**:
 
 The links in the emails for a new account and a forgotten password only work for addresses in this list.
 
+## 3b. Make an admin
+
+1. The person signs up on the website, with a password of their own.
+2. On a PC with a filled in `apps/server/.env`, run `node apps/server/scripts/make-admin.mjs person@example.com`.
+   The same command with `--remove` at the end takes the role away.
+3. The person signs out and in again. The menu now has **Admin**.
+
 ## 4. Host app installer
 
 The workflow `.github/workflows/release_host.yml` builds the installer on a Windows machine of GitHub and publishes it as a

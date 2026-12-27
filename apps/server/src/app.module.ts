@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AccessRulesModule } from './access-rules/access-rules.module';
+import { AdminModule } from './admin/admin.module';
 import { AgentTasksModule } from './agent-tasks/agent-tasks.module';
 import { AlertRulesModule } from './alert-rules/alert-rules.module';
 import { AuditModule } from './audit/audit.module';
@@ -46,6 +47,7 @@ import { TelegramModule } from './telegram/telegram.module';
     AuditModule,
     HealthModule,
     MeModule,
+    AdminModule,
     DevicesModule,
     RealtimeModule,
     ConversationsModule,

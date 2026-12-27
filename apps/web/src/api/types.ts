@@ -128,6 +128,26 @@ export interface TelegramLinkCode {
   link: string | null;
 }
 
+/** GET /admin/accounts, for admins only. */
+export interface AccountsPage {
+  total: number;
+  page: number;
+  perPage: number;
+  totals: { pcs: number; pcsOnline: number; games: number; sessions: number };
+  accounts: {
+    id: string;
+    email: string | null;
+    /** Null when the profile of the account is missing. */
+    displayName: string | null;
+    isAdmin: boolean;
+    createdAt: string;
+    lastSignInAt: string | null;
+    pcs: number;
+    games: number;
+    sessions: number;
+  }[];
+}
+
 export interface AuditEntry {
   id: string;
   /** For example "device.paired". */

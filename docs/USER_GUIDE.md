@@ -196,6 +196,12 @@ second one for Play mode. On a slow computer set **3D picture** to **Off**.
 | Remove one PC | **Unpair** on the Devices page or in the host app. The host app then deletes its chats and logs |
 | Delete everything | **Settings**, **Delete my account**. Your data is deleted from our databases, and the PC deletes its chats |
 
+## 13. For the admin
+
+The admin of the server has one more page, **Admin**. It lists every account with its name, email address, last sign-in, and the
+number of PCs, games and sessions, and it marks an account whose profile is missing. The admin cannot see chats, tasks or the
+names of games, and cannot change an account there.
+
 ## When something does not work
 
 | What you see | What to do |

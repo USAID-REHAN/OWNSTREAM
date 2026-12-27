@@ -1,7 +1,8 @@
-import { notifyManager, QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, notifyManager, QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type {
   AccessRule,
+  AccountsPage,
   AgentTask,
   AlertRule,
   AuditEntry,
@@ -51,6 +52,10 @@ export const useSession = (id: string) =>
     queryFn: () => api<StreamSession>(`/sessions/${id}`),
     refetchInterval: ({ state }) => (state.data?.status === 'requested' ? 2_000 : false),
   });
+
+/** Every account of the server. Refused (403) for everybody who is not an admin. */
+export const useAccounts = (page: number) =>
+  useQuery({ queryKey: ['admin', 'accounts', page], queryFn: () => api<AccountsPage>(`/admin/accounts?page=${page}`), placeholderData: keepPreviousData });
 
 const AUDIT_PAGE = 50;
 

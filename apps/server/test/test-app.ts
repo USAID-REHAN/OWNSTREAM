@@ -9,6 +9,12 @@ import { SupabaseJwtVerifier } from '../src/auth/supabase-jwt.service';
 import { TRUSTED_PROXIES } from '../src/common/client-address';
 import { SupabaseService } from '../src/supabase/supabase.service';
 
+/** app: only the service key can write it. own: every user can change it. */
+export interface Metadata {
+  app?: object;
+  own?: object;
+}
+
 export interface TestUser {
   id: string;
   token: string;
@@ -19,13 +25,17 @@ export interface TestUser {
  * validation, throttling, services, Postgres) is the real server.
  */
 class FakeSupabase {
-  readonly users = new Map<string, { id: string; email: string }>();
+  readonly users = new Map<string, { id: string; email: string; app_metadata: object; user_metadata: object; created_at: string }>();
 
   readonly admin = {
     auth: {
       getUser: async (token: string) => {
         const user = this.users.get(token);
         return user ? { data: { user }, error: null } : { data: { user: null }, error: { message: 'invalid token' } };
+      },
+      admin: {
+        getUserById: async (id: string) => ({ data: { user: [...this.users.values()].find((u) => u.id === id) ?? null }, error: null }),
+        listUsers: async () => ({ data: { users: [...this.users.values()], total: this.users.size }, error: null }),
       },
     },
     // Profiles live in Supabase; the tests that reach them get "no profile".
@@ -35,6 +45,7 @@ class FakeSupabase {
         update: () => builder,
         eq: () => builder,
         neq: () => builder,
+        in: async () => ({ data: [], error: null }),
         maybeSingle: async () => ({ data: null, error: null }),
         then: (resolve: (v: { error: null }) => void) => resolve({ error: null }),
       };
@@ -42,9 +53,9 @@ class FakeSupabase {
     },
   };
 
-  addUser(): TestUser {
+  addUser({ app = {}, own = {} }: Metadata = {}): TestUser {
     const user = { id: randomUUID(), token: `token-${randomUUID()}` };
-    this.users.set(user.token, { id: user.id, email: `${user.id}@example.test` });
+    this.users.set(user.token, { id: user.id, email: `${user.id}@example.test`, app_metadata: app, user_metadata: own, created_at: new Date().toISOString() });
     return user;
   }
 }
@@ -53,7 +64,9 @@ export interface TestApp {
   app: INestApplication;
   http: ReturnType<typeof request>;
   db: DataSource;
-  addUser(): TestUser;
+  addUser(metadata?: Metadata): TestUser;
+  /** Changes app_metadata later, as scripts/make-admin.mjs does. */
+  setAppMetadata(user: TestUser, app: object): void;
 }
 
 /** Starts the whole server the way main.ts does, against the local ownstream_e2e database. */
@@ -77,7 +90,10 @@ export async function startTestApp(): Promise<TestApp> {
     app,
     http: request(app.getHttpServer()),
     db: app.get(DataSource),
-    addUser: () => supabase.addUser(),
+    addUser: (metadata) => supabase.addUser(metadata),
+    setAppMetadata: (user, app) => {
+      supabase.users.get(user.token)!.app_metadata = app;
+    },
   };
 }
 

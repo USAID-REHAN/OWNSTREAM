@@ -36,7 +36,7 @@ Commands for PowerShell; use port 3080 instead of 3000 if that is what `LB_PORT`
 
 | Show | Say |
 |---|---|
-| http://localhost:3000/api/docs | **Endpoints.** Swagger UI made by the server itself from its controllers: 55 REST endpoints, grouped, each with the login it needs. `docs/API_ENDPOINTS.md` is made from the same document, and also lists the Socket.IO events |
+| http://localhost:3000/api/docs | **Endpoints.** Swagger UI made by the server itself from its controllers: 56 REST endpoints, grouped, each with the login it needs. `docs/API_ENDPOINTS.md` is made from the same document, and also lists the Socket.IO events |
 | `1..6 \| % { (Invoke-WebRequest http://localhost:3000/api/health -UseBasicParsing).Headers['X-Served-By'] }` | **Load balancing.** nginx sends each request to the copy with the fewest open connections (`least_conn`), so the answers alternate between server1 and server2. Stop one copy with `docker compose stop server2` and run it again: everything goes to server1, nothing fails |
 | `docker compose exec redis redis-cli KEYS 'ownstream:*'` | **Redis.** Both copies write here: which copy is alive, which PC is connected to which copy, revoked tokens, the rate-limit counts. The Socket.IO Redis adapter passes events between the copies, so a browser on server1 reaches a PC on server2 |
 | In Postman (Ownstream API, F2 Host): **POST /host/token**, then **GET /host/device (JWT)** | **JWT.** The host app swaps its long pairing token for a JWT of 15 minutes, HS256. Paste it into jwt.io: header, payload with `sub`, `aud`, `exp`, and the signature. The website's tokens are Supabase JWTs with ES256, checked with the public keys of Supabase |

@@ -4,7 +4,7 @@ The 24 checks of the Implementation Plan (section 14), how each one is met, and 
 
 | # | Check | How it is met | Checked by |
 |---|---|---|---|
-| 1 | Every Neon query filters by the logged in user | Every service takes the user ID from the verified login and uses it in the `where` of each query | Code review, unit tests of every service |
+| 1 | Every Neon query filters by the logged in user | Every service takes the user ID from the verified login and uses it in the `where` of each query. The only exception is the list of accounts for the admin (25), which returns only counts | Code review, unit tests of every service |
 | 2 | A user cannot reach another user's record | Another user's ID answers 404, the same as an unknown one | `security.e2e-spec.ts` with two accounts |
 | 3 | The Supabase service role key exists only on the server | It is read in `apps/server/src/config`; the website and the host app have no variable for it | Search in both builds |
 | 4 | Device tokens are random, long and stored as a hash | 32 random bytes, stored as HMAC-SHA-256 with a secret pepper | `device-token` tests, system test |
@@ -28,3 +28,4 @@ The 24 checks of the Implementation Plan (section 14), how each one is met, and 
 | 22 | The relay never logs, stores or decrypts payloads | It forwards `iv` and `ct` only and has no key | T21, all tables searched for the chat text in T11 |
 | 23 | Fresh keys for each channel, a new IV for each message | `packages/shared/src/e2e.ts` | `e2e.test.ts`, `realtime.test.ts` (T22) |
 | 24 | The website image holds no secrets | `env.js` has only the three public values | T24, search in the image |
+| 25 | Only an admin sees the list of accounts, and nobody can make themselves an admin | The role is in `app_metadata`, which only the service role key can write, and is read from Supabase on every request | `admin.guard.spec.ts`, `admin.e2e-spec.ts`, system test |

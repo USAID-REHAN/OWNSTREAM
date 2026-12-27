@@ -4,6 +4,8 @@ export interface NavItem {
   to: string;
   label: string;
   order: number;
+  /** Hidden for everybody else. The server refuses them anyway, see AdminGuard. */
+  adminOnly?: boolean;
 }
 
 /**

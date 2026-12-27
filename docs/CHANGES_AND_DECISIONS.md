@@ -311,6 +311,16 @@ The proposal, the design document and the plan were compared with the code once 
 | Warning before a session that whoever is signed in can control the games | Was lost on 20 December together with desktop sharing, and is back | `StartSessionDialog.tsx` |
 | Controller in the player (bonus) | The browser turns the controller into the keys and mouse movements that the PC already accepts. A real virtual controller on the PC would need a driver there | `apps/web/src/features/player/gamepad.ts` |
 
+**Added after 1.0.0: the admin**
+
+| What | How | Where |
+|---|---|---|
+| Admin role | `app_metadata.role = "admin"` of the Supabase user, set with `scripts/make-admin.mjs`. Only the service role key can write it. It is not in `profiles` or `user_metadata`, because every user can change those of the own account and could become an admin | `apps/server/scripts/make-admin.mjs` |
+| Admin page | `GET /api/admin/accounts`: every account, when it was made and last used, and how many PCs, games and sessions it has saved. The server asks Supabase for the role on every request, so an admin who loses it is out at once | `apps/server/src/admin/`, `apps/web/src/features/admin/` |
+
+The admin can only look. Chats, tasks, names of games and PCs, and IP addresses are not shown, because the promise of Ownstream is
+that they are private.
+
 **Fixed:** a question could be sent without the persona that was chosen just before. The website library passes news to the page
 with a timer of 0 ms, and a very fast click came first. The news is now passed on at once (`apps/web/src/api/hooks.ts`).
 

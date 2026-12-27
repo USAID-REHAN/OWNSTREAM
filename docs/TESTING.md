@@ -7,11 +7,11 @@ Last full run: 27 December 2026, version 1.0.0.
 | What | Command | Tests | Result |
 |---|---|---|---|
 | Shared package: encryption, message contract, launch targets, stream messages, heavy load | `npm test -w packages/shared` | 34 | pass |
-| Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits | `npm test -w apps/server` | 280 | pass |
-| Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation, and the account history | `npm run test:e2e` | 17 | pass |
-| Website: pages, settings, encrypted connection and controller | `npm test -w apps/web` | 82 | pass |
+| Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits | `npm test -w apps/server` | 283 | pass |
+| Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation, and the account history | `npm run test:e2e` | 19 | pass |
+| Website: pages, settings, encrypted connection and controller | `npm test -w apps/web` | 84 | pass |
 | Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input | `npm test -w apps/host` | 246 | pass |
-| Whole system in a real browser, with stand-ins for Supabase, the AI model and Telegram | `npm run test:system` | 19 | pass |
+| Whole system in a real browser, with stand-ins for Supabase, the AI model and Telegram | `npm run test:system` | 20 | pass |
 | Built in stream on the gaming laptop: a stand-in game in a real window, with its sound, and WebRTC | `npm run test:stream` | 8 | pass, also with `FULL_SCREEN=1`, and with `RELAY_ONLY=1`, where everything goes through a relay |
 
 With little free memory, Windows can stop a test process. The error is then "heap out of memory" or "terminated by another
@@ -95,7 +95,7 @@ Two copies of the server (`server1`, `server2`) behind nginx, with Redis, from `
 | A PC connects over WebSocket through nginx (to server1), then is removed on server2 | server1 closes its socket within a second, and its entry in Redis is gone |
 | Forged JWT | refused with 401 |
 | Redis stopped | both copies answer in 10 to 50 ms (3 ms on 27 December), `/api/health` says `"redis":"down"`, `/api/health/ready` 503, pairing still works; back by itself when Redis starts |
-| Swagger UI at `/api/docs` | opens in the browser, 55 endpoints |
+| Swagger UI at `/api/docs` | opens in the browser, 56 endpoints |
 
 The first Redis test failed: every request waited more than 10 seconds while Redis was stopped. It was fixed (see
 below) and tried again.

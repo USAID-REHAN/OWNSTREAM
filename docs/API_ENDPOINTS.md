@@ -1,7 +1,7 @@
 # Ownstream API endpoints
 
 Made by `node apps/server/scripts/api-endpoints.mjs` from the OpenAPI document of the running server
-(55 REST endpoints). The same list can be tried out at **/api/docs** (Swagger UI) on any copy of the
+(56 REST endpoints). The same list can be tried out at **/api/docs** (Swagger UI) on any copy of the
 server; the raw document is at **/api/docs-json**.
 
 ## Logins
@@ -64,6 +64,12 @@ answer 404, and too many requests answer 429 with `Retry-After`.
 | `GET` | `/api/devices` | Supabase JWT | The PCs of the user. |
 | `PATCH` | `/api/devices/{id}` | Supabase JWT | Rename a PC. |
 | `DELETE` | `/api/devices/{id}` | Supabase JWT | Remove a PC. Its token and JWTs stop working at once. |
+
+### admin
+
+| Method | Path | Login | What it does |
+|---|---|---|---|
+| `GET` | `/api/admin/accounts` | Supabase JWT | Admins only (403 for everybody else): every account with its last sign-in and how many PCs, games and sessions it has saved, and the totals. 50 per page, ?page=<number>. |
 
 ### conversations
 
