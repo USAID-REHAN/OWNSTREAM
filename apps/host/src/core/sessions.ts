@@ -155,7 +155,8 @@ export class SessionManager {
     // Ownstream shares games, never the desktop of the PC: a session without a game is refused.
     if (!game) throw new Refused('Only games can be played. Choose a game on the website');
     if (request.engine !== 'builtin') throw new Refused('Pro mode was removed, because it showed the whole desktop. Use a stream profile that plays in the browser');
-    const problem = this.deps.launcher.check(game);
+    const problem = await this.deps.launcher.check(game);
+    closed.signal.throwIfAborted();
     if (problem) throw new Refused(problem);
     const folder = await this.deps.gameFolder(game).catch(() => null);
     closed.signal.throwIfAborted();
@@ -198,8 +199,11 @@ export class SessionManager {
       if (free < LITTLE_MEMORY_GB) this.deps.log(`Only ${free.toFixed(1)} GB of memory is free. Windows may close the game. Close other programs before playing`);
       const fit = this.deps.fitScreen();
       if (fit) desktop.useSize(sizeFor(request.profile ?? DEFAULT_QUALITY));
+      const isGame = await this.deps.launcher.gameCheck();
+      closed.signal.throwIfAborted();
       session.watch = new GameWatch(desktop, {
         fill: fit,
+        isGame,
         tickMs: this.deps.watchTickMs,
         onPicture: (picture) => engine.show(picture),
         onClosed: (reason) => void this.end(reason),
@@ -207,7 +211,7 @@ export class SessionManager {
     }
     const program = await this.deps.launcher.launch(game);
     closed.signal.throwIfAborted();
-    session.watch?.follow({ root: program?.pid ?? null, folder });
+    session.watch?.follow({ root: program?.pid ?? null, folder, shell: game.launch === 'command' });
     void program?.exited.then((code) => {
       if (code && this.current === session) this.deps.log(`The program of ${game.title} ended with error 0x${(code >>> 0).toString(16).toUpperCase()}`);
     });

@@ -1,4 +1,4 @@
-import { AgentRunPayload, AppMode, RealtimeAck, RealtimeEvent, SessionRequestPayload, TaskStatus } from '@ownstream/shared';
+import { AGENT_FOLDER, AgentRunPayload, AppMode, RealtimeAck, RealtimeEvent, SessionRequestPayload, TaskStatus } from '@ownstream/shared';
 import { randomUUID } from 'node:crypto';
 import { createServer, IncomingMessage, Server as HttpServer, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -122,9 +122,9 @@ export class FakeServer {
     this.host?.emit(RealtimeEvent.ChatPurge, { conversationId });
   }
 
-  addTask(run: Partial<AgentRunPayload> & Pick<AgentRunPayload, 'instruction' | 'workspaceFolder'>): string {
+  addTask(run: Partial<AgentRunPayload> & Pick<AgentRunPayload, 'instruction'>): string {
     const taskId = randomUUID();
-    const full: AgentRunPayload = { title: 'Test task', tools: ['list_files', 'read_file'], maxSteps: 8, timeLimitSeconds: 300, ...run, taskId };
+    const full: AgentRunPayload = { title: 'Test task', workspaceFolder: AGENT_FOLDER, tools: ['list_files', 'read_file'], maxSteps: 8, timeLimitSeconds: 300, ...run, taskId };
     this.tasks.set(taskId, { status: 'queued', summary: null, run: full });
     this.dispatchNext();
     return taskId;

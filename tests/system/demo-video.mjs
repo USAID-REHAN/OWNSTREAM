@@ -20,7 +20,6 @@ if (!['ai', 'game'].includes(part) || !out) throw new Error('Usage: demo-video.m
 const WIDTH = 1360;
 const HEIGHT = 766;
 const FPS = 25;
-const NOTES = 'D:\\DemoNotes';
 const folder = dirname(resolve(out));
 const name = basename(out, '.mp4');
 mkdirSync(folder, { recursive: true });
@@ -81,7 +80,6 @@ async function record(page) {
 }
 
 let stack, ollama, host, browser, guard, film;
-let madeNotes = false;
 let lowest = Infinity;
 const closeGame = () => {
   for (const { pid } of host?.events.filter((e) => e.event === 'game') ?? []) {
@@ -171,11 +169,8 @@ async function main() {
   };
 
   if (part === 'ai') {
-    // Fails when the folder exists, so nothing of somebody else is ever removed at the end.
-    mkdirSync(NOTES);
-    madeNotes = true;
-    writeFileSync(join(NOTES, 'databases.txt'), 'A primary key identifies one row of a table. A foreign key points to the primary key of another table. An index makes reading faster and writing a little slower.');
-    writeFileSync(join(NOTES, 'networks.txt'), 'TCP delivers data in order and sends lost packets again. UDP is faster but may lose packets, so live video uses it.');
+    writeFileSync(join(host.agentFolder, 'databases.txt'), 'A primary key identifies one row of a table. A foreign key points to the primary key of another table. An index makes reading faster and writing a little slower.');
+    writeFileSync(join(host.agentFolder, 'networks.txt'), 'TCP delivers data in order and sends lost packets again. UDP is faster but may lose packets, so live video uses it.');
     await card('Ownstream', ['Your own gaming PC as a private AI and game server, in any browser', 'M. Usaidullah Rehan and M. Bilal, BSCS 5A']);
     film = await record(page);
     film.say('Our own website, server and PC software, running on one PC. Only the login service is a local stand-in.');
@@ -216,7 +211,6 @@ async function main() {
     await page.goto(`${stack.webUrl}/tasks`);
     await type(page.getByLabel('Title'), 'Summarise my notes');
     await type(page.getByLabel('What should it do?'), 'Read databases.txt. Then use write_note to save a file summary.md with a short summary.');
-    await type(page.getByLabel('Folder on your PC'), NOTES);
     await page.getByRole('checkbox', { name: /Write notes/ }).check();
     await click(button('Start task'));
     const asks = await button('Approve').waitFor({ timeout: 90_000 }).then(() => true, () => false);
@@ -322,7 +316,6 @@ try {
 } finally {
   clearInterval(guard);
   closeGame();
-  if (madeNotes) rmSync(NOTES, { recursive: true, force: true });
   await browser?.close();
   await host?.stop();
   await ollama?.stop();

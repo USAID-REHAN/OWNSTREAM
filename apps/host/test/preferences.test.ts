@@ -52,7 +52,7 @@ describe('what the settings do', () => {
 
   it('refuses agent tasks when they are turned off', async () => {
     host = await withPreferences({ agent: false });
-    const id = host.server.addTask({ instruction: 'List my files', workspaceFolder: host.workspace });
+    const id = host.server.addTask({ instruction: 'List my files' });
     await until(() => host.server.tasks.get(id)?.status === 'failed', 'the task to be refused');
     expect(host.server.tasks.get(id)?.summary).toBe('Agent tasks are turned off on the PC');
   });

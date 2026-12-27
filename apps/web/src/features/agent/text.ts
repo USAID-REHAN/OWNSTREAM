@@ -15,5 +15,5 @@ export const TOOLS: { tool: AgentTool; name: string; about: string }[] = [
   { tool: 'list_files', name: 'List files', about: 'See the names of files in the folder' },
   { tool: 'read_file', name: 'Read files', about: 'Read text files in the folder' },
   { tool: 'write_note', name: 'Write notes', about: 'Asks you before it writes' },
-  { tool: 'run_script', name: 'Run scripts', about: 'Only scripts you put on the PC. Asks you first' },
+  { tool: 'run_script', name: 'Run scripts', about: 'Only the scripts of the app. Asks you first' },
 ];

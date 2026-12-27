@@ -7,6 +7,7 @@ import { FakeDesktop } from './helpers/fake-desktop';
 
 const FOLDER = 'D:\\Games\\Mafia';
 const GAME = `${FOLDER}\\mafia.exe`;
+const isGame = (path: string) => /^[DE]:\\Games\\/.test(path);
 
 describe('GameWatch', () => {
   let desktop: FakeDesktop;
@@ -21,7 +22,7 @@ describe('GameWatch', () => {
     desktop = new FakeDesktop();
     pictures = [];
     closed = [];
-    watch = new GameWatch(desktop, { fill: true, onPicture: (picture) => pictures.push(picture), onClosed: (reason) => closed.push(reason) });
+    watch = new GameWatch(desktop, { fill: true, isGame, onPicture: (picture) => pictures.push(picture), onClosed: (reason) => closed.push(reason) });
   });
   afterEach(() => {
     watch.stop();
@@ -48,7 +49,7 @@ describe('GameWatch', () => {
     watch.follow({ root: 500, folder: FOLDER });
     seconds(10);
     expect(desktop.calls).toEqual(['focus 10']);
-    desktop.start(501, 500, 'E:\\Elsewhere\\real.exe');
+    desktop.start(501, 500, 'E:\\Games\\Real\\real.exe');
     desktop.end(500);
     seconds(3);
     expect(shown().at(-1)).toEqual(['starting', null]);
@@ -70,9 +71,34 @@ describe('GameWatch', () => {
     expect(shown().at(-1)).toEqual(['game', 2]);
   });
 
+  it('does not show a browser or another app that the game opens', () => {
+    desktop.start(500, process.pid, GAME);
+    desktop.open(10, 500);
+    watch.follow({ root: 500, folder: FOLDER });
+    desktop.start(501, 500, 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
+    desktop.start(502, 501, null);
+    desktop.open(11, 501, 3840, 2160);
+    desktop.open(12, 502, 3840, 2160);
+    seconds(5);
+    expect(shown().at(-1)).toEqual(['game', 10]);
+    expect([...pictures.at(-1)!.window!.pids]).toEqual([500]);
+  });
+
+  it('does not take the command line for the game that it starts', () => {
+    desktop.start(500, process.pid, 'C:\\Windows\\System32\\cmd.exe');
+    desktop.open(1, 500);
+    watch.follow({ root: 500, folder: FOLDER, shell: true });
+    expect(shown()).toEqual([['starting', null]]);
+    desktop.start(501, 500, GAME);
+    desktop.open(2, 501);
+    seconds(1);
+    expect(shown().at(-1)).toEqual(['game', 2]);
+    expect([...pictures.at(-1)!.window!.pids]).toEqual([501]);
+  });
+
   it('does not take a program for the game because it has the number of an old one', () => {
     desktop.start(600, 500, 'C:\\Program Files\\Browser\\browser.exe');
-    watch = new GameWatch(desktop, { fill: true, onPicture: (picture) => pictures.push(picture), onClosed: () => undefined });
+    watch = new GameWatch(desktop, { fill: true, isGame, onPicture: (picture) => pictures.push(picture), onClosed: () => undefined });
     desktop.start(500, process.pid, GAME);
     desktop.open(1, 600, 3840, 2160);
     watch.follow({ root: 500, folder: FOLDER });
@@ -131,7 +157,7 @@ describe('GameWatch', () => {
     expect(closed).toEqual(['the game closed again before its window opened']);
 
     closed = [];
-    const steam = new GameWatch(desktop, { fill: true, onPicture: () => undefined, onClosed: (reason) => closed.push(reason) });
+    const steam = new GameWatch(desktop, { fill: true, isGame, onPicture: () => undefined, onClosed: (reason) => closed.push(reason) });
     steam.follow({ root: null, folder: FOLDER });
     seconds(290);
     expect(closed).toEqual([]);
@@ -218,6 +244,10 @@ describe('GameInput', () => {
     key('ShiftLeft');
     key('Escape');
     expect(codes().slice(1)).toEqual(['AltLeft up', 'Tab down', 'ControlLeft down', 'ShiftLeft down', 'ControlLeft up', 'Escape down']);
+    // Shift is still held. With Tab it would open the overlay of Steam.
+    key('Tab', false);
+    key('Tab');
+    expect(codes().slice(-3)).toEqual(['Tab up', 'ShiftLeft up', 'Tab down']);
   });
 
   it('sends nothing while there is no game', () => {

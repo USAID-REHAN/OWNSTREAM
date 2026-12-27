@@ -16,8 +16,8 @@ type View =
 const LAUNCH_NAMES: Record<LaunchType, string> = {
   exe: 'A program on this PC',
   steam: 'Steam link',
-  epic: 'Epic Games link or shortcut',
-  command: 'Command',
+  epic: 'Epic Games link',
+  command: 'A program with options',
 };
 const LAUNCH_HINTS: Record<LaunchType, string> = {
   exe: 'D:\\Games\\Mafia\\mafia.exe',
@@ -206,7 +206,7 @@ function drawAdd(): HTMLElement[] {
   list.id = 'found-list';
   const note = create('p', 'soft');
   note.id = 'found-note';
-  const other = button('Type a Steam link, an Epic link or a command', 'link', () =>
+  const other = button('Type a Steam link, an Epic link or a program with options', 'link', () =>
     go({ name: 'match', game: { title: '', launch: 'steam', launchTarget: '', from: '' }, match: null }),
   );
   return [head('Add a game', backTo('library')), slot, create('h3', '', 'Found on this PC'), note, list, other];
@@ -388,7 +388,7 @@ function labelled<T extends HTMLInputElement | HTMLSelectElement>(text: string, 
 function launchFields(launch: LaunchType, target: string): { element: HTMLElement; read: () => { launch: LaunchType; launchTarget: string } } {
   const kind = labelled('Starts with', create('select', 'well'));
   for (const type of LAUNCH_TYPES) kind.input.append(new Option(LAUNCH_NAMES[type], type, false, type === launch));
-  const field = labelled('Program, link or command', create('input', 'well'));
+  const field = labelled('Program or link', create('input', 'well'));
   field.input.value = target;
   field.input.maxLength = 500;
   field.input.spellcheck = false;

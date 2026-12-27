@@ -1,16 +1,18 @@
-import { AppMode, LoadPart, LoadWatch, RealtimeEvent } from '@ownstream/shared';
+import { AGENT_FOLDER, AppMode, isAgentFolder, LoadPart, LoadWatch, RealtimeEvent } from '@ownstream/shared';
 import { join } from 'node:path';
 import { ActivityLog } from './activity';
 import { AgentRunner } from './agent/agent-runner';
-import { ScriptLibrary } from './agent/scripts';
-import { Workspace, workspaceFolderError } from './agent/workspace';
+import { ScriptLibrary, ScriptOptions } from './agent/scripts';
+import { ToolError, Workspace } from './agent/workspace';
 import { ApprovalDesk, ApprovalView } from './approvals';
 import { ChannelManager } from './channels';
 import { ChatService } from './chat';
 import type { HostConfig } from './config';
 import { ConnectionStatus, ServerConnection } from './connection';
 import type { Desktop } from './desktop';
+import { gameFolders, GamePlaces } from './games/game-finder';
 import { GameLibrary } from './games/library';
+import { canHoldGames } from './games/only-games';
 import type { HostCommand, HostEvent, HostState, ServerStatus } from './host-state';
 import { Game, Launcher, SystemActions } from './launcher';
 import { ModeMachine } from './mode-machine';
@@ -47,6 +49,8 @@ export interface HostTimings {
   ollamaCheckMs?: number;
 }
 
+const noPlaces = async (own: readonly string[]): Promise<GamePlaces> => ({ steam: null, epicManifests: null, gog: [], folders: [...own] });
+
 export interface HostControllerDeps {
   config: HostConfig;
   hostName: string;
@@ -58,14 +62,17 @@ export interface HostControllerDeps {
   idleSeconds: () => number;
   streamEngine?: StreamEngineFactory;
   desktop?: Desktop;
+  /** Where games can be on this PC, with the folders of the user. Without it only those folders count. */
+  gamePlaces?: (own: readonly string[]) => Promise<GamePlaces>;
   /** Where a game is installed. Only the real PC knows. */
   gameFolder?: (game: Game) => Promise<string | null>;
   /** Tests only: whether Ollama counts as installed. Without ollamaProgram the app never starts Ollama itself. */
   ollamaIsInstalled?: () => boolean;
   /** Finds and starts Ollama on the real PC. */
   ollamaProgram?: OllamaProgram;
-  /** The folder rule of the agent. Tests use temporary folders, which the real rule refuses. */
-  checkWorkspace?: (folder: string) => string | null;
+  /** Tests only: a temporary folder in place of AGENT_FOLDER, and other scripts. The app never sets these. */
+  agentFolder?: string;
+  agentScripts?: ScriptOptions;
   onChange?: (state: HostState) => void;
   onEvent?: (event: HostEvent) => void;
   /** The person at the PC has to answer something: bring the window to the front. */
@@ -85,7 +92,6 @@ const GOODBYE_MS = 4_000;
  * Electron (src/main) and the headless shell (src/headless.ts) both run exactly this.
  */
 export class HostController {
-  readonly scripts: ScriptLibrary;
   readonly library: GameLibrary;
   private readonly store: HostStore;
   private readonly activity: ActivityLog;
@@ -210,11 +216,10 @@ export class HostController {
     const onModelUsed = (model: string) => this.ollama.noteUsed(model);
     this.chat = new ChatService({ store, ollama: ollamaClient, channels: this.channels, onModelUsed });
 
-    this.scripts = new ScriptLibrary(join(config.dataDir, 'approved_scripts'));
     this.agent = new AgentRunner({
       store,
       ollama: ollamaClient,
-      scripts: this.scripts,
+      scripts: new ScriptLibrary(join(config.dataDir, 'agent_scripts'), deps.agentScripts),
       channels: this.channels,
       approvals: this.approvals,
       outbox: this.outbox,
@@ -222,7 +227,10 @@ export class HostController {
       send,
       whenConnected: (signal) => this.whenConnected(signal),
       refusal: () => (this.preferences.agent ? this.chatRefusal() : 'Agent tasks are turned off on the PC'),
-      openWorkspace: (folder) => Workspace.open(folder, [config.dataDir], deps.checkWorkspace ?? workspaceFolderError),
+      openWorkspace: (folder) => {
+        if (!isAgentFolder(folder)) throw new ToolError(`The agent may only work in ${AGENT_FOLDER}`);
+        return this.openAgentFolder();
+      },
       onModelUsed,
       onStatus: (taskId, status, summary) => this.emit({ event: 'agent', taskId, status, summary }),
       onChange: changed,
@@ -235,12 +243,13 @@ export class HostController {
       emit: (event: string, payload: object) => void send(event, payload),
       endSession: (reason) => void this.sessions.end(reason),
     });
-    const launcher = new Launcher(deps.system);
+    const launcher = new Launcher(deps.system, async () => gameFolders(await (deps.gamePlaces ?? noPlaces)(this.preferences.gameFolders)));
     this.library = new GameLibrary({
       api: this.api,
       store,
       token: () => this.token,
       needsPermission: (game) => launcher.needsPermission(game),
+      problemWith: (game) => launcher.check(game),
       onChange: changed,
       log,
     });
@@ -281,13 +290,18 @@ export class HostController {
     );
   }
 
+  /** The one folder of the agent. It is made at the start of the app, so there is a place to put files. */
+  openAgentFolder(): Workspace {
+    return Workspace.open(this.deps.agentFolder ?? AGENT_FOLDER, [this.deps.config.dataDir]);
+  }
+
   // ---- For the shells -----------------------------------------------------------------------------
 
   async start(): Promise<void> {
     try {
-      this.scripts.prepare();
-    } catch {
-      this.activity.add('The approved_scripts folder could not be created');
+      this.openAgentFolder();
+    } catch (err) {
+      this.activity.add(err instanceof ToolError ? err.message : 'The agent folder could not be opened');
     }
     // AI mode needs Ollama: it is started here when it is installed but not running.
     void this.ollama.want(this.modes.is('ai'));
@@ -378,9 +392,13 @@ export class HostController {
         this.activity.clear();
         this.changed();
         return null;
-      case 'set':
+      case 'set': {
+        const known = this.preferences.gameFolders;
+        const wrong = command.preferences.gameFolders?.find((folder) => !known.includes(folder) && !canHoldGames(folder));
+        if (wrong) return `${wrong} holds more than games. Choose the folder of the game, or a folder with only games in it`;
         this.prefer(command.preferences);
         return null;
+      }
     }
   }
 

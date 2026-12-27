@@ -21,6 +21,8 @@ export interface Picture {
 export interface GameWatchOptions {
   /** Spread the window of the game over the screen. */
   fill: boolean;
+  /** True for a program in a folder of games. */
+  isGame(path: string): boolean;
   onPicture(picture: Picture): void;
   onClosed(reason: string): void;
   tickMs?: number;
@@ -53,13 +55,14 @@ const NO_MEMORY_GB = 1.5;
 
 /**
  * Follows one game from its start to its end: finds its window, also when a launcher opens the real game, and
- * notices when it was closed. Programs belong to the game when the app started them, when one of those started
- * them, or when they lie in the folder of the game. Nothing else is ever shown to the browser.
+ * notices when it was closed. Programs belong to the game when they lie in its folder, or when the game started them
+ * and they are a game too. A browser that a game opens is not. Nothing else is ever shown to the browser.
  */
 export class GameWatch {
   private readonly before: ReadonlySet<number>;
   private timer: NodeJS.Timeout | null = null;
   private root: number | null = null;
+  private shell = false;
   private folder: string | null = null;
   private pids: ReadonlySet<number> = new Set();
   private paths = new Map<number, string | null>();
@@ -81,9 +84,13 @@ export class GameWatch {
     this.before = new Set(desktop.processes().map(({ pid }) => pid));
   }
 
-  /** The game was started: root is the program the app started itself, folder the place the game is installed in. */
-  follow({ root, folder }: { root: number | null; folder: string | null }): void {
+  /**
+   * The game was started: root is the program the app started itself, folder the place the game is installed in.
+   * With shell the root is the command line of Windows, which only starts the game.
+   */
+  follow({ root, folder, shell = false }: { root: number | null; folder: string | null; shell?: boolean }): void {
     this.root = root;
+    this.shell = shell;
     this.folder = folder && isGameFolder(folder) ? `${win32.normalize(folder).replace(/\\+$/, '').toLowerCase()}\\` : null;
     this.timer = setInterval(() => this.look(), this.options.tickMs ?? TICK_MS);
     this.look();
@@ -125,9 +132,13 @@ export class GameWatch {
       }
       return false;
     };
-    const belongs = ({ pid, path }: ProcessInfo) =>
-      pid !== process.pid &&
-      ((this.folder !== null && path !== null && path.toLowerCase().startsWith(this.folder)) || (this.root !== null && !this.before.has(pid) && startedByUs(pid)));
+    const belongs = ({ pid, path }: ProcessInfo): boolean => {
+      if (pid === process.pid) return false;
+      if (this.folder !== null && path?.toLowerCase().startsWith(this.folder)) return true;
+      if (this.root === null || this.before.has(pid) || !startedByUs(pid)) return false;
+      // The root was checked before it was started.
+      return pid === this.root ? !this.shell : path !== null && this.options.isGame(path);
+    };
     return new Set(processes.filter(belongs).map(({ pid }) => pid));
   }
 

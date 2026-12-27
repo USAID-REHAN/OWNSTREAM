@@ -1,8 +1,9 @@
 import { LaunchType, SessionRequestPayload, launchTargetError } from '@ownstream/shared';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { win32 } from 'node:path';
+import { notAGame } from './games/only-games';
 
 export type Game = NonNullable<SessionRequestPayload['game']>;
 
@@ -19,13 +20,13 @@ export interface StartedProgram {
 export interface SystemActions {
   /** Opens a steam:// or Epic link. Throws an error with a plain message when no program handles it. */
   openExternal(url: string): Promise<void>;
-  /** Opens a shortcut. Returns an error text, or an empty string. */
-  openPath(path: string): Promise<string>;
   /** Starts a program that keeps running when this app closes. Throws when it cannot be started. */
   startProgram(file: string, folder: string, args?: string[]): Promise<StartedProgram>;
-  /** Runs a command line the user saved, through cmd. */
+  /** Runs the program of a game with its options, through cmd. */
   runCommand(command: string): Promise<StartedProgram>;
   fileExists(path: string): boolean;
+  /** Where a file or folder really is, with every link followed. Null when it is not there. */
+  realPath(path: string): string | null;
 }
 
 /** A launch that did not work. The message is shown on the website. */
@@ -36,22 +37,36 @@ const COMMAND_CHECK_MS = 1_500;
 
 /** Starts the game of a session (Implementation Plan section 10.7). */
 export class Launcher {
-  constructor(private readonly system: SystemActions) {}
+  constructor(
+    private readonly system: SystemActions,
+    /** The folders that hold games on this PC. */
+    private readonly gameFolders: () => Promise<string[]>,
+  ) {}
 
   /**
    * A store link can only open a game in Steam or Epic. Everything else starts a file on this PC, so
-   * the person at the PC has to allow each one once. An Epic target can be a file path too.
+   * the person at the PC has to allow each one once.
    */
-  needsPermission(game: Game): boolean {
-    return game.launch === 'exe' || game.launch === 'command' || (game.launch === 'epic' && !isEpicLink(game.launchTarget));
+  needsPermission(game: Pick<Game, 'launch'>): boolean {
+    return game.launch === 'exe' || game.launch === 'command';
   }
 
   /** Returns a reason in plain words when the game cannot be started, or null. Nothing is started yet. */
-  check(game: Game): string | null {
-    if (launchTargetError(game.launch, game.launchTarget)) return 'The launch target of this game is not valid';
-    const isFile = game.launch === 'exe' || (game.launch === 'epic' && !isEpicLink(game.launchTarget));
-    if (isFile && !this.system.fileExists(game.launchTarget)) return 'The file of this game does not exist on the PC. Check its path in the library';
-    return null;
+  async check({ launch, launchTarget }: Pick<Game, 'launch' | 'launchTarget'>): Promise<string | null> {
+    if (launchTargetError(launch, launchTarget)) return 'The launch target of this game is not valid';
+    if (launch === 'exe' && !this.system.fileExists(launchTarget)) return 'The file of this game does not exist on the PC. Check its path in the library';
+    return notAGame(launch, launchTarget, await this.gameFolders(), (path) => this.system.realPath(path));
+  }
+
+  /** Tells whether a running program is a game. The folders are looked up only once, because this is asked every second. */
+  async gameCheck(): Promise<(path: string) => boolean> {
+    const folders = await this.gameFolders();
+    const known = new Map<string, boolean>();
+    return (path) => {
+      const answer = known.get(path) ?? notAGame('exe', path, folders, (file) => this.system.realPath(file)) === null;
+      known.set(path, answer);
+      return answer;
+    };
   }
 
   /**
@@ -59,11 +74,11 @@ export class Launcher {
    * themselves, so for those it is null.
    */
   async launch(game: Game): Promise<StartedProgram | null> {
-    const problem = this.check(game);
+    const problem = await this.check(game);
     if (problem) throw new LaunchError(problem);
     const starters: Record<LaunchType, () => Promise<StartedProgram | null>> = {
       steam: () => this.openLink(game.launchTarget, 'Steam'),
-      epic: () => (isEpicLink(game.launchTarget) ? this.openLink(game.launchTarget, 'The Epic Games Launcher') : this.openShortcut(game.launchTarget)),
+      epic: () => this.openLink(game.launchTarget, 'The Epic Games Launcher'),
       exe: () => this.startProgram(game.launchTarget),
       command: () => this.runCommand(game.launchTarget),
     };
@@ -77,11 +92,6 @@ export class Launcher {
     } catch {
       throw new LaunchError(`${program} could not be opened on the PC. Check that it is installed`);
     }
-  }
-
-  private async openShortcut(path: string): Promise<null> {
-    if (await this.system.openPath(path)) throw new LaunchError('Windows could not open the shortcut of this game');
-    return null;
   }
 
   private async startProgram(path: string): Promise<StartedProgram> {
@@ -105,14 +115,10 @@ export class Launcher {
   }
 }
 
-function isEpicLink(target: string): boolean {
-  return target.startsWith('com.epicgames.launcher://');
-}
-
-/** The parts that work without Electron. The Electron app and the headless shell add the other two. */
-export const nodeSystemActions: Pick<SystemActions, 'startProgram' | 'runCommand' | 'fileExists'> = {
+/** The parts that work without Electron. The Electron app and the headless shell add the other one. */
+export const nodeSystemActions: Pick<SystemActions, 'startProgram' | 'runCommand' | 'fileExists' | 'realPath'> = {
   startProgram: (file, folder, args = []) => start(file, args, { cwd: folder }),
-  // The command line is the user's own, so it goes to cmd exactly as it was saved.
+  // Only the form that launchTargetError allows comes here: one program and its options.
   runCommand: (command) =>
     start(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `"${command}"`], {
       cwd: homedir(),
@@ -120,6 +126,13 @@ export const nodeSystemActions: Pick<SystemActions, 'startProgram' | 'runCommand
       windowsHide: true,
     }),
   fileExists: existsSync,
+  realPath: (path) => {
+    try {
+      return realpathSync.native(path);
+    } catch {
+      return null;
+    }
+  },
 };
 
 function start(

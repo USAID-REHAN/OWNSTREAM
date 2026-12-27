@@ -7,6 +7,7 @@ import type { RemoteInput } from './remote-input';
 const NEVER = new Set(['MetaLeft', 'MetaRight', 'PrintScreen']);
 const ALT = ['AltLeft', 'AltRight'];
 const CONTROL = ['ControlLeft', 'ControlRight'];
+const SHIFT = ['ShiftLeft', 'ShiftRight'];
 const FOCUS_EVERY_MS = 1_000;
 
 /**
@@ -54,11 +55,15 @@ export class GameInput {
     const { code, down } = message;
     if (NEVER.has(code)) return;
     if (down && code === 'Tab' && ALT.some((key) => this.held.has(key))) return;
-    if (down && code === 'Escape') {
-      // Together with these Windows opens the Start menu, the Task Manager or another window. Alone it belongs to the game.
-      for (const other of [...ALT, ...CONTROL]) if (this.held.delete(other)) this.input.handle({ type: 'key', code: other, down: false });
-    }
+    // Together with these Windows opens the Start menu, the Task Manager or another window. Alone it belongs to the game.
+    if (down && code === 'Escape') this.letGo([...ALT, ...CONTROL]);
+    // Shift and Tab open the overlay of Steam, which has a web browser.
+    if (down && code === 'Tab') this.letGo(SHIFT);
     if (this.follows(code, down)) this.input.handle(message);
+  }
+
+  private letGo(codes: string[]): void {
+    for (const code of codes) if (this.held.delete(code)) this.input.handle({ type: 'key', code, down: false });
   }
 
   /** Remembers what is held down. False for a release whose press never reached the game. */

@@ -75,7 +75,20 @@ export function useSave<Input = void, Output = unknown>(save: (input: Input) => 
   return useMutation({ mutationFn: save, onSettled: () => reload(queryClient, affects) });
 }
 
-const reload = (queryClient: QueryClient, resources: Resource[]) => Promise.all(resources.map((resource) => queryClient.invalidateQueries({ queryKey: [resource] })));
+/**
+ * Loads lists again after a change. A list that is still loading for the first time is waited for: the library would
+ * use that request again, and its answer can be older than the change.
+ */
+export const reload = (queryClient: QueryClient, resources: Resource[]) =>
+  Promise.all(
+    resources.map(async (resource) => {
+      const queryKey = [resource];
+      const loading = queryClient.getQueryCache().findAll({ queryKey, fetchStatus: 'fetching' }).filter((query) => query.state.data === undefined);
+      // fetch() gives the request that is already on its way.
+      await Promise.allSettled(loading.map((query) => query.fetch()));
+      await queryClient.invalidateQueries({ queryKey });
+    }),
+  );
 
 /** Create, change and delete for one module, all built on the same three REST calls. */
 export function useResource<Item extends { id: string }, Create extends object, Update extends object = Partial<Create>>(

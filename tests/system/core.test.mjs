@@ -2,14 +2,14 @@
 // server with a local Postgres, and the real host app. Only Supabase and Ollama are replaced by small fakes.
 // The numbers (T01, ...) are the test cases of the Implementation Plan, section 16.2.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, afterEach, before, describe, it } from 'node:test';
 import { startFakeOllama } from './fake-ollama.mjs';
 import { newDataDir, startHost } from './host.mjs';
-import { ROOT, startStack, waitFor } from './stack.mjs';
+import { startStack, waitFor } from './stack.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright-core');
@@ -209,11 +209,8 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
   });
 
   // The agent accepts only a Windows folder such as D:\Notes, so this one cannot run on the Linux machine of the CI.
-  const windowsOnly = process.platform !== 'win32' && 'the agent works only with Windows folders';
-  it('T12 and T13 lets the agent write only after approval, and never outside its folder', { skip: windowsOnly }, async (test) => {
-    // Not in the temp folder: on Windows that is inside AppData, where the agent is not allowed.
-    const folder = mkdtempSync(join(ROOT, 'tests/system/.work-'));
-    test.after(() => rmSync(folder, { recursive: true, force: true }));
+  it('T12 and T13 lets the agent write only after approval, and never outside its folder', async () => {
+    const folder = host.agentFolder;
     writeFileSync(join(folder, 'exam.txt'), 'Chapter 1: primary keys.');
     const outside = join(folder, '..', 'ownstream-escaped.md');
     const steps = [
@@ -227,7 +224,8 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
     await open('/tasks');
     await page.getByLabel('Title').fill('Summarise my notes');
     await page.getByLabel('What should it do?').fill('Read exam.txt and write a summary.');
-    await page.getByLabel('Folder on your PC').fill(folder);
+    await see('D:\\OWNSTREAM-LINKWORK');
+    assert.equal(await page.getByLabel(/Folder/).count(), 0, 'the folder can be chosen');
     await page.getByRole('checkbox', { name: /Write notes/ }).check();
     await button('Start task').click();
 

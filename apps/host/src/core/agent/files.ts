@@ -34,6 +34,12 @@ export function listFiles(workspace: Workspace, path: string): { name: string; c
   return { name: folder.name, count: entries.length, text: lines.join('\n') || 'This folder is empty' };
 }
 
+/** The notes and text files at the top of the workspace folder. */
+export function noteNames(workspace: Workspace): string[] {
+  const entries = readdirSync(workspace.resolve('').full, { withFileTypes: true });
+  return entries.filter((entry) => entry.isFile() && NOTE_TYPES.includes(extname(entry.name).toLowerCase())).map((entry) => entry.name);
+}
+
 export function readTextFile(workspace: Workspace, path: string): { name: string; text: string; shortened: boolean } {
   const file = workspace.resolve(path);
   if (!file.exists) throw new ToolError(`There is no file called ${file.name}`);

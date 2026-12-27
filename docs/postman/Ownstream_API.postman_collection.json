@@ -1268,7 +1268,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hostDeviceId\": \"<id from GET /devices>\",\n  \"title\": \"Tidy notes\",\n  \"instruction\": \"Sort my notes by subject\",\n  \"allowedTools\": [\n    \"list_files\",\n    \"read_file\",\n    \"write_note\"\n  ],\n  \"workspaceFolder\": \"D:\\\\Notes\"\n}",
+              "raw": "{\n  \"hostDeviceId\": \"<id from GET /devices>\",\n  \"title\": \"Tidy notes\",\n  \"instruction\": \"Sort my notes by subject\",\n  \"allowedTools\": [\n    \"list_files\",\n    \"read_file\",\n    \"write_note\"\n  ],\n  \"workspaceFolder\": \"D:\\\\OWNSTREAM-LINKWORK\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -3,7 +3,7 @@ import { hostname, version as osVersion } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { loadConfig } from './core/config';
-import { folderOfGame } from './core/games/game-finder';
+import { folderOfGame, placesOnThisPc } from './core/games/game-finder';
 import { HostController } from './core/host-controller';
 import { parseCommand } from './core/host-state';
 import { nodeSystemActions, SystemActions } from './core/launcher';
@@ -32,10 +32,6 @@ export function print(line: object): void {
 /** Prints what would have been started instead of starting it. */
 const recorder: SystemActions = {
   openExternal: async (url) => print({ event: 'launch', how: 'link', target: url }),
-  openPath: async (path) => {
-    print({ event: 'launch', how: 'shortcut', target: path });
-    return '';
-  },
   startProgram: async (file, folder) => {
     print({ event: 'launch', how: 'program', target: file, folder });
     return { pid: null, exited: new Promise(() => undefined) };
@@ -45,13 +41,13 @@ const recorder: SystemActions = {
     return { pid: null, exited: Promise.resolve(0) };
   },
   fileExists: nodeSystemActions.fileExists,
+  realPath: nodeSystemActions.realPath,
 };
 
-/** Without Electron, Windows itself is asked to open links and shortcuts. */
+/** Without Electron, Windows itself is asked to open links. */
 const real: SystemActions = {
   ...nodeSystemActions,
   openExternal: (url) => started('rundll32.exe', ['url.dll,FileProtocolHandler', url]),
-  openPath: (path) => started('explorer.exe', [path]).then(() => '', () => 'failed'),
 };
 
 function started(file: string, args: string[]): Promise<void> {
@@ -93,6 +89,9 @@ async function main({ streamEngine, desktop, startProgram }: HeadlessParts): Pro
     idleSeconds: () => idleSeconds,
     streamEngine,
     desktop,
+    // Only this test program reads it. The installed app has no way to choose another folder.
+    agentFolder: process.env.OWNSTREAM_TEST_AGENT_FOLDER?.trim() || `${config.dataDir}-agent`,
+    gamePlaces: async (own) => placesOnThisPc([...own, ...(process.env.OWNSTREAM_TEST_GAMES ? [process.env.OWNSTREAM_TEST_GAMES] : [])]),
     gameFolder: async (game) => folderOfGame(game, { steam: null, epicManifests: null }),
     onEvent: print,
   });

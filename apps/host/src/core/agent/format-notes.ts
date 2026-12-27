@@ -1,6 +1,5 @@
 /**
- * The example script placed in the approved_scripts folder on the first run. It works in the current
- * folder, which is the workspace folder of the task. Links are skipped, and so are files that are not UTF-8.
+ * The script format_notes of the agent. It works in the current folder, which is the agent folder. Links are skipped, and so are files that are not UTF-8.
  */
 export const FORMAT_NOTES_SCRIPT = String.raw`# Removes spaces and tabs at the end of lines in all .md and .txt files of the workspace folder.
 $ErrorActionPreference = 'Stop'

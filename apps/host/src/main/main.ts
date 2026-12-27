@@ -38,7 +38,6 @@ const systemActions: SystemActions = {
     if (!app.getApplicationNameForProtocol(url)) throw new Error('No program opens this link');
     await shell.openExternal(url);
   },
-  openPath: (path) => shell.openPath(path),
 };
 
 function readConfig(): HostConfig {
@@ -63,6 +62,7 @@ async function run(config: HostConfig): Promise<void> {
     idleSeconds: () => powerMonitor.getSystemIdleTime(),
     streamEngine: createStreamEngine({ files: join(__dirname, 'stream'), log: (text) => console.log(text), desktop }),
     desktop,
+    gamePlaces: placesOnThisPc,
     gameFolder: async (game) => folderOfGame(game, await placesOnThisPc([])),
     ollamaProgram: ollamaOnThisPc(),
     onChange: (state) => {
@@ -103,8 +103,12 @@ async function run(config: HostConfig): Promise<void> {
       case 'get_ollama':
         await shell.openExternal(OLLAMA_DOWNLOAD_PAGE);
         return null;
-      case 'open_scripts':
-        return (await shell.openPath(controller.scripts.folder)) || null;
+      case 'open_agent_folder':
+        try {
+          return (await shell.openPath(controller.openAgentFolder().root)) || null;
+        } catch (err) {
+          return (err as Error).message;
+        }
       case 'open_data':
         return (await shell.openPath(config.dataDir)) || null;
       case 'open_website':
@@ -126,7 +130,7 @@ async function run(config: HostConfig): Promise<void> {
       case 'find_games':
         return findGames(await placesOnThisPc(controller.state.preferences.gameFolders));
       case 'choose_game': {
-        const filters = [{ name: 'Games and shortcuts', extensions: ['exe', 'lnk', 'url', 'bat', 'cmd'] }];
+        const filters = [{ name: 'Games and shortcuts', extensions: ['exe', 'lnk', 'url'] }];
         // Otherwise Windows gives the program behind a shortcut, without its name and its options.
         const path = await window.choose({ title: 'Choose a game', properties: ['openFile', 'noResolveAliases', 'dontAddToRecent'], filters });
         return path && readGameFile(path);

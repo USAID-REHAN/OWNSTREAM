@@ -15,6 +15,14 @@ export class AgentTask {
   steps = 0;
   private lines = 0;
   private readonly counts: Record<Counter, number> = { listed: 0, read: 0, wrote: 0, ran: 0, refusedByUser: 0, failed: 0 };
+  /** Steps that need no second question: what the user said no to, and notes that are already written. */
+  readonly settled = new Map<string, string>();
+  /** What was read, by file name. Kept only while the task runs. */
+  readonly files = new Map<string, string>();
+  /** The names that could not be read. */
+  readonly failedReads: string[] = [];
+  /** The model was told once that it left files out. */
+  toldAboutUnread = false;
 
   constructor(
     readonly payload: AgentRunPayload,
@@ -52,6 +60,24 @@ export class AgentTask {
   get didSomething(): boolean {
     const { listed, read, wrote, ran, refusedByUser } = this.counts;
     return listed + read + wrote + ran + refusedByUser > 0;
+  }
+
+  /**
+   * Files were tried and none could be read, so whatever the model writes now would be made up. Looking for
+   * the note itself before it is written does not count.
+   */
+  knowsNothing(note?: string): boolean {
+    return this.counts.read === 0 && this.failedReads.some((name) => note === undefined || stem(name) !== stem(note));
+  }
+
+  /**
+   * What is still missing before the task counts as done, or null. A task that may write or run something is
+   * for that; the user ticks those tools on purpose. Other tasks have to read, or at least look.
+   */
+  get missing(): 'action' | 'reading' | null {
+    const { listed, read, wrote, ran, refusedByUser } = this.counts;
+    if (this.payload.tools.some((tool) => tool === 'write_note' || tool === 'run_script')) return wrote + ran + refusedByUser > 0 ? null : 'action';
+    return read > 0 || (listed > 0 && !this.knowsNothing()) ? null : 'reading';
   }
 
   /**
@@ -108,6 +134,9 @@ function fitLine(line: AgentLogLine): AgentLogLine {
   }
   return detail === undefined ? { ...line, text } : { ...line, text, detail };
 }
+
+/** "Trips/plan.md" and "plan.txt" are both "plan". */
+const stem = (name: string) => (name.split(/[\\/]/).at(-1) ?? '').replace(/\.[^.]*$/, '').toLowerCase();
 
 export function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? '' : 's'}`;

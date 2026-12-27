@@ -8,9 +8,8 @@
 // EVENTS=<file> everything the host app reported. RELAY_ONLY=1 lets the browser use only a TURN relay
 // (fake-turn.mjs), as on a network that blocks direct connections.
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { startFakeOllama } from './fake-ollama.mjs';
@@ -22,7 +21,7 @@ const { chromium } = createRequire(import.meta.url)('playwright-core');
 const SECONDS = Number(process.env.STREAM_SECONDS ?? 15);
 const RELAY_ONLY = process.env.RELAY_ONLY === '1';
 
-let stack, turn, ollama, host, browser, context, page;
+let stack, turn, ollama, host, games, browser, context, page;
 const button = (name) => page.getByRole('button', { name, exact: true });
 const rows = async (sql, ...values) => (await stack.db.query(sql, values)).rows;
 const picture = () =>
@@ -76,7 +75,9 @@ before(async () => {
   }
   stack = await startStack();
   ollama = await startFakeOllama();
-  host = await startHost({ serverUrl: stack.apiUrl, ollamaUrl: ollama.url, dataDir: newDataDir(), streaming: true });
+  // Not in the folder for temporary files: the host app never takes that for a folder of games.
+  games = mkdtempSync(join(import.meta.dirname, '.work-games-'));
+  host = await startHost({ serverUrl: stack.apiUrl, ollamaUrl: ollama.url, dataDir: newDataDir(), streaming: true, games });
   browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'msedge', headless: !process.env.SHOW_BROWSER });
   context = await browser.newContext({ viewport: { width: 1360, height: 850 } });
   context.setDefaultTimeout(30_000);
@@ -107,7 +108,7 @@ before(async () => {
   await page.evaluate(() => localStorage.setItem('ownstream.settings', JSON.stringify({ streamStats: true })));
   await page.goto(`${stack.webUrl}/games`);
   host.command({ cmd: 'set', preferences: { fitScreen: process.env.FULL_SCREEN === '1' } });
-  const program = join(mkdtempSync(join(tmpdir(), 'ownstream-mafia-')), 'mafia.exe');
+  const program = join(games, 'mafia.exe');
   writeFileSync(program, '');
   host.command({ cmd: 'add_game', game: { title: 'Mafia II', launch: 'exe', launchTarget: program } });
   await page.getByRole('heading', { name: 'Mafia II', level: 1 }).waitFor();
@@ -117,6 +118,7 @@ after(async () => {
   // What the PC did, to find out why a run failed.
   if (process.env.EVENTS) writeFileSync(process.env.EVENTS, (host?.events ?? []).map((e) => JSON.stringify(e)).join('\n'));
   await browser?.close();
+  if (games) rmSync(games, { recursive: true, force: true });
   await host?.stop();
   // A game goes on when its session ends, so the test has to close what it opened.
   for (const { pid } of host?.events.filter((e) => e.event === 'game') ?? []) {

@@ -18,7 +18,6 @@ describe('launch target checks', () => {
   it.each([
     ['steam', 'steam://rungameid/1259420'],
     ['epic', 'com.epicgames.launcher://apps/Fortnite?action=launch&silent=true'],
-    ['epic', 'C:\\Users\\Usaid\\Desktop\\Fortnite.lnk'],
     ['exe', 'C:\\Games\\Mafia\\game.exe'],
     ['command', '"C:\\Games\\Tool\\run.exe" --windowed'],
   ] as const)('accepts a valid %s target', (launch, target) => {
@@ -33,6 +32,9 @@ describe('launch target checks', () => {
     ['exe', 'C:\\Games\\Mafia\\game.bat'],
     ['epic', 'https://example.com/fortnite'],
     ['command', '   '],
+    ['command', 'start notepad'],
+    ['command', '"C:\\Games\\a.exe" & calc'],
+    ['epic', 'C:\\Users\\Usaid\\Desktop\\Fortnite.lnk'],
     ['command', 'start game\r\ndel C:\\important'],
   ] as const)('refuses an invalid %s target: %s', (launch, target) => {
     expect(launchTargetError(launch, target)).not.toBeNull();

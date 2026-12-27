@@ -2,7 +2,8 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { imageType } from '../src/core/games/covers';
-import { epicGame, findGames, folderOfGame, gameFromFile, GamePlaces, parseRegistry, steamGame } from '../src/core/games/game-finder';
+import { epicGame, findGames, folderOfGame, gameFolders, gameFromFile, GamePlaces, parseRegistry, steamGame } from '../src/core/games/game-finder';
+import { canHoldGames, notAGame } from '../src/core/games/only-games';
 import { cleanTitle, titleOfProgram } from '../src/core/games/game-title';
 import { parseCommand } from '../src/core/host-state';
 import { startHost, tempFolder, TestHost, until } from './helpers/host';
@@ -72,6 +73,47 @@ describe('the library of this PC', () => {
   });
 });
 
+describe('only games', () => {
+  const same = (path: string) => path;
+  const inGames = (target: string, launch: 'exe' | 'command' = 'exe') => notAGame(launch, target, ['D:\\Games', 'C:\\Program Files', 'E:\\'], same);
+
+  it('are programs inside a folder of games, and store links', () => {
+    expect(inGames(EXE)).toBeNull();
+    expect(inGames(EXE.toLowerCase())).toBeNull();
+    expect(inGames(`"${EXE}" -dx11`, 'command')).toBeNull();
+    expect(notAGame('steam', 'steam://rungameid/1', [], same)).toBeNull();
+    for (const bad of ['D:\\Games2\\a.exe', 'D:\\a.exe', 'C:\\Program Files\\Google\\chrome.exe', 'E:\\Tools\\a.exe', 'D:\\Games\\cmd.exe']) expect(inGames(bad), bad).not.toBeNull();
+    expect(notAGame('exe', EXE, ['D:\\Games'], () => null)).toMatch(/does not exist/);
+    // The games folder is a link to a folder with every program.
+    expect(notAGame('exe', EXE, ['D:\\Games'], (path) => path.replace('D:\\Games', 'C:\\Windows'))).toMatch(/only games/);
+  });
+
+  it('do not make a folder with every program a folder of games', async () => {
+    for (const good of ['D:\\Games', 'D:\\My stuff\\Mafia', 'C:\\Program Files\\Epic Games', 'C:\\Users\\me\\Games']) expect(canHoldGames(good), good).toBe(true);
+    for (const bad of ['D:\\', 'C:\\Windows\\System32', 'c:\\program files', 'C:\\Program Files (x86)\\', 'C:\\Program Files\\WindowsApps', 'C:\\Users', 'C:\\Users\\me', 'C:\\Users\\me\\AppData\\Local', '\\\\pc\\games', 'D:\\Games\\..\\..\\Windows']) {
+      expect(canHoldGames(bad), bad).toBe(false);
+    }
+  });
+
+  it('are checked when they are added, and when a folder of games is added', async () => {
+    const host = await startHost();
+    try {
+      const chrome = 'E:\\Google\\chrome.exe';
+      const add = () => host.controller.run({ cmd: 'add_game', game: { title: 'Chrome', launch: 'exe', launchTarget: chrome } });
+      expect(await add()).toMatch(/not in a folder of games/);
+      expect(await host.controller.run({ cmd: 'set', preferences: { gameFolders: ['E:\\'] } })).toMatch(/holds more than games/);
+      expect(host.controller.state.preferences.gameFolders).toEqual([]);
+      expect(await host.controller.run({ cmd: 'set', preferences: { gameFolders: ['E:\\Google'] } })).toBeNull();
+      expect(await add()).toBeNull();
+      const { id } = host.controller.state.library.games[0];
+      expect(await host.controller.run({ cmd: 'change_game', id, change: { launch: 'exe', launchTarget: 'C:\\Windows\\notepad.exe' } })).toMatch(/not in a folder of games/);
+      expect(await host.controller.run({ cmd: 'change_game', id, change: { title: 'My game' } })).toBeNull();
+    } finally {
+      await host.stop();
+    }
+  });
+});
+
 describe('commands about games', () => {
   it('accepts only complete games with known fields', () => {
     const game = { title: ' Mafia ', launch: 'exe', launchTarget: EXE, isAdmin: true };
@@ -125,6 +167,17 @@ describe('the folder of a game', () => {
       const launchTarget = `com.epicgames.launcher://apps/${path}?action=launch&silent=true`;
       expect(await folderOfGame({ launch: 'epic', launchTarget }, places)).toBe('D:\\Epic\\Fortnite');
     }
+  });
+
+  it('is known for every store, so their games count as games', async () => {
+    write('steam/steamapps/x', '');
+    write('manifests/one.item', JSON.stringify({ DisplayName: 'Fortnite', AppName: 'Fortnite', InstallLocation: 'D:/Epic/Fortnite' }));
+    write('manifests/broken.item', '{');
+    const gog = [{ name: 'Mafia', folder: 'D:\\GOG\\Mafia', exe: 'D:\\GOG\\Mafia\\launcher.exe' }];
+    const found = await gameFolders({ steam: join(folder, 'steam'), epicManifests: join(folder, 'manifests'), gog, folders: ['E:\\Mine'] });
+    expect(found.slice(1)).toEqual(['D:\\Epic\\Fortnite', 'D:\\GOG\\Mafia', 'E:\\Mine']);
+    expect(found[0].endsWith(join('steamapps', 'common'))).toBe(true);
+    expect(await gameFolders({ steam: null, epicManifests: null, gog: [], folders: [] })).toEqual([]);
   });
 
   it('is the folder of a program, also inside a command', async () => {
@@ -198,6 +251,7 @@ describe('finding games', () => {
     expect(await shortcut('C:\\Steam\\steam.exe', '-applaunch 50130')).toMatchObject({ launch: 'steam', launchTarget: 'steam://rungameid/50130' });
     expect(await shortcut('C:\\notes.txt')).toHaveProperty('problem');
     expect(await gameFromFile('C:\\notes.txt', () => ({ target: '' }))).toHaveProperty('problem');
+    for (const file of ['D:\\Games\\run.bat', 'D:\\Games\\run.cmd']) expect(await gameFromFile(file, () => ({ target: '' }))).toHaveProperty('problem');
     expect(await gameFromFile('D:\\Games\\Days Gone\\game.exe', () => ({ target: '' }))).toMatchObject({ title: 'Days Gone', launch: 'exe' });
 
     const steam = write('Mafia II.url', '[InternetShortcut]\r\nURL=steam://rungameid/50130\r\n');

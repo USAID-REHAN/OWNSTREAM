@@ -1,6 +1,6 @@
-import { lstatSync, realpathSync, statSync } from 'node:fs';
+import { lstatSync, mkdirSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
-import type { AgentRefusal } from '@ownstream/shared';
+import { AGENT_FOLDER, AgentRefusal } from '@ownstream/shared';
 
 /** A refused or failed tool call. The message goes to the log and to the model. */
 export class ToolError extends Error {}
@@ -25,7 +25,6 @@ export interface WorkspacePath {
 
 const MAX_PATH = 300;
 const DEVICE_NAMES = /^(con|prn|aux|nul|conin\$|conout\$|clock\$|com[0-9\u00b9\u00b2\u00b3]|lpt[0-9\u00b9\u00b2\u00b3])(\..*)?$/i;
-const SYSTEM_FOLDERS = new Set(['windows', 'program files', 'program files (x86)', 'programdata', '$recycle.bin', 'system volume information', 'recovery']);
 
 /**
  * The one folder an agent task may touch (Implementation Plan section 12.4). Every path the model asks
@@ -35,20 +34,19 @@ const SYSTEM_FOLDERS = new Set(['windows', 'program files', 'program files (x86)
 export class Workspace {
   private constructor(readonly root: string) {}
 
-  /** Throws a ToolError when the folder does not exist or is a place the agent must not work in. */
-  static open(folder: string, forbidden: readonly string[] = [], check = workspaceFolderError): Workspace {
-    const problem = check(folder);
-    if (problem) throw new ToolError(problem);
+  /** Opens the agent folder, and makes it when it is missing. Throws a ToolError when it cannot be used safely. */
+  static open(folder: string, forbidden: readonly string[] = []): Workspace {
     let root: string;
     try {
+      // Not recursive: a missing drive must be an error, and nothing else is ever created.
+      if (!lstatOrNull(folder)) mkdirSync(folder);
       root = realpathSync.native(folder);
       if (!statSync(root).isDirectory()) throw new Error('not a folder');
     } catch {
-      throw new ToolError('The workspace folder does not exist on this PC');
+      throw new ToolError(`The agent folder ${folder} does not exist on this PC and could not be created`);
     }
-    // The folder itself can be a link, so the place it leads to is checked as well.
-    const realProblem = check(root);
-    if (realProblem) throw new ToolError(realProblem);
+    // A link or a mapped drive could lead anywhere, so the folder has to be where its name says.
+    if (root.toLowerCase() !== folder.replace(/[\\/]$/, '').toLowerCase()) throw new ToolError(`${folder} is a link to another place, so the agent may not use it`);
     for (const place of forbidden) {
       const real = realOrNull(place);
       if (real && (isInside(real, root) || isInside(root, real))) {
@@ -60,7 +58,9 @@ export class Workspace {
 
   /** Turns a path from the model into a real location, or throws a ToolError when it could leave the folder. */
   resolve(path: string): WorkspacePath {
-    const parts = checkedParts(path);
+    // The folder could have been swapped for a link since the task started, for example during an approval.
+    if (realOrNull(this.root) !== this.root) throw new RefusedError('path', 'The agent folder was moved or replaced, so this step was refused');
+    const parts = checkedParts(this.withoutRoot(path));
     let full = this.root;
     for (const [i, part] of parts.entries()) {
       const next = join(full, part);
@@ -75,13 +75,23 @@ export class Workspace {
     }
     return { name: parts.join('/') || '.', full, exists: true };
   }
+
+  /** People type the full path into a task and the model repeats it. Below the agent folder that is fine. */
+  private withoutRoot(path: string): string {
+    const text = path.replaceAll('/', '\\').toLowerCase();
+    for (const root of [AGENT_FOLDER, this.root]) {
+      const start = root.replaceAll('/', '\\').toLowerCase();
+      if (text === start || text.startsWith(`${start}\\`)) return path.slice(root.length + 1);
+    }
+    return path;
+  }
 }
 
 /** Checks the text of a path before the disk is touched. The same rules apply on every system. */
 export function checkedParts(path: string): string[] {
   if (path.length > MAX_PATH) throw new ToolError('This path is too long');
   if (/^[\\/]/.test(path) || /^[A-Za-z]:/.test(path) || isAbsolute(path)) {
-    throw new RefusedError('path', 'Only paths inside the workspace folder are allowed, such as notes/today.md');
+    throw new RefusedError('path', 'Only files inside the workspace folder are allowed. Use the name of the file, without a drive in front');
   }
   const parts = path.split(/[\\/]+/).filter((p) => p !== '' && p !== '.');
   for (const part of parts) {
@@ -104,17 +114,6 @@ function hasForbiddenCharacter(part: string): boolean {
 export function isInside(child: string, parent: string): boolean {
   const path = relative(parent, child);
   return path === '' || (!isAbsolute(path) && path !== '..' && !path.startsWith(`..${sep}`));
-}
-
-/** The server refuses these folders too; the host checks again because it is the one that opens the files. */
-export function workspaceFolderError(folder: string): string | null {
-  if (!/^[A-Za-z]:\\/.test(folder)) return 'The workspace must be a full Windows folder path, such as D:\\Notes';
-  const parts = folder.slice(3).split('\\').filter(Boolean);
-  if (parts.length === 0) return 'The agent may not work on a whole drive';
-  if (parts.some((p) => p === '.' || p === '..' || /[<>:"/|?*]/.test(p))) return 'The workspace folder path is not valid';
-  if (SYSTEM_FOLDERS.has(parts[0].toLowerCase())) return `The agent may not work inside ${folder.slice(0, 3)}${parts[0]}`;
-  if (parts.some((p) => p.toLowerCase() === 'appdata')) return 'The agent may not work inside AppData';
-  return null;
 }
 
 function realOrNull(path: string): string | null {

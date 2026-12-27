@@ -1,4 +1,4 @@
-import type { LaunchType } from '@ownstream/shared';
+import { gameProgram, LaunchType } from '@ownstream/shared';
 import { execFile } from 'node:child_process';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, win32 } from 'node:path';
@@ -68,6 +68,14 @@ async function inSteam(steam: string | null): Promise<FoundGame[]> {
   return found.flat().filter((game) => game !== null);
 }
 
+/** Every folder that holds games: what the stores installed, and the folders of games themselves. */
+export async function gameFolders({ steam, epicManifests, gog, folders }: GamePlaces): Promise<string[]> {
+  const inSteam = steam ? (await steamLibraries(steam)).map((apps) => join(apps, 'common')) : [];
+  const manifests = epicManifests ? (await names(epicManifests)).filter((name) => name.toLowerCase().endsWith('.item')).map((name) => join(epicManifests, name)) : [];
+  const inEpic = await Promise.all(manifests.map((file) => readFile(file, 'utf8').then((text) => (epicGame(text) ? (JSON.parse(text) as { InstallLocation?: unknown }).InstallLocation : null), () => null)));
+  return [...inSteam, ...inEpic.filter((folder) => typeof folder === 'string').map((folder) => win32.normalize(folder)), ...gog.map(({ folder }) => folder), ...folders];
+}
+
 /** An appmanifest file of Steam. */
 export function steamGame(text: string): FoundGame | null {
   const [appId] = valuesIn(text, 'appid');
@@ -131,8 +139,8 @@ export async function folderOfGame({ launch, launchTarget: target }: Pick<FoundG
     }
     return null;
   }
-  const program = launch === 'command' ? /"([A-Za-z]:\\[^"]+\.exe)"/i.exec(target)?.[1] : target;
-  return program && /\.exe$/i.test(program) ? win32.dirname(program) : null;
+  const program = gameProgram(launch, target);
+  return program ? win32.dirname(program) : null;
 }
 
 async function inGog(games: GamePlaces['gog']): Promise<FoundGame[]> {
@@ -207,7 +215,7 @@ export async function gameFromFile(path: string, readShortcut: (path: string) =>
   const type = win32.extname(path).toLowerCase();
   const name = cleanTitle(win32.basename(path, win32.extname(path)));
   if (type === '.exe') return { title: titleOfProgram(path), launch: 'exe', launchTarget: path, from: path };
-  if (type === '.bat' || type === '.cmd') return { title: name, launch: 'command', launchTarget: `"${path}"`, from: path };
+  if (type === '.bat' || type === '.cmd') return { problem: 'This file can run anything, so Ownstream does not start it. Choose the program (.exe) of the game instead.' };
   if (type === '.url') {
     const link = /^URL=(.+)$/im.exec(await readFile(path, 'utf8').catch(() => ''))?.[1].trim() ?? '';
     return gameFromLink(link, name) ?? { problem: 'This shortcut opens a website, not a game. Choose the game itself, or its Steam or Epic shortcut.' };

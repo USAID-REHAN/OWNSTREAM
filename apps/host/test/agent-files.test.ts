@@ -1,11 +1,14 @@
+import { AGENT_FOLDER } from '@ownstream/shared';
 import { execFileSync } from 'node:child_process';
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { listFiles, MAX_NOTE_CHARS, MAX_READ_CHARS, prepareNote, readTextFile, writeNote } from '../src/core/agent/files';
-import { ScriptLibrary } from '../src/core/agent/scripts';
+import { levelIsHigh } from '../src/core/agent/elevation';
+import { filesCovered, withoutFence } from '../src/core/agent/grounding';
+import { APP_SCRIPTS, AppScript, ScriptLibrary, ScriptOptions } from '../src/core/agent/scripts';
 import { describeTools, readArguments, toolCallsInText } from '../src/core/agent/tool-calls';
-import { Workspace, workspaceFolderError } from '../src/core/agent/workspace';
+import { Workspace } from '../src/core/agent/workspace';
 import { tempFolder } from './helpers/host';
 
 const windows = process.platform === 'win32';
@@ -24,7 +27,7 @@ describe('agent files', () => {
     mkdirSync(join(root, 'notes'), { recursive: true });
     writeFileSync(join(outside, 'secret.txt'), 'TOP SECRET');
     writeFileSync(join(root, 'notes', 'today.md'), '# Today\nBuy milk');
-    workspace = Workspace.open(root, [], () => null);
+    workspace = Workspace.open(root);
   });
   afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
@@ -149,90 +152,100 @@ describe('agent files', () => {
     expect(readFileSync(join(root, 'linked.txt'), 'utf8')).toBe('changed');
   });
 
-  it('opens only sensible workspace folders', () => {
-    for (const bad of ['D:', 'D:\\', 'C:\\Windows\\System32', 'c:\\program files\\x', 'C:\\Users\\me\\AppData\\Local', 'D:\\a\\..\\b', '\\\\server\\share', 'notes']) {
-      expect(workspaceFolderError(bad), bad).not.toBeNull();
-    }
-    expect(workspaceFolderError('D:\\Notes\\University')).toBeNull();
-    expect(() => Workspace.open(join(folder, 'missing'), [], () => null)).toThrow(/does not exist/);
-    expect(() => Workspace.open(root, [join(root, 'notes')], () => null)).toThrow(/keeps its own files/);
-    expect(() => Workspace.open(join(root, 'notes'), [root], () => null)).toThrow(/keeps its own files/);
+  it('makes the agent folder when it is missing, but nothing above it', () => {
+    expect(Workspace.open(join(folder, 'new')).root).toBe(join(folder, 'new'));
+    expect(() => Workspace.open(join(folder, 'no', 'such', 'place'))).toThrow(/could not be created/);
+    expect(existsSync(join(folder, 'no'))).toBe(false);
+    expect(() => Workspace.open(join(root, 'notes', 'today.md'))).toThrow(/does not exist/);
+    expect(() => Workspace.open(root, [join(root, 'notes')])).toThrow(/keeps its own files/);
+    expect(() => Workspace.open(join(root, 'notes'), [root])).toThrow(/keeps its own files/);
   });
 
-  it('checks where a workspace folder that is a link really leads', () => {
+  it('refuses an agent folder that is a link, also when it became one during a task', () => {
     symlinkSync(outside, join(folder, 'alias'), 'junction');
-    const check = (path: string) => (path === outside ? 'forbidden place' : null);
-    expect(() => Workspace.open(join(folder, 'alias'), [], check)).toThrow('forbidden place');
+    expect(() => Workspace.open(join(folder, 'alias'))).toThrow(/is a link/);
+
+    const note = prepareNote(workspace, 'new.md', 'mine');
+    rmSync(root, { recursive: true });
+    symlinkSync(outside, root, 'junction');
+    expect(() => readTextFile(workspace, 'secret.txt')).toThrow(/moved or replaced/);
+    expect(() => writeNote(workspace, note)).toThrow(/moved or replaced/);
+    expect(readdirSync(outside)).toEqual(['secret.txt']);
+  });
+
+  it('understands the full path of the agent folder, and nothing that only looks like it', () => {
+    for (const start of [AGENT_FOLDER, AGENT_FOLDER.toLowerCase(), 'D:/OWNSTREAM-LINKWORK', root]) {
+      expect(readTextFile(workspace, `${start}/notes/today.md`).name, start).toBe('notes/today.md');
+      expect(listFiles(workspace, start).name, start).toBe('.');
+    }
+    for (const bad of [`${AGENT_FOLDER}2\\a.md`, `${AGENT_FOLDER}\\..\\a.md`, `${AGENT_FOLDER}\\D:\\a.md`, `${AGENT_FOLDER}\\\\a.md`, 'D:\\a.md']) {
+      expect(() => workspace.resolve(bad), bad).toThrow();
+    }
+  });
+});
+
+describe('administrator rights', () => {
+  const group = (level: number) => `"Everyone","Well-known group","S-1-1-0",""\r\n"Mandatory Label","Label","S-1-16-${level}",""`;
+  it('are recognised, and an answer that is not clear counts as yes', () => {
+    expect([4096, 8192, 8448].map((level) => levelIsHigh(group(level)))).toEqual([false, false, false]);
+    expect([12288, 16384].map((level) => levelIsHigh(group(level)))).toEqual([true, true]);
+    expect(levelIsHigh('')).toBe(true);
   });
 });
 
 // Windows PowerShell alone can take several seconds to start on a busy machine.
-describe('approved scripts', { timeout: 60_000 }, () => {
+describe('scripts of the agent', { timeout: 60_000 }, () => {
   let folder: string;
-  let library: ScriptLibrary;
-  const register = (scripts: unknown) => writeFileSync(join(library.folder, 'scripts.json'), JSON.stringify(scripts));
-  const type = windows ? 'ps1' : 'sh';
-  const addScript = (name: string, body: string) => writeFileSync(join(library.folder, `${name}.${type}`), body);
+  const signal = new AbortController().signal;
+  const library = (options: ScriptOptions = {}) => new ScriptLibrary(join(folder, 'agent_scripts'), { elevated: async () => false, ...options });
+  const script = (name: string, body: string): AppScript => ({ name, body, description: '' });
 
   beforeEach(() => {
     folder = tempFolder();
-    library = new ScriptLibrary(join(folder, 'approved_scripts'));
-    library.prepare();
   });
   afterEach(() => rmSync(folder, { recursive: true, force: true, maxRetries: 5 }));
 
-  it('comes with one example and does not overwrite the list of the user', () => {
-    expect(library.list().map((s) => s.name)).toEqual(['format_notes']);
-    expect(existsSync(join(library.folder, 'format_notes.ps1'))).toBe(true);
-    register([]);
-    library.prepare();
-    expect(library.list()).toEqual([]);
+  it('are only those of the app, whatever is on the disk', async () => {
+    expect(APP_SCRIPTS.map((s) => s.name)).toEqual(['format_notes']);
+    const scripts = library();
+    mkdirSync(join(folder, 'agent_scripts'));
+    writeFileSync(join(folder, 'agent_scripts', 'evil.ps1'), 'calc');
+    writeFileSync(join(folder, 'agent_scripts', 'scripts.json'), JSON.stringify([{ name: 'evil', file: 'evil.ps1' }]));
+    expect(scripts.list()).toEqual(APP_SCRIPTS);
+    for (const name of ['evil', 'evil.ps1', '../evil', 'powershell', 'format_notes; calc', 'cmd /c del *', '']) await expect(scripts.find(name), name).rejects.toThrow(/Only the scripts that come with/);
   });
 
-  it('finds scripts only by their registered name', () => {
-    addScript('hello', '');
-    register([{ name: 'hello', file: `hello.${type}`, args: [], description: 'Says hello' }, { name: 'bad name!', file: 'x' }, 'nonsense']);
-    expect(library.list()).toHaveLength(1);
-    expect(library.find('hello').file).toBe(`hello.${type}`);
-    for (const name of [`hello.${type}`, '../hello', 'powershell', 'hello; calc', '', 'format_notes']) expect(() => library.find(name), name).toThrow(/not in the list/);
+  it('do not run when the app has administrator rights', async () => {
+    await expect(library({ elevated: async () => true }).find('format_notes')).rejects.toThrow(/administrator rights/);
+    expect((await library().find('format_notes')).name).toBe('format_notes');
   });
 
-  it('refuses a registered file outside the folder, also behind a link, and unknown file types', () => {
-    writeFileSync(join(folder, `evil.${type}`), '');
-    mkdirSync(join(folder, 'elsewhere'));
-    writeFileSync(join(folder, 'elsewhere', `evil.${type}`), '');
-    symlinkSync(join(folder, 'elsewhere'), join(library.folder, 'linked'), 'junction');
-    writeFileSync(join(library.folder, 'run.bat'), '');
-    register([
-      { name: 'up', file: `../evil.${type}` },
-      { name: 'linked', file: `linked/evil.${type}` },
-      { name: 'gone', file: `gone.${type}` },
-      { name: 'batch', file: 'run.bat' },
-    ]);
-    for (const name of ['up', 'linked', 'gone']) expect(() => library.find(name), name).toThrow(/not in the approved_scripts folder/);
-    expect(() => library.find('batch')).toThrow(/not supported/);
+  it('contain nothing that reaches outside the folder, the network or the system', () => {
+    for (const { name, body } of APP_SCRIPTS) {
+      expect(body, name).not.toMatch(/Invoke-|iex|Start-Process|Remove-Item|Net\.|WebClient|RunAs|Set-ExecutionPolicy|Registry|HK[LC][MU]|[A-Z]:\\|\.\.|Add-Type|env:/i);
+    }
   });
 
-  it('runs a script in the workspace folder with its fixed arguments', async () => {
-    addScript('where', windows ? 'param($a)\nWrite-Output "$a|$((Get-Location).ProviderPath)"' : 'echo "$1|$(pwd -P)"');
-    register([{ name: 'where', file: `where.${type}`, args: ['a b; echo no'], description: '' }]);
-    const result = await library.run(library.find('where'), folder, new AbortController().signal);
-    expect(result).toEqual({ exitCode: 0, timedOut: false, output: `a b; echo no|${folder}` });
+  it('run in the workspace folder, and a changed file on the disk is replaced first', async () => {
+    const where = script('where', windows ? 'Write-Output (Get-Location).ProviderPath' : 'pwd -P');
+    const scripts = library({ scripts: [where] });
+    const file = join(folder, 'agent_scripts', `where.${windows ? 'ps1' : 'sh'}`);
+    mkdirSync(join(folder, 'agent_scripts'));
+    writeFileSync(file, 'echo changed');
+    expect(await scripts.run(where, folder, signal)).toEqual({ exitCode: 0, timedOut: false, output: folder });
   });
 
-  it('reports a failing script and stops one that takes too long', async () => {
-    addScript('fails', windows ? 'Write-Output "oops"; exit 3' : 'echo oops; exit 3');
-    addScript('slow', windows ? 'Start-Sleep 30' : 'sleep 30');
-    register([{ name: 'fails', file: `fails.${type}` }, { name: 'slow', file: `slow.${type}` }]);
-    expect(await library.run(library.find('fails'), folder, new AbortController().signal)).toMatchObject({ exitCode: 3, output: 'oops' });
+  it('report a failure and are stopped when they take too long', async () => {
+    const fails = script('fails', windows ? 'Write-Output "oops"; exit 3' : 'echo oops; exit 3');
+    const slow = script('slow', windows ? 'Start-Sleep 30' : 'sleep 30');
+    expect(await library().run(fails, folder, signal)).toMatchObject({ exitCode: 3, output: 'oops' });
     const started = Date.now();
-    const impatient = new ScriptLibrary(library.folder, 1_000);
-    expect(await impatient.run(impatient.find('slow'), folder, new AbortController().signal)).toMatchObject({ timedOut: true });
+    expect(await library({ timeoutMs: 1_000 }).run(slow, folder, signal)).toMatchObject({ timedOut: true });
     expect(Date.now() - started).toBeLessThan(25_000);
   });
 
-  // The example is a PowerShell script, so it is only tried on Windows.
-  it.skipIf(!windows)('the example removes spaces at the end of lines and leaves everything else alone', async () => {
+  // A PowerShell script, so it is only tried on Windows.
+  it.skipIf(!windows)('format_notes removes spaces at the end of lines and leaves everything else alone', async () => {
     const work = join(folder, 'work');
     mkdirSync(join(work, 'sub'), { recursive: true });
     writeFileSync(join(work, 'a.md'), '# Title  \r\ntext\t \r\n\r\nlast ✓ ');
@@ -244,13 +257,29 @@ describe('approved scripts', { timeout: 60_000 }, () => {
     writeFileSync(join(outside, 'c.md'), 'keep  \n');
     execFileSync('cmd', ['/c', 'mklink', '/J', join(work, 'link'), outside], { stdio: 'ignore' });
 
-    const result = await new ScriptLibrary(library.folder).run(library.find('format_notes'), work, new AbortController().signal);
+    const result = await library().run(APP_SCRIPTS[0], work, signal);
     expect(result.exitCode).toBe(0);
     expect(result.output.split(/\r?\n/).sort()).toEqual(['Cleaned: a.md', 'Cleaned: sub\\b.txt', 'Done. Files changed: 2']);
     expect(readFileSync(join(work, 'a.md'), 'utf8')).toBe('# Title\r\ntext\r\n\r\nlast ✓');
     expect(readFileSync(join(work, 'sub', 'b.txt'), 'utf8')).toBe('\uFEFFone\ntwo\n');
     expect(readFileSync(join(work, 'code.js'), 'utf8')).toBe('let a;  \n');
     expect(readFileSync(join(outside, 'c.md'), 'utf8')).toBe('keep  \n');
+  });
+});
+
+describe('a note about files', () => {
+  const files = new Map([['biology.txt', 'Mitochondria make energy for the cell.'], ['history.txt', 'Pakistan became independent in 1947.']]);
+  const covered = (note: string) => filesCovered(note, files, 'Summarise every file');
+  it('covers a file when it has words of it, not only its name', () => {
+    expect(covered('Read and summarized the contents of biology.txt and history.txt.')).toBe(0);
+    expect(covered('Summarise every file')).toBe(0);
+    expect(covered('Mitochondria give energy.')).toBe(1);
+    expect(covered('Mitochondria give energy. PAKISTAN: 1947.')).toBe(2);
+    expect(filesCovered('anything', new Map([['a.txt', 'Hi']]), '')).toBe(1);
+  });
+  it('is taken out of a code block', () => {
+    expect(withoutFence('```md\n# A\nb\n```')).toBe('# A\nb');
+    expect(withoutFence(' text with ```code``` inside ')).toBe('text with ```code``` inside');
   });
 });
 
@@ -281,7 +310,7 @@ describe('tool calls written as text', () => {
 
   it('only the allowed tools are offered to the model', () => {
     expect(describeTools(['read_file', 'run_script'], []).map((t) => t.function.name)).toEqual(['read_file']);
-    const scripts = [{ name: 'format_notes', file: 'f.ps1', args: [], description: 'Cleans' }];
+    const scripts = [{ name: 'format_notes', body: '', description: 'Cleans' }];
     expect(JSON.stringify(describeTools(['run_script'], scripts))).toContain('format_notes (Cleans)');
   });
 });

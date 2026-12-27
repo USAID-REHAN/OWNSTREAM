@@ -42,6 +42,8 @@ export interface GameLibraryDeps {
   token: () => string | null;
   /** True when the website would need a permission to start this. */
   needsPermission: (game: { id: string; title: string; launch: LaunchType; launchTarget: string }) => boolean;
+  /** Why this may not be started on this PC, for example because it is no game. */
+  problemWith: (game: { launch: LaunchType; launchTarget: string }) => Promise<string | null>;
   onChange: () => void;
   log: (text: string) => void;
 }
@@ -93,6 +95,8 @@ export class GameLibrary {
     if (wrong) return wrong;
     const twin = this.current.games.find((saved) => saved.launchTarget?.toLowerCase() === game.launchTarget.toLowerCase());
     if (twin) return `This is already in your library as ${twin.title}`;
+    const problem = await this.deps.problemWith(game);
+    if (problem) return problem;
     return this.save(async (token) => {
       const saved = readGame(await this.deps.api.addGame(token, game));
       if (!saved) return;
@@ -103,6 +107,10 @@ export class GameLibrary {
 
   async change(id: string, change: GameChange): Promise<string | null> {
     const old = this.find(id);
+    const { launch = old?.launch, launchTarget } = change;
+    // A new name or picture is fine, whatever the game starts with.
+    const problem = launch && launchTarget && launchTarget !== old?.launchTarget ? await this.deps.problemWith({ launch, launchTarget }) : null;
+    if (problem) return problem;
     return this.save(async (token) => {
       const saved = readGame(await this.deps.api.changeGame(token, id, change));
       if (!saved) return;

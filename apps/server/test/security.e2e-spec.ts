@@ -1,3 +1,4 @@
+import { AGENT_FOLDER } from '@ownstream/shared';
 import { HELP_TEXT } from '../src/telegram/telegram.service';
 import { bearer, startTestApp, TestApp, TestUser } from './test-app';
 
@@ -113,7 +114,7 @@ describe('Ownstream API with two accounts', () => {
       'stream-profiles': (await t.http.post('/api/stream-profiles').set(bearer(a)).send({ name: '4K 30', width: 3840, height: 2160, frameRate: 30 }).expect(201)).body,
       personas: (await t.http.post('/api/personas').set(bearer(a)).send({ name: 'Helper', systemPrompt: 'Be brief.' }).expect(201)).body,
       conversations: (await t.http.post('/api/conversations').set(bearer(a)).send({ hostDeviceId: hostId, title: 'Chat' }).expect(201)).body,
-      'agent-tasks': (await t.http.post('/api/agent-tasks').set(bearer(a)).send({ hostDeviceId: hostId, title: 'Tidy', instruction: 'Sort notes', workspaceFolder: 'D:\\Notes' }).expect(201)).body,
+      'agent-tasks': (await t.http.post('/api/agent-tasks').set(bearer(a)).send({ hostDeviceId: hostId, title: 'Tidy', instruction: 'Sort notes', workspaceFolder: AGENT_FOLDER }).expect(201)).body,
       'alert-rules': (await t.http.post('/api/alert-rules').set(bearer(a)).send({ event: 'host_offline' }).expect(201)).body,
       devices: { id: hostId },
     } as Record<string, { id: string }>;

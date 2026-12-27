@@ -9,7 +9,7 @@ export class FakeDesktop implements Desktop {
   free = 20;
   readonly calls: string[] = [];
 
-  start(pid: number, parent: number, path: string): void {
+  start(pid: number, parent: number, path: string | null): void {
     this.programs.push({ pid, parent, path });
   }
 

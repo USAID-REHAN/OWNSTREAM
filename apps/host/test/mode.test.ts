@@ -41,9 +41,9 @@ describe('modes', () => {
   it('fails the running task but leaves the waiting ones for later', async () => {
     host = await startHost();
     host.ollama.script(useTool('write_note', { path: 'a.md', content: 'x' }), useTool('list_files', {}), { text: 'ok' });
-    const task = { instruction: 'x', workspaceFolder: host.workspace, tools: ['write_note' as const, 'list_files' as const] };
+    const task = { instruction: 'x', tools: ['write_note' as const, 'list_files' as const] };
     const running = host.server.addTask(task);
-    const waiting = host.server.addTask(task);
+    const waiting = host.server.addTask({ ...task, tools: ['list_files'] });
     await question(host, 'agent');
 
     await host.controller.run({ cmd: 'mode', mode: 'streaming' });
@@ -103,7 +103,7 @@ describe('pause sharing', () => {
     host = await startHost();
     const tab = await TestBrowser.open(host.server);
     host.ollama.script(useTool('write_note', { path: 'a.md', content: 'x' }));
-    const task = { instruction: 'x', workspaceFolder: host.workspace, tools: ['write_note' as const] };
+    const task = { instruction: 'x', tools: ['write_note' as const] };
     const running = host.server.addTask(task);
     const waiting = host.server.addTask(task);
     await question(host, 'agent');
@@ -163,7 +163,7 @@ describe('closing the app', () => {
     let updates = 0;
     const host = await startHost({ onChange: () => updates++ });
     host.ollama.script({ hang: true });
-    const task = host.server.addTask({ instruction: 'x', workspaceFolder: host.workspace, tools: ['list_files'] });
+    const task = host.server.addTask({ instruction: 'x', tools: ['list_files'] });
     await until(() => host.ollama.chats.length === 1, 'the model call');
 
     await host.controller.stop();

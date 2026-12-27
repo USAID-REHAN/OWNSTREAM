@@ -52,7 +52,7 @@ async function main() {
   stack = await startStack();
   ollama = await startFakeOllama();
   process.env.OWNSTREAM_REAL_GAME = '1';
-  host = await startHost({ serverUrl: stack.apiUrl, ollamaUrl: ollama.url, dataDir: newDataDir(), streaming: true });
+  host = await startHost({ serverUrl: stack.apiUrl, ollamaUrl: ollama.url, dataDir: newDataDir(), streaming: true, games: dirname(program) });
   guard = setInterval(() => {
     lowest = Math.min(lowest, freeGb());
     if (freeGb() > number('MIN_FREE_GB', 2.5)) return;

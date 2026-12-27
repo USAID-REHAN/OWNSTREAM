@@ -5,7 +5,7 @@ import type { HostCommand, HostState } from '../core/host-state';
 
 /** Things only the Electron app can do, next to the commands of the host itself. */
 export type ShellAction =
-  | { action: 'get_ollama' | 'open_scripts' | 'open_data' | 'open_website' }
+  | { action: 'get_ollama' | 'open_agent_folder' | 'open_data' | 'open_website' }
   | { action: 'start_with_windows'; enabled: boolean };
 
 /** Questions of the window that get an answer with data. */
@@ -50,7 +50,7 @@ export interface WindowApi {
 
 export const Ipc = { State: 'host:state', Ready: 'host:ready', Command: 'host:command', Shell: 'host:shell', Ask: 'host:ask' } as const;
 
-const SIMPLE_ACTIONS = ['get_ollama', 'open_scripts', 'open_data', 'open_website'] as const;
+const SIMPLE_ACTIONS = ['get_ollama', 'open_agent_folder', 'open_data', 'open_website'] as const;
 
 /** The window is checked like any other input. Returns a clean copy, or null. */
 export function parseShellAction(value: unknown): ShellAction | null {

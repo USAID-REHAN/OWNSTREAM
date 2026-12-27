@@ -23,7 +23,7 @@ Host runs on Windows 10 and 11. The gaming PC needs to be awake and connected wh
 | Area | What Host handles |
 | --- | --- |
 | AI mode | Starts Ollama when needed and serves local chat and agent requests. Chat history stays in local SQLite. |
-| Agent tasks | Gives the agent access to a selected folder and asks for approval before writes or running an approved script. |
+| Agent tasks | Gives the agent access to `D:\OWNSTREAM-LINKWORK` only, and asks for approval before writes or running one of the built-in scripts. |
 | Play mode | Starts a game from the library and streams its window and audio over WebRTC. The browser sends back game input. |
 | Sharing controls | Shows pairing, active connections, and mode. The tray can pause or resume sharing. It shows a green dot when active and turns grey with a pause sign when paused. |
 
@@ -44,7 +44,7 @@ The source app defaults to `http://localhost:3000`. The installed app defaults t
 | `OWNSTREAM_SERVER_URL` | Local API from source, production API when installed | Select which API Host connects to. |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Address of Ollama on the same PC. Host accepts loopback addresses for Ollama. |
 | `DEFAULT_MODEL` | `qwen2.5:3b` | Default model offered by Host and used for agent tasks unless changed. |
-| `OWNSTREAM_DATA_DIR` | The app's folder under Windows AppData | Directory for local storage, the encrypted device token, and approved scripts. |
+| `OWNSTREAM_DATA_DIR` | The app's folder under Windows AppData | Directory for local storage, and the encrypted device token. |
 
 ## Build and preview the installer
 

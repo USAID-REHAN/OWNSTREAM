@@ -67,12 +67,20 @@ Type a question on the first page, or open **Chat**. The answer appears word by 
 
 ## 6. Give the agent a task
 
-Open **Agent**. Write what it should do, name one folder on the PC, and tick what it may use.
+The agent works in one folder of the gaming PC and nowhere else: `D:\OWNSTREAM-LINKWORK`. The host app makes it when it
+starts. Put the files there that the agent may use (**Settings**, **Agent folder**, **Open folder**).
 
-- The agent cannot leave that folder.
+Open **Agent** on the website. Write what it should do, and tick what it may use.
+
+- The folder is fixed. It cannot be changed on the website or in the settings, and a PC without drive D cannot use the agent.
 - Before it writes a file or runs a script it asks you, and shows the exact text or script. Answer on the website or in
   the host app.
-- Scripts have to be on the list in the scripts folder of the host app (**Settings**, **Agent**).
+- It can run only the scripts that come with the app. At the moment that is one: `format_notes`, which removes spaces at the end
+  of lines. You cannot add your own, and no script runs while the host app was started as administrator.
+- It can write only `.md` and `.txt` files, and it cannot delete anything.
+- A task is **Done** only when it did what you ticked. With **Write notes** ticked, a task that wrote nothing counts as **Failed**.
+- It is a small model. Simple tasks work best, such as a summary of a few short files. Read the text before you approve it.
+- Text inside a file can try to give the agent orders. If it wants to write something you did not ask for, press **Reject**.
 
 ![The agent asks before it writes a file](images/agent-approval.png)
 
@@ -83,7 +91,13 @@ Games are added on the gaming PC, by the person who sits at it:
 1. In Ownstream Host open **Games** and choose **Add a game**.
 2. The app lists the games that Steam, Epic Games and GOG have installed. Choose **Add** next to one.
 3. A game that is not in the list: drop the game or its shortcut into the window, or click there to choose the file.
-   A Steam link, an Epic link or a command can be typed too.
+   A Steam link, an Epic link or the program of a game with its options can be typed too.
+
+**Only games can be started.** The website cannot open another app, such as a browser or a tool of Windows, and when a game opens
+one, it is not shown on the website. (The one exception is the script of the agent, chapter 6, and it asks you first.) A program counts
+as a game only when it is in a folder of games: what Steam, Epic Games and GOG installed, folders called **Games**, and the
+folders you add in **Settings**, **Game folders**. A whole drive or a folder such as `Program Files` cannot be added. Programs that
+you opened yourself on the PC are left alone, and nothing is closed.
 
 A game can be added only once: the app and the server refuse the same file or link, and the same game of the search,
 a second time. To take a game off the list, use the **X** in the corner of its cover in **Games**, and confirm.
@@ -180,7 +194,7 @@ The website and the host app each have their own settings.
 |---|---|
 | Website, for this browser | Colours and the 3D picture. Model and persona of new chats, and whether Enter sends. Stream quality and sound. Notifications when the agent needs you |
 | Website, for your account | Name, password, sign out here or everywhere, delete the account |
-| Host app, for this PC | Colours and the 3D picture. Start with Windows, the mode after the start, what closing the window does. Ask before every session, end an unused session, keep the PC awake, notifications. Fit the screen while playing. Folders for scripts and games, programs that may start. Name of the PC, saved data, unpair |
+| Host app, for this PC | Colours and the 3D picture. Start with Windows, the mode after the start, what closing the window does. Ask before every session, end an unused session, keep the PC awake, notifications. Fit the screen while playing. Folders for games, programs that may start. Name of the PC, saved data, unpair |
 
 Three colour themes are available: Ice and ember, Emerald and gold, Violet and rose. The first colour is for AI mode, the
 second one for Play mode. On a slow computer set **3D picture** to **Off**.

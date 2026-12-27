@@ -16,14 +16,24 @@ export function launchTargetError(launch: LaunchType, target: string): string | 
         ? null
         : 'A Steam game needs steam://rungameid/APP_ID (the number from its Steam store page)';
     case 'epic':
-      return EPIC_LINK.test(target) || isWindowsFile(target, ['.lnk', '.url', '.exe'])
-        ? null
-        : 'An Epic game needs a com.epicgames.launcher://apps/... link or the path to its shortcut';
+      return EPIC_LINK.test(target) ? null : 'An Epic game needs a com.epicgames.launcher://apps/... link';
     case 'exe':
-      return isWindowsFile(target, ['.exe']) ? null : 'An exe game needs a full Windows path ending in .exe, such as C:\\Games\\Mafia\\game.exe';
+      return isProgram(target) ? null : 'An exe game needs a full Windows path ending in .exe, such as C:\\Games\\Mafia\\game.exe';
     case 'command':
-      return target.trim().length > 0 ? null : 'A command must not be empty';
+      return gameProgram(launch, target) ? null : 'A command can only be the program of a game with its options, such as "C:\\Games\\Mafia\\game.exe" -fullscreen';
   }
+}
+
+/**
+ * A program in quotes, with or without start in front, and its options. Characters that would let the command
+ * line of Windows run a second program are left out.
+ */
+const COMMAND = /^(?:start "" )?"([^"]+)"(?: [^&|<>^%!]*)?$/i;
+
+/** The file that an exe or command target starts, or null when the target is not allowed or is a store link. */
+export function gameProgram(launch: LaunchType, target: string): string | null {
+  const program = launch === 'exe' ? target : launch === 'command' ? COMMAND.exec(target.trim())?.[1] : undefined;
+  return program !== undefined && isProgram(program) ? program : null;
 }
 
 /** Line breaks, tabs and other invisible control characters. */
@@ -38,10 +48,9 @@ export function hasControlCharacters(text: string): boolean {
 const EPIC_LINK = /^com\.epicgames\.launcher:\/\/apps\/[A-Za-z0-9%:._-]+(\?action=launch(&silent=true)?)?$/;
 
 /** A full Windows path such as C:\Games\Mafia\game.exe, with no ".." parts. */
-function isWindowsFile(target: string, extensions: string[]): boolean {
+function isProgram(target: string): boolean {
   if (!/^[A-Za-z]:\\/.test(target)) return false;
   const parts = target.slice(3).split('\\');
   if (parts.some((p) => p === '' || p === '.' || p === '..' || /[<>:"/|?*]/.test(p))) return false;
-  const lower = target.toLowerCase();
-  return extensions.some((ext) => lower.endsWith(ext));
+  return target.toLowerCase().endsWith('.exe');
 }

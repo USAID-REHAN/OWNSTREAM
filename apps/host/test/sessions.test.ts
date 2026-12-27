@@ -150,18 +150,33 @@ describe('game sessions', () => {
     expect(host.system.launches).toHaveLength(2);
   });
 
-  it.each([
-    ['command', 'start notepad'],
-    ['epic', 'C:\\Windows\\System32\\cmd.exe'],
-    ['epic', 'C:\\Users\\me\\Desktop\\Fortnite.lnk'],
-  ])('asks before a %s target that starts a file or command: %s', async (launch, target) => {
+  it('starts the program of a game with its options, after the same question', async () => {
     await start();
-    const id = host.server.requestSession({ game: host.server.game(launch, target) });
+    const target = `start "" "${EXE}" -fullscreen`;
+    const id = host.server.requestSession({ game: host.server.game('command', target) });
     const asked = await question(host, 'program');
     expect(asked.detail).toBe(target);
     await host.controller.run({ cmd: 'approve', id: asked.id });
     await becomes(id, 'active');
-    expect(host.system.launches).toEqual([{ how: launch === 'command' ? 'command' : 'shortcut', target }]);
+    expect(host.system.launches).toEqual([{ how: 'command', target }]);
+  });
+
+  it.each([
+    ['exe', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', /starts only games/],
+    ['exe', 'C:\\Windows\\System32\\notepad.exe', /starts only games/],
+    ['exe', 'C:\\Games\\Tools\\powershell.exe', /tool of Windows/],
+    ['exe', 'C:\\Games\\Linked\\game.exe', /starts only games/],
+    ['command', '"C:\\Windows\\System32\\cmd.exe" /c calc', /tool of Windows/],
+  ])('starts no other program, and does not even ask: %s %s', async (launch, target, reason) => {
+    await start();
+    host.system.links.set('C:\\Games\\Linked\\game.exe', 'C:\\Program Files\\Mozilla Firefox\\firefox.exe');
+    // Not even when it was allowed with an older version of the app.
+    host.store.allowProgram(launch as 'exe', target);
+    const id = host.server.requestSession({ game: host.server.game(launch, target) });
+    await becomes(id, 'rejected');
+    expect(session(id).note).toMatch(reason);
+    expect(host.system.launches).toEqual([]);
+    expect(host.controller.state.approvals).toEqual([]);
   });
 
   it('opens an Epic link without asking', async () => {
@@ -178,6 +193,11 @@ describe('game sessions', () => {
     ['exe', 'C:\\Games\\..\\Windows\\x.exe'],
     ['epic', 'javascript:alert(1)'],
     ['command', 'one\ntwo'],
+    ['command', 'start notepad'],
+    ['command', `"${EXE}" & calc`],
+    ['command', `"${EXE}" | more > C:\\x`],
+    ['epic', 'C:\\Windows\\System32\\cmd.exe'],
+    ['epic', 'C:\\Users\\me\\Desktop\\Fortnite.lnk'],
   ])('refuses the launch target %s %j', async (launch, target) => {
     await start();
     const id = host.server.requestSession({ game: host.server.game(launch, target) });

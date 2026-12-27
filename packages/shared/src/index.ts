@@ -6,3 +6,4 @@ export * from './launch-target';
 export * from './streaming';
 export * from './covers';
 export * from './load';
+export * from './agent-folder';

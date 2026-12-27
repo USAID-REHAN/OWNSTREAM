@@ -1,15 +1,15 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { isElevated } from './elevation';
 import { FORMAT_NOTES_SCRIPT } from './format-notes';
-import { isInside, ToolError } from './workspace';
+import { RefusedError, ToolError } from './workspace';
 
-/** One entry of approved_scripts/scripts.json. */
-export interface ApprovedScript {
+/** A script that is part of the app. */
+export interface AppScript {
   name: string;
-  file: string;
-  args: string[];
   description: string;
+  body: string;
 }
 
 export interface ScriptResult {
@@ -20,65 +20,60 @@ export interface ScriptResult {
 
 export const SCRIPT_TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_CHARS = 8_000;
-const LIST_FILE = 'scripts.json';
 
-const SAMPLE: ApprovedScript[] = [
+/**
+ * Everything the agent can run. A script can reach the whole PC, whatever folder it starts in, and no list of
+ * forbidden words can change that. So only scripts that were read and tested with the app are here, and each
+ * of them stays inside the folder it starts in. A new one is added in the code, never on the PC.
+ */
+export const APP_SCRIPTS: readonly AppScript[] = [
   {
     name: 'format_notes',
-    file: 'format_notes.ps1',
-    args: [],
     description: 'Removes spaces at the end of lines in all .md and .txt files of the workspace folder',
+    body: FORMAT_NOTES_SCRIPT,
   },
 ];
 
-/**
- * The scripts the agent may run (Implementation Plan section 12.4). The owner of the PC writes the list;
- * the model can only pick a name from it. The file and its arguments never come from the model or the website.
- */
+export interface ScriptOptions {
+  /** Tests only: other scripts than those of the app. */
+  scripts?: readonly AppScript[];
+  timeoutMs?: number;
+  elevated?: () => Promise<boolean>;
+}
+
+/** The scripts of the agent. The model can only pick a name; it never gives a file, a command or an argument. */
 export class ScriptLibrary {
+  private readonly scripts: readonly AppScript[];
+  private readonly timeoutMs: number;
+  private readonly elevated: () => Promise<boolean>;
+
   constructor(
-    readonly folder: string,
-    private readonly timeoutMs = SCRIPT_TIMEOUT_MS,
-  ) {}
-
-  /** Creates the folder with one working example the first time the app runs. */
-  prepare(): void {
-    mkdirSync(this.folder, { recursive: true });
-    if (existsSync(join(this.folder, LIST_FILE))) return;
-    writeFileSync(join(this.folder, 'format_notes.ps1'), FORMAT_NOTES_SCRIPT, 'utf8');
-    writeFileSync(join(this.folder, LIST_FILE), `${JSON.stringify(SAMPLE, null, 2)}\n`, 'utf8');
+    /** Where a script is written just before it runs. The agent cannot reach this folder. */
+    private readonly folder: string,
+    { scripts = APP_SCRIPTS, timeoutMs = SCRIPT_TIMEOUT_MS, elevated = isElevated }: ScriptOptions = {},
+  ) {
+    this.scripts = scripts;
+    this.timeoutMs = timeoutMs;
+    this.elevated = elevated;
   }
 
-  /** Read again every time, so an edit of the list counts at once. Entries that are not valid are left out. */
-  list(): ApprovedScript[] {
-    let entries: unknown;
-    try {
-      entries = JSON.parse(readFileSync(join(this.folder, LIST_FILE), 'utf8').replace(/^\uFEFF/, ''));
-    } catch {
-      return [];
-    }
-    return Array.isArray(entries) ? entries.map(parseScript).filter((s): s is ApprovedScript => s !== null) : [];
+  list(): readonly AppScript[] {
+    return this.scripts;
   }
 
-  /** Finds a script by its registered name and checks that its file is really inside the folder. */
-  find(name: string): ApprovedScript & { path: string } {
-    const script = this.list().find((s) => s.name === name);
-    if (!script) throw new ToolError('This script is not in the list of approved scripts');
-    let path: string;
-    try {
-      path = realpathSync.native(join(this.folder, script.file));
-      if (!isInside(path, realpathSync.native(this.folder)) || !statSync(path).isFile()) throw new Error('outside');
-    } catch {
-      throw new ToolError(`The file of the script ${script.name} is not in the approved_scripts folder`);
+  /** The script with this name, when it may run now. */
+  async find(name: string): Promise<AppScript> {
+    const script = this.scripts.find((s) => s.name === name);
+    if (!script) throw new RefusedError('tool', 'Only the scripts that come with Ownstream Host can be run');
+    if (await this.elevated()) {
+      throw new RefusedError('tool', 'Ownstream Host runs with administrator rights, so no script is run. Start it again in the normal way');
     }
-    if (!commandFor(path, [])) throw new ToolError(`The file type of the script ${script.name} is not supported. Use a .ps1 or .exe file`);
-    return { ...script, path };
+    return script;
   }
 
   /** Runs a script in the workspace folder, without a shell. */
-  run(script: ApprovedScript & { path: string }, workspace: string, signal: AbortSignal): Promise<ScriptResult> {
-    const command = commandFor(script.path, script.args);
-    if (!command) return Promise.reject(new ToolError('The file type of this script is not supported'));
+  async run(script: AppScript, workspace: string, signal: AbortSignal): Promise<ScriptResult> {
+    const command = commandFor(this.writeOut(script));
     return new Promise((resolve, reject) => {
       const child = spawn(command.file, command.args, {
         cwd: workspace,
@@ -116,30 +111,30 @@ export class ScriptLibrary {
       });
     });
   }
-}
 
-function parseScript(value: unknown): ApprovedScript | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { name, file, args = [], description = '' } = value as Record<string, unknown>;
-  if (typeof name !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(name) || typeof file !== 'string' || !file) return null;
-  if (!Array.isArray(args) || !args.every((a): a is string => typeof a === 'string') || typeof description !== 'string') return null;
-  return { name, file, args, description };
+  /** Written again for every run, so a changed file on the disk is never what runs. */
+  private writeOut(script: AppScript): string {
+    const path = join(this.folder, `${script.name}.${process.platform === 'win32' ? 'ps1' : 'sh'}`);
+    try {
+      mkdirSync(this.folder, { recursive: true });
+      rmSync(path, { force: true });
+      writeFileSync(path, script.body, { encoding: 'utf8', flag: 'wx' });
+    } catch {
+      throw new ToolError(`The script ${script.name} could not be prepared`);
+    }
+    return path;
+  }
 }
 
 /**
  * The program that runs a script file. The full path of PowerShell is used, because a file called
  * powershell.exe in the workspace folder must never be picked up instead.
  */
-function commandFor(path: string, args: string[]): { file: string; args: string[] } | null {
-  const type = extname(path).toLowerCase();
-  if (process.platform === 'win32') {
-    if (type === '.exe') return { file: path, args };
-    if (type !== '.ps1') return null;
-    const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-    return { file: powershell, args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path, ...args] };
-  }
+function commandFor(path: string): { file: string; args: string[] } {
   // The app is for Windows; shell scripts let the tests run on other systems too.
-  return type === '.sh' ? { file: '/bin/sh', args: [path, ...args] } : null;
+  if (process.platform !== 'win32') return { file: '/bin/sh', args: [path] };
+  const powershell = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  return { file: powershell, args: ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path] };
 }
 
 /** Ends a script together with everything it started. */

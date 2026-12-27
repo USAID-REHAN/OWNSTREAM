@@ -37,11 +37,6 @@ export class RecordingSystem implements SystemActions {
     this.launches.push({ how: 'link', target: url });
   }
 
-  async openPath(path: string): Promise<string> {
-    this.launches.push({ how: 'shortcut', target: path });
-    return this.fail ? 'failed' : '';
-  }
-
   async startProgram(file: string, folder: string) {
     if (this.fail) throw new Error('EACCES');
     this.launches.push({ how: 'program', target: file, folder });
@@ -55,6 +50,12 @@ export class RecordingSystem implements SystemActions {
 
   fileExists(): boolean {
     return !this.missing;
+  }
+
+  /** Where links lead, by path. */
+  readonly links = new Map<string, string>();
+  realPath(path: string): string | null {
+    return this.missing ? null : (this.links.get(path) ?? path);
   }
 }
 
@@ -98,7 +99,9 @@ export async function startHost(
     stats: { read: async () => ({ cpu: 12.5, gpu: null, ram: 40 }) },
     system,
     idleSeconds: () => idle.seconds,
-    checkWorkspace: () => null,
+    gamePlaces: async (own) => ({ steam: null, epicManifests: null, gog: [], folders: ['C:\\Games', 'D:\\Games', ...own] }),
+    agentFolder: workspace,
+    agentScripts: { elevated: async () => false },
     onEvent: (event) => events.push(event),
     ...overrides,
     timings: {

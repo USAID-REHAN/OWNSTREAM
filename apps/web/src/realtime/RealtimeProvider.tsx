@@ -1,7 +1,7 @@
 import { AppMode, RealtimeEvent } from '@ownstream/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import type { Resource } from '@/api/hooks';
+import { reload, Resource } from '@/api/hooks';
 import { env } from '@/lib/env';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
@@ -59,7 +59,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const { client } = realtime;
     const stopListening = Object.entries(REFRESH).map(([event, resources]) =>
-      client.on(event, () => resources?.forEach((resource) => void queryClient.invalidateQueries({ queryKey: [resource] }))),
+      client.on(event, () => void reload(queryClient, resources ?? [])),
     );
     client.start();
     return () => {

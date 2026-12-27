@@ -1,25 +1,25 @@
 import { AGENT_TOOLS, AgentTool } from '@ownstream/shared';
 import type { ModelToolCall, OllamaTool } from '../ollama';
-import type { ApprovedScript } from './scripts';
+import type { AppScript } from './scripts';
 
 /** Describes the allowed tools to the model. Tools the task does not allow are not mentioned at all. */
-export function describeTools(allowed: readonly AgentTool[], scripts: readonly ApprovedScript[]): OllamaTool[] {
+export function describeTools(allowed: readonly AgentTool[], scripts: readonly AppScript[]): OllamaTool[] {
   const path = (description: string) => ({ type: 'string', description });
   const all: Record<AgentTool, OllamaTool> = {
     list_files: tool('list_files', 'List the files and folders in the workspace folder, or in one folder inside it.', {
-      path: path('Folder inside the workspace, such as "reports". Leave it out for the workspace folder itself.'),
+      path: path('Name of a folder inside the workspace folder. Leave it out for the workspace folder itself.'),
     }),
-    read_file: tool('read_file', 'Read a text file in the workspace folder.', { path: path('File inside the workspace, such as "notes/today.md".') }, ['path']),
+    read_file: tool('read_file', 'Read a text file in the workspace folder.', { path: path('Name of the file, exactly as it is listed.') }, ['path']),
     write_note: tool(
       'write_note',
       'Create or replace a .md or .txt file in the workspace folder. The user has to approve it first.',
-      { path: path('File inside the workspace, ending in .md or .txt.'), content: { type: 'string', description: 'The complete text of the file.' } },
+      { path: path('Name of the file to write, ending in .md or .txt.'), content: { type: 'string', description: 'The complete text of the file.' } },
       ['path', 'content'],
     ),
     run_script: tool(
       'run_script',
-      `Run one approved script in the workspace folder. The user has to approve it first. Scripts: ${scripts
-        .map((s) => `${s.name} (${s.description || 'no description'})`)
+      `Run one of these scripts in the workspace folder. The user has to approve it first. Scripts: ${scripts
+        .map((s) => `${s.name} (${s.description})`)
         .join('; ')}`,
       { name: { type: 'string', enum: scripts.map((s) => s.name), description: 'Name of the script.' } },
       ['name'],

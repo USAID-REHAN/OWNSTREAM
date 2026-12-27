@@ -1,4 +1,5 @@
 import { THEME_NAMES, THEMES } from '@ownstream/look';
+import { AGENT_FOLDER } from '@ownstream/shared';
 import type { Preferences } from '../core/preferences';
 import type { WindowState } from '../main/window-api';
 import { button, command, confirmThen, create, get, host, shell, syncList } from './dom';
@@ -59,8 +60,8 @@ function build(): void {
     toggle('Keep this PC awake', 'Windows does not go to sleep while the website can reach it.', 'keepAwake'),
     toggle('Notifications', 'Windows tells you when a question is waiting for you.', 'notifications'),
   );
-  section('Agent', toggle('Allow agent tasks', 'Tasks from your website may work in the folder you choose for them.', 'agent'), {
-    element: row('Approved scripts', 'An agent task can only run scripts from this folder.', button('Open folder', 'btn btn-quiet btn-small', () => shell({ action: 'open_scripts' }))),
+  section('Agent', toggle('Allow agent tasks', 'Tasks from your website may work in one folder on this PC, and nowhere else.', 'agent'), {
+    element: row('Agent folder', `${AGENT_FOLDER}. Put files here that the agent may use.`, button('Open folder', 'btn btn-quiet btn-small', () => shell({ action: 'open_agent_folder' }))),
     update: () => undefined,
   });
   section(
@@ -198,7 +199,7 @@ function folders(): Row {
     const { gameFolders } = state.preferences;
     if (folder && !gameFolders.includes(folder)) await set({ gameFolders: [...gameFolders, folder] });
   });
-  const { element, list } = listRow('Game folders', 'Steam, Epic Games, GOG and folders called Games are found by themselves.', add);
+  const { element, list } = listRow('Game folders', 'The website can start only games, and a program counts as a game only in these folders. Steam, Epic Games, GOG and folders called Games are found by themselves.', add);
   return {
     element,
     update: ({ preferences: { gameFolders } }) =>
@@ -209,7 +210,7 @@ function folders(): Row {
 }
 
 function programs(): Row {
-  const { element, list } = listRow('Programs the website may start', 'Games you add here are on the list. You are asked about any other program.', null);
+  const { element, list } = listRow('Programs the website may start', 'Games you add here are on the list. You are asked about any other program in a folder of games.', null);
   return {
     element,
     update: ({ programs: allowed }) => syncList(list, allowed, (p) => String(p.id), ({ id, target }) => removable(target, 'Forget', () => command({ cmd: 'forget_program', id }))),

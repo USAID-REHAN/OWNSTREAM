@@ -1,4 +1,4 @@
-import { AgentLogLine, RealtimeEvent } from '@ownstream/shared';
+import { AGENT_FOLDER, AgentLogLine, RealtimeEvent } from '@ownstream/shared';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ const TASK = {
   title: 'Summarise my notes',
   instruction: 'Read every file.',
   allowedTools: ['list_files', 'read_file', 'write_note'],
-  workspaceFolder: 'D:\\Notes',
+  workspaceFolder: AGENT_FOLDER,
   status: 'waiting_approval',
   resultSummary: null,
   createdAt: '2026-12-12T09:00:00Z',
@@ -64,7 +64,8 @@ describe('AgentPage', () => {
 
     await user.type(await screen.findByLabelText('Title'), 'Tidy');
     await user.type(screen.getByLabelText('What should it do?'), 'List the files');
-    await user.type(screen.getByLabelText('Folder on your PC'), 'D:\\Notes');
+    expect(screen.getByText(AGENT_FOLDER)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Folder/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: /Read files/ }));
     await user.click(screen.getByRole('button', { name: 'Start task' }));
 
@@ -72,7 +73,7 @@ describe('AgentPage', () => {
       hostDeviceId: PC.id,
       title: 'Tidy',
       instruction: 'List the files',
-      workspaceFolder: 'D:\\Notes',
+      workspaceFolder: AGENT_FOLDER,
       allowedTools: ['list_files'],
     });
   });

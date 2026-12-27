@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { RealtimeEvent, TaskStatus } from '@ownstream/shared';
+import { AGENT_FOLDER, RealtimeEvent, TaskStatus } from '@ownstream/shared';
 import type { Socket } from 'socket.io';
 import { Repository } from 'typeorm';
 import { AgentTaskEntity, DeviceEntity } from '../database/entities';
@@ -8,7 +8,6 @@ import { HostRegistry } from '../realtime/host-registry.service';
 import { AuditService } from '../audit/audit.service';
 import { parseApproval, parseFinished, parseHostDecision, parseRefused } from './agent-tasks.gateway';
 import { AGENT_MAX_STEPS, AgentTaskEvent, AgentTasksService, canMove, MAX_OPEN_TASKS_PER_HOST } from './agent-tasks.service';
-import { workspaceFolderError } from './workspace-folder';
 
 const HOST = '11111111-1111-4111-8111-111111111111';
 const TASK = '22222222-2222-4222-8222-222222222222';
@@ -66,7 +65,7 @@ describe('AgentTasksService', () => {
   let audit: { log: jest.Mock };
 
   const create = () =>
-    service.create('user-1', { hostDeviceId: HOST, title: 'Tidy notes', instruction: 'Sort my notes', workspaceFolder: 'D:\\Notes' });
+    service.create('user-1', { hostDeviceId: HOST, title: 'Tidy notes', instruction: 'Sort my notes', workspaceFolder: AGENT_FOLDER });
   const statusOf = (id = TASK): TaskStatus | undefined => tasks.rows.get(id)?.status;
 
   beforeEach(() => {
@@ -140,7 +139,7 @@ describe('AgentTasksService', () => {
     expect(statusOf()).toBe('running');
     expect(hostSocket.emit).toHaveBeenCalledWith(
       RealtimeEvent.AgentRun,
-      expect.objectContaining({ taskId: TASK, tools: ['list_files', 'read_file'], workspaceFolder: 'D:\\Notes', maxSteps: AGENT_MAX_STEPS }),
+      expect.objectContaining({ taskId: TASK, tools: ['list_files', 'read_file'], workspaceFolder: AGENT_FOLDER, maxSteps: AGENT_MAX_STEPS }),
     );
   });
 
@@ -247,10 +246,10 @@ describe('AgentTasksService', () => {
 
   it("refuses another user's host, unsafe folders and too many open tasks", async () => {
     await expect(
-      service.create('user-2', { hostDeviceId: HOST, title: 'x', instruction: 'y', workspaceFolder: 'D:\\Notes' }),
+      service.create('user-2', { hostDeviceId: HOST, title: 'x', instruction: 'y', workspaceFolder: AGENT_FOLDER }),
     ).rejects.toBeInstanceOf(NotFoundException);
     await expect(
-      service.create('user-1', { hostDeviceId: HOST, title: 'x', instruction: 'y', workspaceFolder: 'C:\\Windows\\System32' }),
+      service.create('user-1', { hostDeviceId: HOST, title: 'x', instruction: 'y', workspaceFolder: 'D:\\Notes' }),
     ).rejects.toBeInstanceOf(BadRequestException);
 
     tasks.count.mockResolvedValueOnce(MAX_OPEN_TASKS_PER_HOST);
@@ -264,22 +263,6 @@ describe('AgentTasksService', () => {
 });
 
 describe('agent task checks', () => {
-  it.each(['D:\\Notes', 'C:\\Users\\Usaid\\Documents\\Study', 'E:\\Work\\'])('accepts the workspace folder %s', (folder) => {
-    expect(workspaceFolderError(folder)).toBeNull();
-  });
-
-  it.each([
-    'C:\\',
-    'Notes',
-    'D:\\Notes\\..\\..\\Windows',
-    'C:\\Windows\\Temp',
-    'C:\\Program Files\\App',
-    'C:\\Users\\Usaid\\AppData\\Roaming',
-    'D:\\Bad|Name',
-  ])('refuses the workspace folder %s', (folder) => {
-    expect(workspaceFolderError(folder)).not.toBeNull();
-  });
-
   it('checks host payloads', () => {
     expect(parseHostDecision({ taskId: TASK, decision: 'approve', extra: 1 })).toEqual({ taskId: TASK, decision: 'approve' });
     expect(parseHostDecision({ taskId: TASK, decision: 'cancel' })).toBeNull();

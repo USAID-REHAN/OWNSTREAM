@@ -10,7 +10,7 @@ About ten minutes. Both members present; the other one answers questions while o
 - Close big programs on the gaming PC. It has no page file, so Windows closes a game when the memory runs out.
 - The screen of the gaming PC changes to 1920 x 1080 by itself while a game runs, and back afterwards.
 - Use a second computer, or at least a phone hotspot, so it is clear that the website is not on the same PC.
-- Put a folder with two or three short text files on the PC, for example `D:\Notes`.
+- Put a folder with two or three short text files into `D:\OWNSTREAM-LINKWORK`, the only folder the agent may use.
 - Link Telegram once and turn on "PC goes offline" and "An agent task needs you".
 - For the backend part, start Docker Desktop and run `docker compose up -d --build redis server1 server2 lb` (with
   `$env:LB_PORT=3080` first if port 3000 is taken). Open http://localhost:3000/api/docs (or 3080).
@@ -24,7 +24,7 @@ About ten minutes. Both members present; the other one answers questions while o
 | 2:00 | Bilal | Home | Live readings over WebSockets, and the two modes. One graphics card cannot run a game and a model well at the same time |
 | 3:00 | Usaid | AI chat with a persona | The model runs on the PC. Compare the safety code in the browser with the one in the host window |
 | 4:30 | Usaid | Render log next to the chat | Only event names and encrypted text pass through the server |
-| 5:30 | Usaid | Agent task on `D:\Notes` | It reads files freely, but has to ask before it writes. Approve it, then open the new file on the PC |
+| 5:30 | Usaid | Agent task in `D:\OWNSTREAM-LINKWORK` | It cannot use any other folder. It reads files there freely, but has to ask before it writes. Approve it, then open the new file on the PC |
 | 7:00 | Bilal | Alerts and rules: set allowed hours in the past, then press Play. Then open **Account history** on the same page | The server refuses, with the reason, and the history keeps it. Nobody can change this list. Turn the rule off |
 | 8:00 | Bilal | Add a game in the host app, see it appear on the website, then play it | Games are added only on the PC. Mode change, launch on the PC, video and input over WebRTC, end the session |
 | 9:30 | Bilal | Close Ownstream Host | The website shows offline and the phone gets a Telegram alert |
@@ -62,8 +62,8 @@ Commands for PowerShell; use port 3080 instead of 3000 if that is what `LB_PORT`
 - **Why two databases?** Supabase does only the logins. Everything else is in Neon. The server joins them by user ID.
 - **How do you stop user B from reading the data of user A?** The user ID comes from the verified token, never from the
   request, and is part of every query. An ID of somebody else answers 404.
-- **What can the agent do?** Four tools. Reading works only inside one folder. Writing a note and running an approved
-  script need a click every time.
+- **What can the agent do?** Four tools, in one fixed folder. Writing a note and running a script need a click every
+  time. Only scripts that are part of the app can run, and none with administrator rights. It cannot delete anything.
 - **What happens when the internet breaks during a session?** The PC releases all keys at once. The session goes
   on when the browser is back within a minute, and ends otherwise.
 - **Can the browser control the whole PC?** No. It gets only the window and the sound of the game, and every key and click

@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
+  AGENT_FOLDER,
   AgentApprovalPayload,
   AgentDecisionPayload,
   AgentFinishedPayload,
@@ -16,6 +17,7 @@ import {
   AgentRefusedPayload,
   AgentRunPayload,
   AgentTool,
+  isAgentFolder,
   RealtimeEvent,
   TaskStatus,
 } from '@ownstream/shared';
@@ -26,7 +28,6 @@ import { AgentTaskEntity, DeviceEntity } from '../database/entities';
 import { DeviceEvents } from '../devices/device-events.service';
 import { HostRegistry } from '../realtime/host-registry.service';
 import { CreateAgentTaskDto, ListAgentTasksQuery, UpdateAgentTaskDto } from './dto/agent-task.dto';
-import { workspaceFolderError } from './workspace-folder';
 
 /** Limits from Implementation Plan section 12.4, sent to the host with every task. */
 export const AGENT_MAX_STEPS = 8;
@@ -320,8 +321,8 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
   }
 
   private assertFolder(folder: string): void {
-    const error = workspaceFolderError(folder);
-    if (error) throw new BadRequestException(error);
+    // The PC checks this again and has the last word.
+    if (!isAgentFolder(folder)) throw new BadRequestException(`The agent may only work in ${AGENT_FOLDER}`);
   }
 
   private background(work: Promise<unknown>): void {

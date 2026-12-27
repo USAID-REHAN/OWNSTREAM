@@ -1,4 +1,4 @@
-import type { AgentTool } from '@ownstream/shared';
+import { AGENT_FOLDER, AgentTool } from '@ownstream/shared';
 import { useState } from 'react';
 import { useResource } from '@/api/hooks';
 import type { AgentTask } from '@/api/types';
@@ -15,7 +15,7 @@ interface TaskInput {
   allowedTools: AgentTool[];
 }
 
-const BLANK = { title: '', instruction: '', workspaceFolder: '', allowedTools: ['list_files', 'read_file'] as AgentTool[] };
+const BLANK = { title: '', instruction: '', allowedTools: ['list_files', 'read_file'] as AgentTool[] };
 
 export function NewTaskForm({ hostId, onCreated }: { hostId: string; onCreated(task: AgentTask): void }) {
   const { create } = useResource<AgentTask, TaskInput>('agent-tasks');
@@ -42,9 +42,9 @@ export function NewTaskForm({ hostId, onCreated }: { hostId: string; onCreated(t
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
-          create.mutate({ hostDeviceId: hostId, ...values }, {
+          create.mutate({ hostDeviceId: hostId, workspaceFolder: AGENT_FOLDER, ...values }, {
             onSuccess: (task) => {
-              setValues({ ...BLANK, workspaceFolder: values.workspaceFolder });
+              setValues(BLANK);
               onCreated(task);
             },
           });
@@ -52,15 +52,11 @@ export function NewTaskForm({ hostId, onCreated }: { hostId: string; onCreated(t
       >
         <TextField label="Title" required maxLength={100} value={values.title} onChange={(event) => set({ title: event.target.value })} />
         <TextArea label="What should it do?" rows={2} required maxLength={2000} value={values.instruction} onChange={(event) => set({ instruction: event.target.value })} />
-        <TextField
-          label="Folder on your PC"
-          required
-          maxLength={240}
-          value={values.workspaceFolder}
-          onChange={(event) => set({ workspaceFolder: event.target.value })}
-          placeholder="D:\Notes"
-          hint="Full path. The agent stays inside this folder."
-        />
+        <div>
+          <p className="mb-1 text-sm font-medium">Folder on your PC</p>
+          <p className="font-mono text-sm">{AGENT_FOLDER}</p>
+          <p className="mt-1 text-xs leading-snug text-muted">The agent can only use this folder. Put your files there first.</p>
+        </div>
         <fieldset>
           <legend className="mb-2 text-sm font-medium">What may it use?</legend>
           <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">

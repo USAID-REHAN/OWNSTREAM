@@ -13,7 +13,7 @@ Ownstream turns your Windows gaming PC into a private AI and game-streaming serv
 | Feature | What it does |
 | --- | --- |
 | **Local AI chat** | Chat with Qwen through Ollama on the paired PC. Keep your conversations on the PC and use personas to shape how new chats respond. |
-| **Agent tasks** | Ask the local AI to work in a chosen folder. Writing a note or running an approved script requires your approval. |
+| **Agent tasks** | Ask the local AI to work in one fixed folder on the PC, `D:\OWNSTREAM-LINKWORK`. Writing a note or running one of the built-in scripts requires your approval. |
 | **Game streaming** | Launch a game from the browser and stream its window, audio, and input over WebRTC. Choose a quality preset and review session history. |
 | **PC management** | Pair a PC with a six-digit code, check live CPU, GPU, and memory readings, and switch between AI and Play modes. |
 | **Rules and alerts** | Set allowed streaming hours, require approval on the PC, and receive Telegram or browser alerts. |

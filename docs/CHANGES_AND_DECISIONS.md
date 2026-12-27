@@ -124,7 +124,7 @@ Related corrections:
 - `db/supabase_schema.sql` now grants table access on `profiles` explicitly. New Supabase projects do not grant it automatically, so the server got "permission denied" until the grants were added. It also creates any missing profile rows for users who signed up before the file was run.
 - Agent tasks run one at a time per host. A task stays `queued` until its host is online in AI mode, then moves to `running` when `agent:run` is sent. If the host goes offline during a task, the task is marked `failed`. `agent:decision` carries `approve`, `reject` or `cancel`.
 - The rules engine refuses a session when a stored rule has broken settings, instead of skipping it. `allowed_hours` takes an optional `timezone` (default `Asia/Karachi`), and `block_unknown_network` takes `networks`, a list of IP addresses or ranges.
-- Game launch targets are checked by type: `steam://rungameid/ID` for Steam, an Epic launcher link or shortcut for Epic, a full `.exe` path for exe, and one line of text for command.
+- Game launch targets are checked by type: `steam://rungameid/ID` for Steam, an Epic launcher link for Epic, a full `.exe` path for exe, and for command one `.exe` in quotes with its options. The host app also checks that a program is in a folder of games.
 - Sessions (F5): a request is checked in this order: the PC and game belong to the user (404 otherwise), the access rules (403 with the reason), then the PC must be online and in streaming mode (409 "Switch to streaming mode first"). Only one session can be open per PC at a time; a per-PC database lock makes two requests at the same moment safe.
 - A game can be launched only if it is saved for that PC (or for no particular PC) and its launch target passes the launch target check again. The host still checks that the target is in the user's library before starting it.
 - `session:request` carries the game's launch details, the stream profile, whether an access rule asks the PC to confirm, and the idle timeout. The PC answers with `session:approve` or `session:reject` (with an optional reason). Either side can send `session:end`; the PC adds its average FPS and latency, which are saved in the history.
@@ -328,8 +328,41 @@ Sign up now takes only Google addresses and asks for a code from an email:
 The admin can only look. Chats, tasks, names of games and PCs, and IP addresses are not shown, because the promise of Ownstream is
 that they are private.
 
+The agent was tried on many small tasks with the real model, and often failed although every automatic test passed:
+
+| What | How | Where |
+|---|---|---|
+| One fixed folder | Before, a task could name any folder that was not a system folder. Now it is `D:\OWNSTREAM-LINKWORK`, written in the program, so that nobody who is signed in can point the agent somewhere else | `packages/shared/src/agent-folder.ts`, `workspace.ts` |
+| Only built-in scripts | Before, the owner could register any `.ps1` or `.exe` file. A script can reach the whole PC whatever folder it starts in, and a list of forbidden commands is easy to get around. So the scripts are part of the app now, and none runs with administrator rights | `scripts.ts`, `elevation.ts` |
+| The model finds the files | Our own instructions had `notes/today.md` as an example, and the model looked for that folder. It now gets the real names | `agent-runner.ts` |
+| Reads everything it needs | When files were left out, the model is told their names once, together with the task. Without the task it answered about the last file it read | `agent-runner.ts` |
+| Files give no orders | A name of a note or script that appears only inside a file and not in the task is refused | `agent-runner.ts` |
+| No placeholder or made-up notes | A note cannot be written when no file could be read. When a note leaves out files that were read, the model is asked once more for the plain text | `grounding.ts` |
+| **Done** means done | A task that only looked around was "Done". Now it is **Failed** unless it did what was ticked | `agent-task.ts` |
+
+The website can start games and no other app on the PC. Ollama is started by the host app itself, and the script of the agent runs only
+after a yes:
+
+| What | How | Where |
+|---|---|---|
+| A program must be in a folder of games | Before, any `.exe` or command line could be saved as a "game". A list of forbidden programs can never be complete, so it is the other way round: only what Steam, Epic Games and GOG installed, folders called Games, and folders added in the host app. Links are followed. It is checked when a game is added and again at every start, so an old entry gets no exception | `apps/host/src/core/games/only-games.ts` |
+| No whole drive as a game folder | It would let every program through. The same goes for Windows, `Program Files` itself and the user folder | `canHoldGames` in the same file |
+| No free command lines, `.bat`, `.cmd` or Epic shortcut files | Each of them can start anything. A game with options is still possible, without the characters that start a second command | `packages/shared/src/launch-target.ts` |
+| Other programs are not closed | Closing them could lose unsaved work of the person at the PC. Keys and clicks of the website already reach only the window of the game | `apps/host/src/stream/game-input.ts` |
+| What a game opens is not the game | Before, every program that the game started counted as the game, so a browser behind a "visit our site" button was shown and could be used from the website. Now it must be in a folder of games too | `apps/host/src/core/game-watch.ts` |
+| No overlay of Steam | Shift is let go before Tab, because both together open the overlay, which has a web browser. Another key combination, set in Steam, is not known to the app | `apps/host/src/stream/game-input.ts` |
+
+**Known limit:** the app cannot know whether an `.exe` in a folder of games really is a game. The person at the PC decides what is
+put there and which folders are added. Steam sells a few programs that are not games, and those can be added too.
+
+**Known limit of the agent:** text inside a file can still make this small model ask for a step that nobody wanted. The step stays
+inside the folder and needs a yes, so the person has to read what is asked.
+
 **Fixed:** a question could be sent without the persona that was chosen just before. The website library passes news to the page
 with a timer of 0 ms, and a very fast click came first. The news is now passed on at once (`apps/web/src/api/hooks.ts`).
+
+**Fixed:** a game that was added on the PC while the website was still loading its list did not appear until the next reload. The
+website library used the first request again, whose answer was older. The list is now loaded once more (`apps/web/src/api/hooks.ts`).
 
 **Fixed:** behind Render the server saw the address of a proxy instead of the visitor. It trusted exactly one proxy, but there are
 more, and Render does not document how many. It now recognises the proxies by their address: private networks and the published
