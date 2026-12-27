@@ -36,6 +36,14 @@ async function register(email) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Password again').fill(PASSWORD);
+  // The button shows only its own field, and hides it again.
+  const field = page.getByLabel('Password', { exact: true });
+  await page.getByRole('button', { name: 'Show password' }).first().click();
+  assert.equal(await field.getAttribute('type'), 'text');
+  assert.equal(await page.getByLabel('Password again').getAttribute('type'), 'password');
+  if (process.env.SCREENSHOTS) await page.screenshot({ path: join(process.env.SCREENSHOTS, 'password.png') });
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  assert.equal(await field.getAttribute('type'), 'password');
   await page.getByRole('button', { name: 'Create account' }).click();
 }
 
@@ -74,7 +82,7 @@ it('makes an account only for a Google address, and only with the code from the 
   const oldCode = codes.get(EMAIL);
   await page.goto(`${stack.webUrl}/login`);
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.getByLabel('Code from the email').waitFor();
   assert.notEqual(codes.get(EMAIL), oldCode);

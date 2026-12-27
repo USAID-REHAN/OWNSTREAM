@@ -122,10 +122,10 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
     await page.getByRole('heading', { name: 'Sign in' }).waitFor();
     await shoot('01-sign-in');
     await page.getByLabel('Email').fill(EMAIL);
-    await page.getByLabel('Password').fill('not-the-password');
+    await page.getByLabel('Password', { exact: true }).fill('not-the-password');
     await button('Sign in').click();
     await see('The email or the password is wrong.');
-    await page.getByLabel('Password').fill(PASSWORD);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await button('Sign in').click();
     await see('Signed in as');
     await open('/');

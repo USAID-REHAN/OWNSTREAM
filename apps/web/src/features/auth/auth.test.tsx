@@ -78,6 +78,20 @@ describe('login and register', () => {
     expect(auth.resend).toHaveBeenCalledWith({ type: 'signup', email: 'a@example.com' });
   });
 
+  it('shows and hides the password without losing it or sending the form', async () => {
+    const user = userEvent.setup();
+    open('/login');
+    const password = screen.getByLabelText('Password');
+    await user.type(password, 'my-password');
+    expect(password).toHaveAttribute('type', 'password');
+    await user.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password).toHaveAttribute('type', 'text');
+    expect(password).toHaveValue('my-password');
+    await user.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password).toHaveAttribute('type', 'password');
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+
   it('never says whether an address has an account', async () => {
     const user = userEvent.setup();
     auth.resetPasswordForEmail.mockResolvedValue({ error: null });

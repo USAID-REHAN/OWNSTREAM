@@ -269,3 +269,9 @@
 .reply td {
   @apply border border-line px-2.5 py-1 text-left;
 }
+
+/* Edge adds an eye of its own. Every password field has our button already, which works in all browsers. */
+.password::-ms-reveal,
+.password::-ms-clear {
+  display: none;
+}

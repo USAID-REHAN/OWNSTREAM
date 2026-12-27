@@ -1,4 +1,4 @@
-import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useId } from 'react';
+import { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, useId, useState } from 'react';
 import { cx } from '@/lib/format';
 import { Icon, IconName } from './Icon';
 
@@ -80,8 +80,19 @@ function Field({ label, hint, error, className, children }: FieldProps & { child
 export function TextField({ label, hint, error, className, ...rest }: FieldProps & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <Field label={label} hint={hint} error={error} className={className}>
-      {(ids) => <input {...ids} {...rest} className={INPUT} />}
+      {(ids) => (rest.type === 'password' ? <PasswordInput {...ids} {...rest} /> : <input {...ids} {...rest} className={INPUT} />)}
     </Field>
+  );
+}
+
+/** Every password field gets a button that shows what was typed. It starts hidden each time the page opens. */
+function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <input {...props} type={shown ? 'text' : 'password'} spellCheck={false} autoCapitalize="none" className={cx(INPUT, 'password pr-12')} />
+      <IconButton icon={shown ? 'eyeOff' : 'eye'} label={shown ? 'Hide password' : 'Show password'} aria-controls={props.id} onClick={() => setShown(!shown)} className="absolute inset-y-0 right-0" />
+    </div>
   );
 }
 
