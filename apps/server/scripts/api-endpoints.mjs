@@ -57,6 +57,7 @@ const WHAT = {
   'GET /api/access-rules': 'The access rules of the user.',
   'PATCH /api/access-rules/{id}': 'Change an access rule.',
   'DELETE /api/access-rules/{id}': 'Delete an access rule.',
+  'GET /api/audit-log': 'What happened in the account, newest first: pairing, sessions, rule changes, refused agent steps. Pages with ?before=<id>&limit=<1 to 100>.',
   'POST /api/personas': 'Add an AI persona (name, system prompt, creativity).',
   'GET /api/personas': 'The personas of the user.',
   'PATCH /api/personas/{id}': 'Change a persona.',
@@ -131,6 +132,7 @@ connected PCs, chat channels and stream pairs).
 | \`agent:run\` | server → PC | start an agent task. |
 | \`agent:step\`, \`agent:log_fetch\` | PC ↔ browser | encrypted steps of an agent task. |
 | \`agent:approval\` / \`agent:decision\` / \`agent:finished\` | PC ↔ server ↔ browser | a step that needs approval, the answer, the end of the task. |
+| \`agent:refused\` | PC → server | the PC refused a step (a tool the task may not use, or a path outside its folder). Only the reason, for the history. |
 | \`session:request\` | server → PC | start this game and stream it. |
 | \`session:approve\` / \`session:reject\` | PC → server | the PC started the game, or refused (with the reason). |
 | \`session:ready\` | server → browser | the stream can be opened. |

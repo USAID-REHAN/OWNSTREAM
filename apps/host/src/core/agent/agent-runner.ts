@@ -3,6 +3,7 @@ import {
   AgentFinishedPayload,
   AgentLogLine,
   AgentLogRequest,
+  AgentRefusedPayload,
   AgentRunPayload,
   AgentStepMessage,
   AgentTool,
@@ -22,7 +23,7 @@ import { AgentTask, plural } from './agent-task';
 import { listFiles, prepareNote, readTextFile, writeNote } from './files';
 import type { ScriptLibrary } from './scripts';
 import { describeTools, readArguments, toolCallsInText } from './tool-calls';
-import { ToolError, Workspace } from './workspace';
+import { RefusedError, ToolError, Workspace } from './workspace';
 
 export const APPROVAL_TIMEOUT_MS = 30 * 60_000;
 /** Reading files needs more room than a chat. */
@@ -241,12 +242,13 @@ export class AgentRunner {
     this.deps.onChange();
     const tool = task.payload.tools.find((t) => t === call.name);
     try {
-      if (!tool) throw new ToolError(`The tool ${call.name.slice(0, 40)} is not allowed in this task`);
+      if (!tool) throw new RefusedError('tool', `The tool ${call.name.slice(0, 40)} is not allowed in this task`);
       return await this.useTool(task, workspace, tool, readArguments(call.arguments));
     } catch (err) {
       task.signal.throwIfAborted();
       if (err instanceof TaskStopped) throw err;
       const message = err instanceof ToolError ? err.message : 'This step failed on the PC';
+      if (err instanceof RefusedError) void this.deps.send(RealtimeEvent.AgentRefused, { taskId: task.id, reason: err.reason } satisfies AgentRefusedPayload);
       task.count('failed');
       task.log('error', message, tool ? { tool } : {});
       return `Error: ${message}`;

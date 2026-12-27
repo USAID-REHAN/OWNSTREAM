@@ -12,6 +12,8 @@ import {
   AgentApprovalPayload,
   AgentDecisionPayload,
   AgentFinishedPayload,
+  AgentRefusal,
+  AgentRefusedPayload,
   AgentRunPayload,
   AgentTool,
   RealtimeEvent,
@@ -19,6 +21,7 @@ import {
 } from '@ownstream/shared';
 import { Observable, Subject, Subscription } from 'rxjs';
 import { In, LessThan, Repository } from 'typeorm';
+import { AuditService } from '../audit/audit.service';
 import { AgentTaskEntity, DeviceEntity } from '../database/entities';
 import { DeviceEvents } from '../devices/device-events.service';
 import { HostRegistry } from '../realtime/host-registry.service';
@@ -109,6 +112,7 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
     @InjectRepository(DeviceEntity) private readonly devices: Repository<DeviceEntity>,
     private readonly hosts: HostRegistry,
     private readonly deviceEvents: DeviceEvents,
+    private readonly audit: AuditService,
   ) {}
 
   onModuleInit(): void {
@@ -175,6 +179,7 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
       if (task.status !== 'waiting_approval') throw new ConflictException('This task is not waiting for approval');
       if (!this.sendDecision(task, dto.action)) throw new ConflictException('The host is offline; try again when it is back');
       await this.move(task, 'running', { startedAt: new Date() });
+      await this.logStep(task, dto.action === 'approve' ? 'approved' : 'rejected');
     } else if (dto.action === 'cancel') {
       if (!OPEN.includes(task.status)) throw new ConflictException('This task has already ended');
       if (ACTIVE.includes(task.status)) this.sendDecision(task, 'cancel');
@@ -219,6 +224,15 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
     if (!task || task.status !== 'waiting_approval') return false;
     if (!(await this.move(task, 'running', { startedAt: new Date() }))) return false;
     this.hosts.emitToUser(task.userId, RealtimeEvent.AgentDecision, { taskId: task.id, decision: payload.decision });
+    await this.logStep(task, payload.decision === 'approve' ? 'approved' : 'rejected');
+    return true;
+  }
+
+  /** agent:refused: the PC did not let the agent use a tool or leave its folder. The task itself goes on. */
+  async hostRefused(deviceId: string, payload: AgentRefusedPayload): Promise<boolean> {
+    const task = await this.tasks.findOneBy({ id: payload.taskId, hostDeviceId: deviceId });
+    if (!task || task.status !== 'running') return false;
+    await this.logStep(task, `refused_${payload.reason}`);
     return true;
   }
 
@@ -273,6 +287,10 @@ export class AgentTasksService implements OnModuleInit, OnModuleDestroy {
     if (!result.affected) return false;
     Object.assign(task, { status: to, ...extra });
     return true;
+  }
+
+  private logStep(task: AgentTaskEntity, what: 'approved' | 'rejected' | `refused_${AgentRefusal}`): Promise<void> {
+    return this.audit.log(task.userId, `agent.${what}`, 'agent_task', task.id);
   }
 
   private sendDecision(task: AgentTaskEntity, decision: AgentDecisionPayload['decision']): boolean {

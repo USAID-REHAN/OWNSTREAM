@@ -127,3 +127,12 @@ export interface TelegramLinkCode {
   expiresAt: string;
   link: string | null;
 }
+
+export interface AuditEntry {
+  id: string;
+  /** For example "device.paired". */
+  action: string;
+  entity: string | null;
+  ip: string | null;
+  createdAt: string;
+}

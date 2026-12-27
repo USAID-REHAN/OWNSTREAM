@@ -1,4 +1,4 @@
-import type { AppMode } from '@ownstream/shared';
+import type { AppMode, LoadPart } from '@ownstream/shared';
 import type { AgentView } from './agent/agent-runner';
 import type { ApprovalKind, ApprovalResult, ApprovalView } from './approvals';
 import { GameChange, LibraryView, NewGame, parseGameChange, parseNewGame } from './games/library';
@@ -29,6 +29,8 @@ export interface HostState {
   library: LibraryView;
   /** The last readings of this PC in percent, or null before the first one. */
   readings: { cpu: number; gpu: number | null; ram: number } | null;
+  /** The parts of this PC that have had no room left for a while. */
+  full: LoadPart[];
   preferences: Preferences;
   activity: readonly ActivityEntry[];
 }

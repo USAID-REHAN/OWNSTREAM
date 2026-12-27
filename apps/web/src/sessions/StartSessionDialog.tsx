@@ -1,3 +1,4 @@
+import { heavyLoadText } from '@ownstream/shared';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '@/api/client';
@@ -46,6 +47,7 @@ export function StartSessionDialog({ game, onClose }: { game: Game; onClose(): v
           {live?.mode === 'ai' && (
             <Notice>{pc.name} is in AI mode. Starting switches it to Play mode, which ends open chats and unloads the AI model.</Notice>
           )}
+          {live && live.full.length > 0 && <Notice>{heavyLoadText(live.full)}</Notice>}
           <Select label="Stream quality" value={profileId} onChange={(event) => setChoice(event.target.value)} hint="Add or change profiles on the Sessions page.">
             <option value="">Automatic</option>
             {profiles?.map((profile) => (
@@ -57,6 +59,7 @@ export function StartSessionDialog({ game, onClose }: { game: Game; onClose(): v
           <p className="text-sm text-muted">
             The website shows and controls only the game, not the rest of the PC. Close other big programs on the PC first, so the game has enough memory.
           </p>
+          <p className="text-sm text-muted">Anyone who is signed in to your account can start and control your games, so keep your password to yourself.</p>
           <ErrorNotice error={start.error} />
           <div className="flex justify-end gap-2">
             <Button onClick={onClose}>Cancel</Button>

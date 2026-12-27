@@ -5,7 +5,7 @@ import { useMe, useSave } from '@/api/hooks';
 import type { Me } from '@/api/types';
 import { cx } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import { Button, TextField } from '@/ui/controls';
+import { Button, buttonClass, TextField } from '@/ui/controls';
 import { Dialog, ErrorNotice, Loading, toast } from '@/ui/feedback';
 import { Page, Panel } from '@/ui/layout';
 import { LookSettings } from './LookSettings';
@@ -68,6 +68,13 @@ function AccountActions() {
     <Panel className="grid items-start gap-4 lg:grid-cols-2">
       <SignOut />
       <DeleteAccount />
+      <div className="border-t border-line pt-4 lg:col-span-2">
+        <h2 className="text-[1.15rem]">Account history</h2>
+        <p className="mt-1 mb-3 text-muted">Pairing, game sessions, rule changes and refused steps.</p>
+        <Link to="/history" className={buttonClass()}>
+          Show the history
+        </Link>
+      </div>
     </Panel>
   );
 }

@@ -1,3 +1,4 @@
+import { heavyLoadText } from '@ownstream/shared';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAgentTasks, useAlertRules, useGames, useMe, useSessions } from '@/api/hooks';
@@ -10,7 +11,7 @@ import { useRoomView } from '@/room/room-state';
 import { StartSessionDialog } from '@/sessions/StartSessionDialog';
 import { isOpen, SESSION_STATUS } from '@/sessions/text';
 import { Button, buttonClass } from '@/ui/controls';
-import { ErrorNotice, Loading, Pill } from '@/ui/feedback';
+import { ErrorNotice, Loading, Notice, Pill } from '@/ui/feedback';
 import { GUTTER, Panel, useTitle } from '@/ui/layout';
 import { AskBox } from './AskBox';
 import { GettingStarted } from './GettingStarted';
@@ -34,6 +35,7 @@ export function DashboardPage() {
         <div className="pane flex flex-col gap-3 p-4 sm:p-5">
           {pc === undefined ? <Loading rows={2} /> : live ? <Online pc={pc} live={live} /> : <Offline pc={pc} />}
         </div>
+        {pc && live && live.full.length > 0 && <Notice>{heavyLoadText(live.full)}</Notice>}
         {pc && live && <Readings live={live} />}
         <Waiting />
       </section>

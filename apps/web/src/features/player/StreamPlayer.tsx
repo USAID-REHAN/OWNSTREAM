@@ -10,6 +10,7 @@ import { useRealtime } from '@/realtime/RealtimeProvider';
 import { profileSummary } from '@/sessions/text';
 import { Button, IconButton, Spinner } from '@/ui/controls';
 import { Icon } from '@/ui/Icon';
+import { BUTTONS, findGamepad, followGamepad } from './gamepad';
 import { InputCapture } from './input-capture';
 import { StreamState, StreamViewer } from './stream-viewer';
 
@@ -37,6 +38,7 @@ export function StreamPlayer({ session, endButton, children }: { session: Stream
   const [fullScreen, setFullScreen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { awake, wake } = useAwake(HIDE_MS);
+  const hasGamepad = useHasGamepad();
 
   useEffect(() => {
     viewer.start();
@@ -51,6 +53,9 @@ export function StreamPlayer({ session, endButton, children }: { session: Stream
     input.current = capture;
     return () => capture.dispose();
   }, [viewer]);
+
+  // The controller counts only while the game has the keyboard and the mouse too.
+  useEffect(() => (controlling ? followGamepad((message) => viewer.sendInput(message)) : undefined), [controlling, viewer]);
 
   useEffect(() => {
     const changed = () => {
@@ -149,7 +154,7 @@ export function StreamPlayer({ session, endButton, children }: { session: Stream
           </button>
         )}
         {!visible && <Waiting stream={stream} title={title} onRetry={() => viewer.retry()} onBringBack={() => viewer.bringBack()} />}
-        {controlling && <MouseHint />}
+        {controlling && <MouseHint gamepad={hasGamepad} />}
 
         <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-3">
           {streamStats && connected && <Readings stream={stream} />}
@@ -181,7 +186,7 @@ export function StreamPlayer({ session, endButton, children }: { session: Stream
             {connected && <LiveTime since={session.startedAt} />}
             <span className="flex-1" />
             {fullScreen && endButton}
-            <Settings open={menuOpen} onToggle={() => setMenuOpen(!menuOpen)} viewer={viewer} session={session} />
+            <Settings gamepad={hasGamepad} open={menuOpen} onToggle={() => setMenuOpen(!menuOpen)} viewer={viewer} session={session} />
             {!fullScreen && (
               <IconButton icon="wide" label={streamWide ? 'Normal size (T)' : 'Wide (T)'} onClick={() => setPreferences({ streamWide: !streamWide })} className="text-white! max-sm:hidden" />
             )}
@@ -192,6 +197,18 @@ export function StreamPlayer({ session, endButton, children }: { session: Stream
       {children}
     </div>
   );
+}
+
+/** True while a controller is connected to this computer. */
+function useHasGamepad(): boolean {
+  const [has, setHas] = useState(() => findGamepad() !== null);
+  useEffect(() => {
+    const changed = () => setHas(findGamepad() !== null);
+    const names = ['gamepadconnected', 'gamepaddisconnected'];
+    names.forEach((name) => window.addEventListener(name, changed));
+    return () => names.forEach((name) => window.removeEventListener(name, changed));
+  }, []);
+  return has;
 }
 
 /** True for a while after every sign of life. */
@@ -251,7 +268,7 @@ function Waiting({ stream, title, onRetry, onBringBack }: { stream: StreamState;
 }
 
 /** How to get out again. Shown for a moment, because it would cover the game. */
-function MouseHint() {
+function MouseHint({ gamepad }: { gamepad: boolean }) {
   const [visible, setVisible] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setVisible(false), HINT_MS);
@@ -259,7 +276,7 @@ function MouseHint() {
   }, []);
   return (
     <p className={cx('pointer-events-none absolute top-5 left-1/2 w-max max-w-[90%] -translate-x-1/2 rounded-full bg-black/80 px-5 py-2.5 text-sm transition-opacity duration-500', !visible && 'opacity-0')}>
-      Press Ctrl, Alt and Shift together to get your mouse back
+      Press Ctrl, Alt and Shift together to get your mouse back{gamepad && '. Your controller works too'}
     </p>
   );
 }
@@ -302,7 +319,7 @@ function LiveTime({ since }: { since: string | null }) {
   );
 }
 
-function Settings({ open, onToggle, viewer, session }: { open: boolean; onToggle(): void; viewer: StreamViewer; session: StreamSession }) {
+function Settings({ gamepad, open, onToggle, viewer, session }: { gamepad: boolean; open: boolean; onToggle(): void; viewer: StreamViewer; session: StreamSession }) {
   const { data: profiles } = useStreamProfiles();
   const { streamStats } = useStore(preferences);
   const [chosen, setChosen] = useState(session.profileId ?? '');
@@ -333,6 +350,18 @@ function Settings({ open, onToggle, viewer, session }: { open: boolean; onToggle
             <input type="checkbox" checked={streamStats} onChange={(event) => setPreferences({ streamStats: event.target.checked })} className="size-4 accent-acc" />
             Show frame rate and delay
           </label>
+          <details className="rounded-lg px-2">
+            <summary className="min-h-10 cursor-pointer py-2 font-semibold">Controller: {gamepad ? 'connected' : 'press a button on it to connect'}</summary>
+            <p className="mb-2 text-muted">It presses the keys of the game. The left stick is W, A, S and D, the right stick is the mouse. A game with other keys can be changed in its own settings.</p>
+            <dl className="grid grid-cols-2 gap-y-1">
+              {BUTTONS.map(({ name, does }) => (
+                <div key={name} className="contents">
+                  <dt className="text-muted">{name}</dt>
+                  <dd>{does}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
         </div>
       )}
       <IconButton icon="settings" label="Quality and readings" aria-expanded={open} onClick={onToggle} className="text-white!" />

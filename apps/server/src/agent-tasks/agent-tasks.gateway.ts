@@ -1,9 +1,11 @@
 import { SkipThrottle } from '@nestjs/throttler';
 import { ConnectedSocket, MessageBody, SubscribeMessage, WebSocketGateway } from '@nestjs/websockets';
 import {
+  AGENT_REFUSALS,
   AgentApprovalPayload,
   AgentDecisionPayload,
   AgentFinishedPayload,
+  AgentRefusedPayload,
   REALTIME_NAMESPACE,
   RealtimeAck,
   RealtimeEvent,
@@ -35,6 +37,12 @@ export function parseFinished(body: unknown): AgentFinishedPayload | null {
   if (body.status !== 'done' && body.status !== 'failed') return null;
   const summary = typeof body.summary === 'string' ? body.summary : '';
   return { taskId: body.taskId, status: body.status, summary };
+}
+
+export function parseRefused(body: unknown): AgentRefusedPayload | null {
+  if (!isObj(body) || typeof body.taskId !== 'string' || !UUID.test(body.taskId)) return null;
+  const reason = AGENT_REFUSALS.find((one) => one === body.reason);
+  return reason ? { taskId: body.taskId, reason } : null;
 }
 
 /**
@@ -73,5 +81,14 @@ export class AgentTasksGateway {
     const payload = parseFinished(body);
     if (!payload) return ackFail('Invalid agent:finished payload');
     return (await this.tasks.hostFinished(host.deviceId, payload)) ? ackOk() : ackFail('Unknown task or wrong status');
+  }
+
+  @SubscribeMessage(RealtimeEvent.AgentRefused)
+  async refused(@ConnectedSocket() client: Socket, @MessageBody() body: unknown): Promise<RealtimeAck> {
+    const host = hostIdentity(client);
+    if (!host) return ackFail('Only a signed-in host can send agent:refused');
+    const payload = parseRefused(body);
+    if (!payload) return ackFail('Invalid agent:refused payload');
+    return (await this.tasks.hostRefused(host.deviceId, payload)) ? ackOk() : ackFail('Unknown task or wrong status');
   }
 }

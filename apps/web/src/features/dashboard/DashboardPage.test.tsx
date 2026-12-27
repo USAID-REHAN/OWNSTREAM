@@ -25,6 +25,20 @@ describe('DashboardPage', () => {
     expect(pc.sent).toContainEqual({ event: RealtimeEvent.ModeSet, payload: { hostId: pc.hostId, mode: 'streaming' } });
   });
 
+  it('warns when the PC stays under heavy load, and stops when it has room again', async () => {
+    fakeApi(API);
+    const { pc } = renderPage(<DashboardPage />);
+    await screen.findByText('Online');
+    const beat = (ram: number) => act(() => pc.push(RealtimeEvent.HostHeartbeat, { hostId: pc.hostId, cpu: 20, gpu: null, ram, mode: 'ai' }));
+    beat(96);
+    beat(96);
+    expect(screen.queryByText(/under heavy load/)).not.toBeInTheDocument();
+    beat(96);
+    expect(screen.getByText(/under heavy load: its memory is almost full/)).toBeInTheDocument();
+    beat(60);
+    expect(screen.queryByText(/under heavy load/)).not.toBeInTheDocument();
+  });
+
   it('asks before a mode change that would end an open session', async () => {
     const user = userEvent.setup();
     const pc = new FakePc();

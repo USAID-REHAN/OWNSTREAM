@@ -27,6 +27,7 @@ export const RealtimeEvent = {
   AgentApproval: 'agent:approval',
   AgentDecision: 'agent:decision',
   AgentFinished: 'agent:finished',
+  AgentRefused: 'agent:refused',
 
   SessionRequest: 'session:request',
   SessionApprove: 'session:approve',
@@ -142,6 +143,16 @@ export interface AgentFinishedPayload {
   taskId: string;
   status: 'done' | 'failed';
   summary: string;
+}
+
+/** Why the PC refused a step of an agent: a tool the task may not use, or a path outside its folder. */
+export const AGENT_REFUSALS = ['tool', 'path'] as const;
+export type AgentRefusal = (typeof AGENT_REFUSALS)[number];
+
+/** Host to server: the PC refused a step. Only the reason, for the audit log: never the path or the name of a file. */
+export interface AgentRefusedPayload {
+  taskId: string;
+  reason: AgentRefusal;
 }
 
 /** Server to host: a viewer wants a session (Implementation Plan sections 9.2 and 10.7). */

@@ -52,7 +52,7 @@ describe('RealtimeClient', () => {
     expect(client.live.get().hosts[pc.hostId]).toMatchObject({ mode: 'ai', cpu: null });
 
     pc.push(RealtimeEvent.HostHeartbeat, { hostId: pc.hostId, cpu: 12, gpu: null, ram: 40, mode: 'ai' });
-    expect(client.live.get().hosts[pc.hostId]).toEqual({ mode: 'ai', cpu: 12, gpu: null, ram: 40 });
+    expect(client.live.get().hosts[pc.hostId]).toEqual({ mode: 'ai', cpu: 12, gpu: null, ram: 40, full: [] });
 
     pc.push(RealtimeEvent.HostOffline, { hostId: pc.hostId });
     expect(client.live.get().hosts).toEqual({});

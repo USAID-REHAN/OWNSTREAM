@@ -27,6 +27,11 @@ describe('scanCodeOf', () => {
     expect(scanCodeOf('Numpad8')).toEqual({ scan: 0x48, extended: false });
   });
 
+  it('knows every key that a game controller presses (BUTTONS in gamepad.ts of the website)', () => {
+    const codes = ['Space', 'ControlLeft', 'KeyR', 'KeyE', 'KeyQ', 'KeyF', 'Tab', 'Escape', 'ShiftLeft', 'KeyC', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'];
+    expect(codes.filter((code) => !scanCodeOf(code))).toEqual([]);
+  });
+
   it('ignores names that are not keys', () => {
     expect(scanCodeOf('MediaPlayPause')).toBeNull();
     expect(scanCodeOf('constructor')).toBeNull();

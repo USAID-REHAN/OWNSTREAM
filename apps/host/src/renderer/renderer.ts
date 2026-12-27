@@ -1,3 +1,4 @@
+import { heavyLoadText } from '@ownstream/shared';
 import type { ApprovalView } from '../core/approvals';
 import type { WindowState } from '../main/window-api';
 import { button, command, confirmThen, create, get, host, onClick, onClickOnce, setText, shell, show, showMessage, syncList } from './dom';
@@ -110,7 +111,7 @@ function headline({ server, session, mode, switchingTo, agent }: WindowState): s
 }
 
 function renderStatus(next: WindowState): void {
-  const { server, device, session, readings, mode, switchingTo } = next;
+  const { server, device, session, readings, full, mode, switchingTo } = next;
   setText('status-title', headline(next));
   setText('status-text', session?.startedAt ? `Somebody is connected since ${clock(session.startedAt)}` : `${device.name}, ${SERVER[server]}`);
 
@@ -119,6 +120,7 @@ function renderStatus(next: WindowState): void {
   setText('reading-gpu', percent(live?.gpu));
   setText('reading-cpu', percent(live?.cpu));
   setText('reading-ram', percent(live?.ram));
+  showMessage('load', live && full.length > 0 ? heavyLoadText(full) : null);
 
   const shown = switchingTo ?? mode;
   get('mode').dataset.mode = shown;

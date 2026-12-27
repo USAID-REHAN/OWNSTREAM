@@ -1,7 +1,7 @@
 import { RealtimeEvent } from '@ownstream/shared';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakePc } from '@/test/fake-pc';
 import { fakeApi, PC, renderPage } from '@/test/render';
 import { ChatPage } from './ChatPage';
@@ -100,6 +100,23 @@ describe('ChatPage', () => {
     await user.type(screen.getByLabelText('Your question'), 'Hi{Enter}');
     // onRequest above checks the persona of every question.
     await waitFor(() => expect(screen.getByText('key')).toBeInTheDocument());
+  });
+
+  it('shows a chosen persona before the browser handles the next key press', async () => {
+    fakeApi({ 'GET /devices': [PC], 'GET /conversations': [{ ...CHAT, personaId: null }], 'GET /personas': [PERSONA], 'GET /sessions': [], [`PATCH /conversations/${CHAT.id}`]: () => new Promise(() => undefined) });
+    open();
+    await screen.findByText('An earlier question');
+    await screen.findByRole('option', { name: 'llama3.2:1b' });
+    const persona = screen.getByLabelText<HTMLSelectElement>('Persona');
+    // Without act(), so that React draws when it would in a browser.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    persona.value = 'p1';
+    persona.dispatchEvent(new Event('change', { bubbles: true }));
+    // Only microtasks run here. A key press can come before a timer, even one of 0 ms.
+    for (let i = 0; i < 200; i++) await Promise.resolve();
+    const shown = persona.value;
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    expect(shown).toBe('p1');
   });
 
   it('explains what to do in Play mode and switches back', async () => {

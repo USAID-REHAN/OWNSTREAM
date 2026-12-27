@@ -1,4 +1,4 @@
-import { AppMode, RealtimeEvent } from '@ownstream/shared';
+import { AppMode, LoadPart, LoadWatch, RealtimeEvent } from '@ownstream/shared';
 import { join } from 'node:path';
 import { ActivityLog } from './activity';
 import { AgentRunner } from './agent/agent-runner';
@@ -111,6 +111,8 @@ export class HostController {
   private device: DeviceInfo;
   private preferences: Preferences;
   private readings: SystemStats | null = null;
+  private readonly load = new LoadWatch();
+  private full: LoadPart[] = [];
   private notice: string | null = null;
   private connectedWaiters: (() => void)[] = [];
   private changeQueued = false;
@@ -329,6 +331,7 @@ export class HostController {
       programs: this.store.allowedPrograms(),
       library: this.library.view,
       readings: this.readings,
+      full: this.full,
       preferences: this.preferences,
       activity: this.activity.list(),
     };
@@ -650,6 +653,7 @@ export class HostController {
 
   private async readStats(): Promise<SystemStats> {
     this.readings = await this.deps.stats.read();
+    this.full = this.load.next({ ...this.readings, mode: this.modes.current });
     this.changed();
     return this.readings;
   }

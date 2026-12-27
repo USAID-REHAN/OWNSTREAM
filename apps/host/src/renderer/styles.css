@@ -191,6 +191,10 @@ small {
   background: #ffffff12;
   box-shadow: inset 0 0 0 1px #ffffff1f;
 }
+#load {
+  margin: 0;
+  font-size: 13px;
+}
 .message-bad {
   background: color-mix(in srgb, var(--bad) 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 36%, transparent);

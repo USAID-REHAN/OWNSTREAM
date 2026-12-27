@@ -211,6 +211,26 @@ describe('Ownstream API with two accounts', () => {
     expect(other.map((r) => r.action)).not.toContain('alert_rule.deleted');
   });
 
+  it('shows each user only their own history, newest first and in pages (FR-10)', async () => {
+    await t.http.get('/api/audit-log').expect(401);
+    const { body: all } = await t.http.get('/api/audit-log?limit=100').set(bearer(a)).expect(200);
+    const ids = all.map((e: { id: string }) => Number(e.id));
+    expect(ids).toEqual([...ids].sort((x, y) => y - x));
+    expect(all.map((e: { action: string }) => e.action)).toContain('device.paired');
+    expect(Object.keys(all[0]).sort()).toEqual(['action', 'createdAt', 'entity', 'id', 'ip']);
+
+    const first = (await t.http.get('/api/audit-log?limit=2').set(bearer(a)).expect(200)).body;
+    const next = (await t.http.get(`/api/audit-log?limit=2&before=${first[1].id}`).set(bearer(a)).expect(200)).body;
+    expect([...first, ...next]).toEqual(all.slice(0, 4));
+
+    const others = (await t.http.get('/api/audit-log?limit=100').set(bearer(b)).expect(200)).body.map((e: { id: string }) => Number(e.id));
+    expect(others.filter((id: number) => ids.includes(id))).toEqual([]);
+    await t.http.get('/api/audit-log?limit=1000').set(bearer(a)).expect(400);
+    await t.http.get('/api/audit-log?before=1%20or%201=1').set(bearer(a)).expect(400);
+    // Nobody can change it.
+    await t.http.delete(`/api/audit-log/${all[0].id}`).set(bearer(a)).expect(404);
+  });
+
   it('accepts Telegram updates only with the webhook secret', async () => {
     const update = { update_id: 1, message: { text: '/help', chat: { id: 42, type: 'private' } } };
     await t.http.post('/api/telegram/webhook').send(update).expect(401);

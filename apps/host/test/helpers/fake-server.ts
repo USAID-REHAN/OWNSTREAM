@@ -222,6 +222,10 @@ export class FakeServer {
       if (this.tasks.get(body.taskId)?.status !== 'waiting_approval') return fail(WRONG_TASK);
       return this.move(body.taskId, 'running') ? ok() : fail(WRONG_TASK);
     });
+    onHost(RealtimeEvent.AgentRefused, (body: { taskId: string; reason: string }) => {
+      if (!['tool', 'path'].includes(body.reason)) return fail('Invalid agent:refused payload');
+      return this.tasks.get(body.taskId)?.status === 'running' ? ok() : fail(WRONG_TASK);
+    });
     onHost(RealtimeEvent.AgentFinished, (body: { taskId: string; status: TaskStatus; summary: string }) => {
       if (body.status !== 'done' && body.status !== 'failed') return fail('Invalid agent:finished payload');
       if (!this.move(body.taskId, body.status)) return fail(WRONG_TASK);

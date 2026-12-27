@@ -1,8 +1,19 @@
 import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
+import type { AgentRefusal } from '@ownstream/shared';
 
 /** A refused or failed tool call. The message goes to the log and to the model. */
 export class ToolError extends Error {}
+
+/** The agent asked for something it may never do. The server hears about it, so it is in the user's history. */
+export class RefusedError extends ToolError {
+  constructor(
+    readonly reason: AgentRefusal,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 
 export interface WorkspacePath {
   /** Inside the workspace folder, with forward slashes, for logs and the model. "." is the folder itself. */
@@ -59,7 +70,7 @@ export class Workspace {
       }
       const real = realOrNull(next);
       if (!real) throw new ToolError(`${parts.join('/')} is a link that leads nowhere`);
-      if (!isInside(real, this.root)) throw new ToolError('This path is a link that leaves the workspace folder, so it was refused');
+      if (!isInside(real, this.root)) throw new RefusedError('path', 'This path is a link that leaves the workspace folder, so it was refused');
       full = real;
     }
     return { name: parts.join('/') || '.', full, exists: true };
@@ -70,11 +81,11 @@ export class Workspace {
 export function checkedParts(path: string): string[] {
   if (path.length > MAX_PATH) throw new ToolError('This path is too long');
   if (/^[\\/]/.test(path) || /^[A-Za-z]:/.test(path) || isAbsolute(path)) {
-    throw new ToolError('Only paths inside the workspace folder are allowed, such as notes/today.md');
+    throw new RefusedError('path', 'Only paths inside the workspace folder are allowed, such as notes/today.md');
   }
   const parts = path.split(/[\\/]+/).filter((p) => p !== '' && p !== '.');
   for (const part of parts) {
-    if (part === '..') throw new ToolError('A path with ".." could leave the workspace folder, so it was refused');
+    if (part === '..') throw new RefusedError('path', 'A path with ".." could leave the workspace folder, so it was refused');
     if (part.includes(':')) throw new ToolError('A path must not contain ":"');
     if (hasForbiddenCharacter(part)) throw new ToolError('This path contains characters Windows does not allow');
     // Windows drops these, so "notes.md." and "notes.md" would be the same file under two names.

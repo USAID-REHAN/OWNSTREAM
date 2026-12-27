@@ -5,7 +5,8 @@ import { Repository } from 'typeorm';
 import { AgentTaskEntity, DeviceEntity } from '../database/entities';
 import { DeviceEvents } from '../devices/device-events.service';
 import { HostRegistry } from '../realtime/host-registry.service';
-import { parseApproval, parseFinished, parseHostDecision } from './agent-tasks.gateway';
+import { AuditService } from '../audit/audit.service';
+import { parseApproval, parseFinished, parseHostDecision, parseRefused } from './agent-tasks.gateway';
 import { AGENT_MAX_STEPS, AgentTaskEvent, AgentTasksService, canMove, MAX_OPEN_TASKS_PER_HOST } from './agent-tasks.service';
 import { workspaceFolderError } from './workspace-folder';
 
@@ -62,6 +63,7 @@ describe('AgentTasksService', () => {
   let events: DeviceEvents;
   let service: AgentTasksService;
   let raised: AgentTaskEvent[];
+  let audit: { log: jest.Mock };
 
   const create = () =>
     service.create('user-1', { hostDeviceId: HOST, title: 'Tidy notes', instruction: 'Sort my notes', workspaceFolder: 'D:\\Notes' });
@@ -75,11 +77,13 @@ describe('AgentTasksService', () => {
     jest.spyOn(registry, 'emitToUser').mockImplementation((u, e, p) => void toUser.push([u, e, p]));
     hostSocket = { id: 's1', emit: jest.fn() };
     events = new DeviceEvents();
+    audit = { log: jest.fn(async () => undefined) };
     service = new AgentTasksService(
       tasks as unknown as Repository<AgentTaskEntity>,
       devices as unknown as Repository<DeviceEntity>,
       registry,
       events,
+      audit as unknown as AuditService,
     );
     service.onModuleInit();
     raised = [];
@@ -90,6 +94,31 @@ describe('AgentTasksService', () => {
 
   const hostOnline = (mode: 'ai' | 'streaming' = 'ai') =>
     registry.register({ deviceId: HOST, userId: 'user-1', socket: hostSocket as unknown as Socket, mode });
+
+  it('writes refused and answered steps to the audit log, only for the PC of the task', async () => {
+    hostOnline();
+    await create();
+    expect(await service.hostRefused(HOST, { taskId: TASK, reason: 'path' })).toBe(true);
+    expect(audit.log).toHaveBeenLastCalledWith('user-1', 'agent.refused_path', 'agent_task', TASK);
+    expect(statusOf()).toBe('running');
+
+    audit.log.mockClear();
+    expect(await service.hostRefused('another-pc', { taskId: TASK, reason: 'tool' })).toBe(false);
+    expect(audit.log).not.toHaveBeenCalled();
+
+    await service.hostRequestsApproval(HOST, { taskId: TASK, tool: 'write_note' });
+    await service.update('user-1', TASK, { action: 'reject' });
+    expect(audit.log).toHaveBeenLastCalledWith('user-1', 'agent.rejected', 'agent_task', TASK);
+    await service.hostRequestsApproval(HOST, { taskId: TASK, tool: 'write_note' });
+    await service.hostDecided(HOST, { taskId: TASK, decision: 'approve' });
+    expect(audit.log).toHaveBeenLastCalledWith('user-1', 'agent.approved', 'agent_task', TASK);
+  });
+
+  it('accepts only a known reason for a refused step', () => {
+    expect(parseRefused({ taskId: TASK, reason: 'path', path: 'secret.txt' })).toEqual({ taskId: TASK, reason: 'path' });
+    expect(parseRefused({ taskId: TASK, reason: 'C:\\secret.txt' })).toBeNull();
+    expect(parseRefused({ taskId: 'x', reason: 'tool' })).toBeNull();
+  });
 
   it('only allows the documented status changes', () => {
     expect(canMove('queued', 'running')).toBe(true);

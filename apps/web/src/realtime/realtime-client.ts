@@ -1,4 +1,4 @@
-import { AppMode, HostHeartbeatPayload, REALTIME_NAMESPACE, RealtimeAck, RealtimeEvent } from '@ownstream/shared';
+import { AppMode, HostHeartbeatPayload, LoadPart, LoadWatch, REALTIME_NAMESPACE, RealtimeAck, RealtimeEvent } from '@ownstream/shared';
 import { io, Socket } from 'socket.io-client';
 import { Store } from '@/lib/store';
 
@@ -10,6 +10,8 @@ export interface LiveHost {
   cpu: number | null;
   gpu: number | null;
   ram: number | null;
+  /** The parts of the PC that have had no room left for a while. */
+  full: LoadPart[];
 }
 
 export interface LiveState {
@@ -34,6 +36,8 @@ const RETRY_AFTER_SERVER_DISCONNECT_MS = 3_000;
 export class RealtimeClient {
   readonly live = new Store<LiveState>({ connection: 'connecting', hosts: {} });
   private readonly listeners = new Map<string, Set<(payload: never) => void>>();
+  /** One for each PC, by device ID. */
+  private readonly loads = new Map<string, LoadWatch>();
   private retry: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
 
@@ -112,7 +116,7 @@ export class RealtimeClient {
   private async hello(): Promise<void> {
     try {
       const { hosts } = await this.signIn();
-      this.patch({ connection: 'connected', hosts: Object.fromEntries(hosts.map((h) => [h.hostId, { mode: h.mode, cpu: null, gpu: null, ram: null }])) });
+      this.patch({ connection: 'connected', hosts: Object.fromEntries(hosts.map((h) => [h.hostId, { mode: h.mode, cpu: null, gpu: null, ram: null, full: [] }])) });
       this.dispatch('opened', undefined);
     } catch {
       if (this.stopped) return;
@@ -146,10 +150,17 @@ export class RealtimeClient {
     const { hosts } = this.live.get();
     if (event === RealtimeEvent.HostOffline) {
       const { [hostId]: _gone, ...others } = hosts;
+      this.loads.delete(hostId);
       this.patch({ hosts: others });
     } else if (event === RealtimeEvent.HostOnline || event === RealtimeEvent.ModeChanged || event === RealtimeEvent.HostHeartbeat) {
-      const current = hosts[hostId] ?? { mode: 'ai' as const, cpu: null, gpu: null, ram: null };
-      this.patch({ hosts: { ...hosts, [hostId]: { ...current, ...rest } } });
+      const current = hosts[hostId] ?? { mode: 'ai' as const, cpu: null, gpu: null, ram: null, full: [] };
+      const host: LiveHost = { ...current, ...rest };
+      if (event === RealtimeEvent.HostHeartbeat) {
+        const watch = this.loads.get(hostId) ?? new LoadWatch();
+        this.loads.set(hostId, watch);
+        host.full = watch.next(host);
+      }
+      this.patch({ hosts: { ...hosts, [hostId]: host } });
     }
   }
 

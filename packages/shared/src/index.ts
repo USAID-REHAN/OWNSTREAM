@@ -5,3 +5,4 @@ export * from './secure';
 export * from './launch-target';
 export * from './streaming';
 export * from './covers';
+export * from './load';

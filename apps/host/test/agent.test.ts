@@ -222,6 +222,9 @@ describe('agent tasks', () => {
     expect(JSON.stringify(host.ollama.chats)).not.toContain('SECRET');
     expect(task(id)).toMatchObject({ status: 'failed', summary: expect.stringMatching(/^Nothing was done/) });
     expect(host.server.sent('agent:approval')).toEqual([]);
+    // The server hears that it happened, but never which path it was.
+    const told = path === 'a.md:hidden' || path === 'CON' ? [] : [{ taskId: id, reason: 'path' }, { taskId: id, reason: 'path' }];
+    expect(host.server.sent('agent:refused')).toEqual(told);
   });
 
   it('refuses a tool the task does not allow', async () => {
@@ -231,6 +234,7 @@ describe('agent tasks', () => {
     await ended(id);
     expect(existsSync(note())).toBe(false);
     expect(log(id).some((l) => l.kind === 'error' && l.text.includes('not allowed in this task'))).toBe(true);
+    expect(host.server.sent('agent:refused')).toEqual([{ taskId: id, reason: 'tool' }]);
   });
 
   it('runs only registered scripts, after an approval that shows what runs', { timeout: 60_000 }, async () => {

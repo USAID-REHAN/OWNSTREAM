@@ -4,7 +4,7 @@ import { Store, useStore } from '@/lib/store';
 import { Button, IconButton } from './controls';
 import { Icon } from './Icon';
 
-type Tone = 'good' | 'warn' | 'bad' | 'acc' | 'neutral';
+export type Tone = 'good' | 'warn' | 'bad' | 'acc' | 'neutral';
 
 const PILL: Record<Tone, string> = {
   good: 'bg-good/15 text-good',

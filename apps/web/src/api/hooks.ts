@@ -1,9 +1,10 @@
-import { QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { notifyManager, QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type {
   AccessRule,
   AgentTask,
   AlertRule,
+  AuditEntry,
   Conversation,
   Device,
   Game,
@@ -12,6 +13,10 @@ import type {
   StreamProfile,
   StreamSession,
 } from './types';
+
+// Pages hear about changed data at once. The standard timer of 0 ms can come after the next key press, so a question
+// could go out without the persona that was chosen just before it.
+notifyManager.setScheduler(queueMicrotask);
 
 /** The first part of every query key. Saving something in a module reloads that module's lists. */
 export type Resource =
@@ -45,6 +50,18 @@ export const useSession = (id: string) =>
     queryKey: ['sessions', id],
     queryFn: () => api<StreamSession>(`/sessions/${id}`),
     refetchInterval: ({ state }) => (state.data?.status === 'requested' ? 2_000 : false),
+  });
+
+const AUDIT_PAGE = 50;
+
+/** What happened in the account, newest first. Always loaded again, because almost every action adds an entry. */
+export const useAuditLog = () =>
+  useInfiniteQuery({
+    queryKey: ['audit-log'],
+    queryFn: ({ pageParam }) => api<AuditEntry[]>(`/audit-log?limit=${AUDIT_PAGE}${pageParam ? `&before=${pageParam}` : ''}`),
+    initialPageParam: '',
+    getNextPageParam: (page) => (page.length === AUDIT_PAGE ? page.at(-1)!.id : undefined),
+    staleTime: 0,
   });
 
 /** One call that changes something, then reloads the lists it affects. */
