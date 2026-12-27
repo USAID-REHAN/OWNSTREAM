@@ -7,7 +7,7 @@ Last full run: 27 December 2026, version 1.0.0.
 | What | Command | Tests | Result |
 |---|---|---|---|
 | Shared package: encryption, message contract, launch targets, stream messages, heavy load | `npm test -w packages/shared` | 34 | pass |
-| Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits | `npm test -w apps/server` | 276 | pass |
+| Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits | `npm test -w apps/server` | 280 | pass |
 | Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation, and the account history | `npm run test:e2e` | 17 | pass |
 | Website: pages, settings, encrypted connection and controller | `npm test -w apps/web` | 82 | pass |
 | Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input | `npm test -w apps/host` | 246 | pass |
@@ -114,10 +114,11 @@ The goal is less than 10 minutes. A script with a new account on the gaming lapt
 of the first answer of the real model (40 tokens per second), with a local server, a stand-in for the login
 service, the host app already running, and Ollama and the model already installed. A test with a classmate is still open (SCRUM-91).
 
-## Not confirmed on the live site
+## Login on the live site
 
-Since 24 December the live server checks the tokens of Supabase itself. No real login has been seen there since its last start
-(`jwt.checkedHere` in `/api/health` is 0), and the local tests use a stand-in for Supabase. Sign in once and look at that number.
+Since 24 December the live server checks the tokens of Supabase itself, and the local tests use a stand-in for Supabase. The
+account history of the live site shows that real logins work since then: on 25 December two signed-in users renamed a PC, paired
+one and asked for a game session through the live server.
 
 ## Bug hunt of 27 December
 
@@ -129,6 +130,7 @@ Since 24 December the live server checks the tokens of Supabase itself. No real 
 
 | Problem | Found by |
 |---|---|
+| On the live site the server took the address of a proxy of Render for the address of the visitor. The account history showed it, the rule for known networks refused everybody, and visitors shared their rate limits | Data and rate limit counters of the live site, then a server unit test |
 | While Redis was stopped, every request waited more than 10 seconds for it | Stopping Redis under two copies |
 | nginx sent every request to server1, because each of its worker processes counted the connections alone | Load balancer test with Docker |
 | `JWT_SECRET=` with nothing after it, as in `.env.example`, would have stopped the server from starting | Server unit test |

@@ -6,6 +6,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { SupabaseJwtVerifier } from '../src/auth/supabase-jwt.service';
+import { TRUSTED_PROXIES } from '../src/common/client-address';
 import { SupabaseService } from '../src/supabase/supabase.service';
 
 export interface TestUser {
@@ -68,7 +69,7 @@ export async function startTestApp(): Promise<TestApp> {
     .compile();
 
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: ['error'] });
-  app.set('trust proxy', 1);
+  app.set('trust proxy', TRUSTED_PROXIES);
   app.setGlobalPrefix('api');
   await app.init();
 

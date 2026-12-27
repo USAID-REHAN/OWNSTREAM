@@ -7,6 +7,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { RedisService } from './cluster/redis.service';
 import { setUpApiDocs } from './common/api-docs';
+import { TRUSTED_PROXIES } from './common/client-address';
 import { ConfiguredIoAdapter } from './common/socket-io.adapter';
 import { EnvironmentVariables } from './config/env.validation';
 
@@ -15,8 +16,8 @@ async function bootstrap(): Promise<void> {
   const config = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
   const redis = app.get(RedisService);
 
-  // Render, or the nginx load balancer, puts the server behind one proxy; this makes req.ip the real client address.
-  app.set('trust proxy', 1);
+  // Makes req.ip the address of the visitor and not of a proxy in front of the server.
+  app.set('trust proxy', TRUSTED_PROXIES);
   app.setGlobalPrefix('api');
   // Says which copy of the server answered, so the work of the load balancer can be seen in the browser.
   app.use((_req: Request, res: Response, next: NextFunction) => {

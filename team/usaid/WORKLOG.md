@@ -113,4 +113,5 @@ One entry per working day: what was done, which Jira cards, and which commits.
 - New system test for Telegram: linking, `/status`, `/stop` and the offline alert, with a stand-in for Telegram (SCRUM-102).
 - Added a CI job that installs, opens and removes the packaged app on a clean Windows (SCRUM-84).
 - Final report, backup video of the demonstration, guides and test results updated (SCRUM-93, 94, 95).
-- Tests: 34 shared, 276 server, 17 integration, 82 website, 246 host app, 19 system and 8 stream tests pass.
+- Audit of the live site: the server now finds the real address of a visitor behind the proxies of Render (history, rate limits, rule for known networks).
+- Tests: 34 shared, 280 server, 17 integration, 82 website, 246 host app, 19 system and 8 stream tests pass.

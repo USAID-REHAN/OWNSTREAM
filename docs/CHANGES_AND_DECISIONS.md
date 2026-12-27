@@ -314,6 +314,11 @@ The proposal, the design document and the plan were compared with the code once 
 **Fixed:** a question could be sent without the persona that was chosen just before. The website library passes news to the page
 with a timer of 0 ms, and a very fast click came first. The news is now passed on at once (`apps/web/src/api/hooks.ts`).
 
+**Fixed:** behind Render the server saw the address of a proxy instead of the visitor. It trusted exactly one proxy, but there are
+more, and Render does not document how many. It now recognises the proxies by their address: private networks and the published
+ranges of Cloudflare (`apps/server/src/common/client-address.ts`). An address that a visitor writes into the header is ignored.
+Entries that were saved before keep the wrong address.
+
 **Known limits**
 
 - A PC without a page file cannot run a big game next to other big programs. Windows closes the game when the memory is full;
