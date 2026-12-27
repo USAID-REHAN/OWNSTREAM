@@ -5,7 +5,8 @@
 // the front, as in a real session. Input from the browser is printed and not carried out.
 // STREAM_SECONDS sets how long the first stream runs. FULL_SCREEN=1 also changes the screen to Full HD and fills it,
 // which makes the screen go black for a moment. SHOTS=<folder> saves pictures of the player, and
-// EVENTS=<file> everything the host app reported.
+// EVENTS=<file> everything the host app reported. RELAY_ONLY=1 lets the browser use only a TURN relay
+// (fake-turn.mjs), as on a network that blocks direct connections.
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -13,13 +14,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { startFakeOllama } from './fake-ollama.mjs';
+import { startFakeTurn } from './fake-turn.mjs';
 import { newDataDir, startHost } from './host.mjs';
 import { startStack, waitFor } from './stack.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright-core');
 const SECONDS = Number(process.env.STREAM_SECONDS ?? 15);
+const RELAY_ONLY = process.env.RELAY_ONLY === '1';
 
-let stack, ollama, host, browser, context, page;
+let stack, turn, ollama, host, browser, context, page;
 const button = (name) => page.getByRole('button', { name, exact: true });
 const rows = async (sql, ...values) => (await stack.db.query(sql, values)).rows;
 const picture = () =>
@@ -67,6 +70,10 @@ async function startSession() {
 }
 
 before(async () => {
+  if (RELAY_ONLY) {
+    turn = await startFakeTurn();
+    Object.assign(process.env, { TURN_URL: turn.url, TURN_USERNAME: turn.username, TURN_CREDENTIAL: turn.credential });
+  }
   stack = await startStack();
   ollama = await startFakeOllama();
   host = await startHost({ serverUrl: stack.apiUrl, ollamaUrl: ollama.url, dataDir: newDataDir(), streaming: true });
@@ -74,6 +81,15 @@ before(async () => {
   context = await browser.newContext({ viewport: { width: 1360, height: 850 } });
   context.setDefaultTimeout(30_000);
   await context.route('**/env.js', (route) => route.fulfill({ contentType: 'text/javascript', body: stack.envJs }));
+  if (RELAY_ONLY) {
+    await context.addInitScript(() => {
+      window.RTCPeerConnection = class extends window.RTCPeerConnection {
+        constructor(settings) {
+          super({ ...settings, iceTransportPolicy: 'relay' });
+        }
+      };
+    });
+  }
   page = await context.newPage();
 
   await page.goto(`${stack.webUrl}/register`);
@@ -112,6 +128,7 @@ after(async () => {
   }
   await ollama?.stop();
   await stack?.stop();
+  turn?.stop();
 });
 
 describe('The built in stream', { concurrency: false }, () => {
@@ -128,6 +145,8 @@ describe('The built in stream', { concurrency: false }, () => {
       await page.waitForTimeout(5_000);
       console.log(`${second + 5} s:`, (await readings()).replace(/\n/g, ' '), JSON.stringify(await picture()));
     }
+    assert.match(await readings(), RELAY_ONLY ? /through a relay server/ : /straight from your PC/);
+    if (turn) console.log(`the relay passed on ${(turn.seen.relayedBytes / 2 ** 20).toFixed(1)} MB and first refused ${turn.seen.refused} requests without a password`);
     const started = { ...(await picture()), at: Date.now() };
     await page.waitForTimeout(5_000);
     const fps = ((await picture()).frames - started.frames) / ((Date.now() - started.at) / 1000);

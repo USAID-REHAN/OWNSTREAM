@@ -78,6 +78,33 @@ jobs:
       - run: npm ci
       - run: npm run test:system
 
+  # The setup of the host app on a Windows PC that never had it.
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    needs: build-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared
+      - run: npm test -w apps/host
+      - run: npm run package -w apps/host
+      - name: Install, open and remove the app
+        shell: bash
+        env:
+          SHOTS: installer-pictures
+        run: node tests/system/installer.mjs apps/host/release/Ownstream-Host-Setup-*.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-pictures
+          path: installer-pictures
+          if-no-files-found: ignore
+
   docker-build:
     runs-on: ubuntu-latest
     timeout-minutes: 20

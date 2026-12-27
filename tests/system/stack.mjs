@@ -67,13 +67,13 @@ export async function waitFor(what, check, timeoutMs = 30_000) {
   throw new Error(`Timed out waiting for ${what}${last ? `: ${last.message}` : ''}`);
 }
 
-export async function startStack(ports) {
+export async function startStack(options) {
   const stops = [];
   const stop = async () => {
     for (const stopOne of stops.splice(0).reverse()) await stopOne();
   };
   try {
-    return { ...(await start(stops, ports)), stop };
+    return { ...(await start(stops, options)), stop };
   } catch (error) {
     // Without this the programs that did start would keep the test run alive forever.
     await stop();
@@ -81,7 +81,8 @@ export async function startStack(ports) {
   }
 }
 
-async function start(stops, { serverPort = 3100, webPort = 4173 } = {}) {
+/** nodeArgs and env change the server for one test, for example to put a stand-in for Telegram under it. */
+async function start(stops, { serverPort = 3100, webPort = 4173, nodeArgs = [], env = {} } = {}) {
   const supabase = await startFakeSupabase();
   stops.push(() => supabase.stop());
   const { db, url: databaseUrl } = await freshDatabase();
@@ -89,7 +90,7 @@ async function start(stops, { serverPort = 3100, webPort = 4173 } = {}) {
   const apiUrl = `http://localhost:${serverPort}`;
   const webUrl = `http://localhost:${webPort}`;
 
-  const server = run('server', process.execPath, ['apps/server/dist/main.js'], {
+  const server = run('server', process.execPath, [...nodeArgs, 'apps/server/dist/main.js'], {
     env: {
       NODE_ENV: 'test',
       PORT: String(serverPort),
@@ -103,6 +104,7 @@ async function start(stops, { serverPort = 3100, webPort = 4173 } = {}) {
       RAWG_API_KEY: '',
       TELEGRAM_BOT_TOKEN: '',
       TELEGRAM_WEBHOOK_SECRET: '',
+      ...env,
     },
   });
   stops.push(server.stop);

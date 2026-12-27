@@ -242,6 +242,13 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
     assert.equal(existsSync(outside), false, 'the agent left its folder');
     const [task] = await rows('SELECT status FROM agent_tasks');
     assert.equal(task.status, 'done');
+
+    // FR-10: the refused step is in the history of the account, without the name of the file.
+    await open('/history');
+    await see('The PC stopped the agent from leaving its folder');
+    await see('A step of the agent was approved');
+    await shoot('18-history');
+    assert.doesNotMatch(JSON.stringify(await rows('SELECT * FROM audit_log')), /escaped|summary\.md/);
   });
 
   it('T07 and T08 shows a game that was added on the PC, and starts it there', async () => {
@@ -256,6 +263,7 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
 
     const from = host.events.length;
     await button('Play').click();
+    await see('Anyone who is signed in to your account can start and control your games');
     await shoot('11-start-game');
     await button('Switch and start').click();
     await page.waitForURL(/\/stream\//);
@@ -313,7 +321,7 @@ describe('Ownstream, from register to delete account', { concurrency: false }, (
 
   it('fits a phone screen without scrolling sideways', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
-    for (const path of ['/', '/devices', '/games', '/stream', '/chat', '/tasks', '/rules', '/settings']) {
+    for (const path of ['/', '/devices', '/games', '/stream', '/chat', '/tasks', '/rules', '/history', '/settings']) {
       await open(path);
       await page.getByRole('heading', { level: 1 }).waitFor();
       await page.waitForTimeout(400);

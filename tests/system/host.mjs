@@ -26,6 +26,7 @@ export async function startHost({ serverUrl, ollamaUrl, dataDir, name = 'Home ga
   return {
     events,
     dataDir,
+    pid: program.child.pid,
     command,
     output: program.output,
     /** The next event that fits, counted from the moment of the call, or from an earlier events.length. */
