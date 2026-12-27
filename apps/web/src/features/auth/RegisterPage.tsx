@@ -5,7 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { Button, TextField } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
 import { AuthLayout, onSubmit } from './AuthLayout';
-import { authErrorText, MIN_PASSWORD_LENGTH } from './auth-errors';
+import { authErrorText, MIN_PASSWORD_LENGTH, USER_EXISTS } from './auth-errors';
+import { ConfirmEmail } from './ConfirmEmail';
 
 export function RegisterPage() {
   const session = useSignedIn();
@@ -27,19 +28,13 @@ export function RegisterPage() {
     });
     setBusy(false);
     if (error) return setError(authErrorText(error));
+    // For an address that already has an account, Supabase answers with a user without identities and sends nothing.
+    if (data.user?.identities?.length === 0) return setError(USER_EXISTS);
     // Supabase answers without a session when the address still has to be confirmed.
     if (!data.session) setSentTo(email);
   };
 
-  if (sentTo) {
-    return (
-      <AuthLayout title="Check your email" about={`We sent a link to ${sentTo}. Open it to finish your account, then sign in.`}>
-        <Link to="/login" className="font-semibold text-text underline underline-offset-4">
-          Go to sign in
-        </Link>
-      </AuthLayout>
-    );
-  }
+  if (sentTo) return <ConfirmEmail email={sentTo} />;
 
   return (
     <AuthLayout
@@ -55,7 +50,7 @@ export function RegisterPage() {
     >
       <form onSubmit={onSubmit((form) => void register(form))} className="space-y-3">
         <TextField label="Your name" name="name" autoComplete="name" required maxLength={60} />
-        <TextField label="Email" name="email" type="email" autoComplete="email" required />
+        <TextField label="Email" name="email" type="email" autoComplete="email" required hint="A Google address: Gmail or students.au.edu.pk. We send a code to it" />
         <TextField label="Password" name="password" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD_LENGTH} hint={`At least ${MIN_PASSWORD_LENGTH} characters`} />
         <TextField label="Password again" name="again" type="password" autoComplete="new-password" required />
         {error && <Notice tone="bad">{error}</Notice>}

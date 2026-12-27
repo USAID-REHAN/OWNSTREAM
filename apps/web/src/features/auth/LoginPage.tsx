@@ -6,21 +6,29 @@ import { Button, TextField } from '@/ui/controls';
 import { Notice } from '@/ui/feedback';
 import { AuthLayout, onSubmit } from './AuthLayout';
 import { authErrorText } from './auth-errors';
+import { ConfirmEmail } from './ConfirmEmail';
 
 export function LoginPage() {
   const session = useSignedIn();
   const { state } = useLocation();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<{ email: string; sendError: string | null } | null>(null);
 
   const from = (state as { from?: string } | null)?.from ?? '/';
   if (session) return <Navigate to={from} replace />;
+  if (confirm) return <ConfirmEmail {...confirm} />;
 
   const signIn = async (form: FormData) => {
     setBusy(true);
     setError(null);
-    const { error } = await supabase.auth.signInWithPassword({ email: String(form.get('email')).trim(), password: String(form.get('password')) });
-    if (error) setError(authErrorText(error));
+    const email = String(form.get('email')).trim();
+    const { error } = await supabase.auth.signInWithPassword({ email, password: String(form.get('password')) });
+    if (error?.code === 'email_not_confirmed') {
+      // The sign up was never finished, so a new code goes out and the person can finish it now.
+      const sent = await supabase.auth.resend({ type: 'signup', email });
+      setConfirm({ email, sendError: sent.error ? authErrorText(sent.error) : null });
+    } else if (error) setError(authErrorText(error));
     setBusy(false);
   };
 

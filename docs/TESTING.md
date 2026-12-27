@@ -9,9 +9,9 @@ Last full run: 27 December 2026, version 1.0.0.
 | Shared package: encryption, message contract, launch targets, stream messages, heavy load | `npm test -w packages/shared` | 34 | pass |
 | Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits | `npm test -w apps/server` | 283 | pass |
 | Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation, and the account history | `npm run test:e2e` | 19 | pass |
-| Website: pages, settings, encrypted connection and controller | `npm test -w apps/web` | 84 | pass |
+| Website: pages, settings, encrypted connection and controller | `npm test -w apps/web` | 87 | pass |
 | Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input | `npm test -w apps/host` | 246 | pass |
-| Whole system in a real browser, with stand-ins for Supabase, the AI model and Telegram | `npm run test:system` | 20 | pass |
+| Whole system in a real browser, with stand-ins for Supabase, the AI model and Telegram | `npm run test:system` | 22 | pass |
 | Built in stream on the gaming laptop: a stand-in game in a real window, with its sound, and WebRTC | `npm run test:stream` | 8 | pass, also with `FULL_SCREEN=1`, and with `RELAY_ONLY=1`, where everything goes through a relay |
 
 With little free memory, Windows can stop a test process. The error is then "heap out of memory" or "terminated by another

@@ -14,8 +14,9 @@ them are examples.
 
 ## 1. Create an account
 
-Open the website and choose **Create an account**. You get an email with a link that confirms your address. After that,
-sign in.
+Open the website and choose **Create an account**. Use a Google address: Gmail, or the
+student address of Air University. You get an email with a code. Enter it on the website, and you are signed in. If you closed
+the page, sign in with your email and password, and a new code is sent.
 
 ![The sign in page](images/sign-in.png)
 

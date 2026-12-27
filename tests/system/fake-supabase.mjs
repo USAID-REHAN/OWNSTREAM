@@ -1,7 +1,7 @@
 // A small stand-in for Supabase, for tests only: email and password logins, and the profiles table.
 // It speaks just enough of the real API for supabase-js in the website and in the server, and keeps
 // everything in memory. It is never used outside the system tests.
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 export const SERVICE_KEY = 'test-service-role-key';
@@ -10,6 +10,9 @@ export const ANON_KEY = 'test-anon-key';
 export async function startFakeSupabase(port = 0) {
   const users = new Map(); // id -> { id, email, password, name }
   const profiles = new Map(); // id -> row
+  /** Like the live project: signUps.confirm asks for the code from an email, signUps.refuse is the hook of supabase_schema.sql. */
+  const signUps = { confirm: false, refuse: () => null };
+  const codes = new Map(); // email -> the code that was "sent" last
   const access = new Map(); // access token -> user id
   const refresh = new Map(); // refresh token -> user id
 
@@ -43,12 +46,14 @@ export async function startFakeSupabase(port = 0) {
     return { access_token: token, token_type: 'bearer', expires_in: 3600, expires_at: expiresAt, refresh_token: refreshToken, user: publicUser(user) };
   }
 
+  const sendCode = (email) => codes.set(String(email).toLowerCase(), String(randomInt(100_000, 1_000_000)));
   const fail = (status, code, message) => ({ status, body: { code: status, error_code: code, msg: message } });
 
   function auth(method, path, query, body, token) {
     const user = users.get(access.get(token));
     if (path === '/token' && query.get('grant_type') === 'password') {
       const found = [...users.values()].find((u) => u.email === String(body.email).toLowerCase() && u.password === body.password);
+      if (found?.unconfirmed) return fail(400, 'email_not_confirmed', 'Email not confirmed');
       return found ? { body: newSession(found) } : fail(400, 'invalid_credentials', 'Invalid login credentials');
     }
     if (path === '/token' && query.get('grant_type') === 'refresh_token') {
@@ -56,8 +61,25 @@ export async function startFakeSupabase(port = 0) {
       return found ? { body: newSession(found) } : fail(400, 'refresh_token_not_found', 'Invalid Refresh Token');
     }
     if (path === '/signup') {
+      const refusal = signUps.refuse(body.email);
+      if (refusal) return { status: 403, body: { code: 403, msg: refusal } };
       if ([...users.values()].some((u) => u.email === String(body.email).toLowerCase())) return fail(422, 'user_already_exists', 'User already registered');
-      return { body: newSession(addUser(body.email, body.password, body.data?.display_name ?? body.email.split('@')[0])) };
+      const user = addUser(body.email, body.password, body.data?.display_name ?? body.email.split('@')[0]);
+      if (!signUps.confirm) return { body: newSession(user) };
+      user.unconfirmed = true;
+      sendCode(user.email);
+      return { body: { ...publicUser(user), identities: [{ provider: 'email' }] } };
+    }
+    if (path === '/resend') {
+      sendCode(body.email);
+      return { body: {} };
+    }
+    if (path === '/verify') {
+      const found = [...users.values()].find((u) => u.email === String(body.email).toLowerCase());
+      if (!found || codes.get(found.email) !== body.token) return fail(403, 'otp_expired', 'Token has expired or is invalid');
+      codes.delete(found.email);
+      found.unconfirmed = false;
+      return { body: newSession(found) };
     }
     if (path === '/user' && method === 'GET') return user ? { body: publicUser(user) } : fail(403, 'bad_jwt', 'invalid JWT');
     if (path === '/user' && method === 'PUT') {
@@ -139,5 +161,5 @@ export async function startFakeSupabase(port = 0) {
   });
   await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
 
-  return { url: `http://localhost:${server.address().port}`, addUser, users, profiles, stop: () => new Promise((resolve) => server.close(resolve)) };
+  return { url: `http://localhost:${server.address().port}`, addUser, users, profiles, signUps, codes, stop: () => new Promise((resolve) => server.close(resolve)) };
 }

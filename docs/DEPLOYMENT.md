@@ -62,6 +62,39 @@ In Supabase open **Authentication**, **URL Configuration**:
 
 The links in the emails for a new account and a forgotten password only work for addresses in this list.
 
+### Only real Google addresses
+
+A new account needs a Google address and the code that is sent to it. Deploy the website first, then do these steps in this
+order. Accounts that exist already are not affected.
+
+1. **Email sending.** The built in sender of Supabase only writes to members of the Supabase team, two emails an hour. Use a
+   Gmail account of the project instead: turn on 2-Step Verification in it and make an app password (Google Account, **App
+   passwords**). In Supabase open **Authentication**, **Emails**, **SMTP Settings**, turn on custom SMTP and fill in:
+
+   | Field | Value |
+   |---|---|
+   | Sender email, Username | the Gmail address |
+   | Sender name | `Ownstream` |
+   | Host | `smtp.gmail.com` |
+   | Port | `465` |
+   | Password | the app password. It belongs only here, never in this repository or in a chat |
+
+2. **The email.** In **Authentication**, **Emails**, **Templates**, **Confirm sign up**, set the subject to
+   `Your Ownstream code` and the text to:
+
+   ```html
+   <h2>Your Ownstream code</h2>
+   <p>Enter this code on the website to finish your account:</p>
+   <p style="font-size:28px;letter-spacing:4px"><strong>{{ .Token }}</strong></p>
+   <p>If you did not create an account, ignore this email.</p>
+   ```
+
+3. **The rule for addresses.** Run the part `only_google_addresses` of `db/supabase_schema.sql` in the SQL editor. Then open
+   **Authentication**, **Hooks**, add **Before User Created**, choose Postgres and the function `only_google_addresses`.
+4. **The code.** In **Authentication**, **Sign In / Providers**, **Email**, turn on **Confirm email**, and set the code to 6 digits
+   and 600 seconds.
+5. Try it: an address that is not from Google is refused, and a Gmail address gets a code.
+
 ## 3b. Make an admin
 
 1. The person signs up on the website, with a password of their own.
@@ -87,7 +120,7 @@ so Windows shows "Windows protected your PC". Choose **More info**, then **Run a
 1. `https://ownstream-server.onrender.com/api/health` answers `{"status":"ok","db":"up",...}`, with `"redis":"up"` after
    step 2b (or `null` without it). The first call can take a minute,
    because free services sleep.
-2. Open the website, create an account, and confirm the email.
+2. Open the website, create an account with a Google address, and enter the code from the email.
 3. Start Ownstream Host on the PC, type its code on the Devices page, and ask a question in AI chat.
 
 ## Two copies behind a load balancer, on this PC

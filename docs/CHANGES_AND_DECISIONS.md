@@ -318,6 +318,13 @@ The proposal, the design document and the plan were compared with the code once 
 | Admin role | `app_metadata.role = "admin"` of the Supabase user, set with `scripts/make-admin.mjs`. Only the service role key can write it. It is not in `profiles` or `user_metadata`, because every user can change those of the own account and could become an admin | `apps/server/scripts/make-admin.mjs` |
 | Admin page | `GET /api/admin/accounts`: every account, when it was made and last used, and how many PCs, games and sessions it has saved. The server asks Supabase for the role on every request, so an admin who loses it is out at once | `apps/server/src/admin/`, `apps/web/src/features/admin/` |
 
+Sign up now takes only Google addresses and asks for a code from an email:
+
+| What | How | Where |
+|---|---|---|
+| Google addresses only | A function that Supabase calls before it makes a user. The website alone could not enforce it, because everybody can call Supabase directly with the public key. Allowed are Gmail and `students.au.edu.pk`, whose mail is kept by Google. `au.edu.pk` is kept by Microsoft and is refused | `only_google_addresses` in `db/supabase_schema.sql` |
+| Code by email | The code proves that the address exists and belongs to the person. Before, new accounts were accepted without any email. A code and not a link, because mail programs open links to check them, which uses them up | `apps/web/src/features/auth/ConfirmEmail.tsx` |
+
 The admin can only look. Chats, tasks, names of games and PCs, and IP addresses are not shown, because the promise of Ownstream is
 that they are private.
 

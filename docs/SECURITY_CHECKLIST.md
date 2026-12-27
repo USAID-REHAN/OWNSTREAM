@@ -29,3 +29,4 @@ The 24 checks of the Implementation Plan (section 14), how each one is met, and 
 | 23 | Fresh keys for each channel, a new IV for each message | `packages/shared/src/e2e.ts` | `e2e.test.ts`, `realtime.test.ts` (T22) |
 | 24 | The website image holds no secrets | `env.js` has only the three public values | T24, search in the image |
 | 25 | Only an admin sees the list of accounts, and nobody can make themselves an admin | The role is in `app_metadata`, which only the service role key can write, and is read from Supabase on every request | `admin.guard.spec.ts`, `admin.e2e-spec.ts`, system test |
+| 26 | A new account needs a real Google address | Supabase refuses other domains before it makes the user, and the account works only after the code from the email. Needs the settings of `DEPLOYMENT.md`, part 3 | `sign-up.test.mjs` with the real SQL function |
