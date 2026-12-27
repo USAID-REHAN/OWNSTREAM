@@ -53,6 +53,30 @@ The server works without these two, as one copy. With them the live server uses 
 
 `render.yaml` describes the same: a blueprint creates the Key Value and fills in `REDIS_URL` by itself.
 
+## 2c. The relay for game streams
+
+The browser and the PC try to connect directly. Mobile internet, campus Wi-Fi and many offices do not allow that, and the
+player then says "Your PC and this browser could not reach each other". A relay (TURN) carries the video in that case. It
+stays encrypted between the browser and the PC, so the relay cannot see it. Nothing has to be installed on the PCs.
+
+1. Sign in at https://dash.cloudflare.com (a free account is enough to start; Cloudflare may ask for a payment card).
+2. Open **Realtime**, then **TURN Server**, and create a key with the name `ownstream`.
+3. Cloudflare shows the **key ID** and the **secret** (API token). The secret is shown only once.
+4. In Render open `ownstream-server`, **Environment**, add both, and save. Never put them in the repository or a chat.
+
+   | Key | Value |
+   |---|---|
+   | `TURN_KEY_ID` | the key ID |
+   | `TURN_KEY_API_TOKEN` | the secret |
+
+5. After the restart, `https://ownstream-server.onrender.com/api/health` says `"relay":"ready"`. `off` means that no key is set.
+   `down` means that one of the two is missing or wrong, or that Cloudflare did not answer; the server tries again by itself.
+
+The first 1,000 GB in a month are free, then 0.05 USD per GB (checked on 28 December 2026). A stream at 12 Mbps uses about 5.4 GB
+an hour, and only when it goes through the relay. The player shows when it does.
+
+Another TURN server works too: set `TURN_URL`, `TURN_USERNAME` and `TURN_CREDENTIAL`.
+
 ## 3. Allow the website in Supabase
 
 In Supabase open **Authentication**, **URL Configuration**:

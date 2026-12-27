@@ -1,15 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { RealtimeEvent, SESSION_GRACE_MS, SessionRequestPayload, SessionStatus } from '@ownstream/shared';
 import type { Socket } from 'socket.io';
 import { Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
-import { EnvironmentVariables } from '../config/env.validation';
 import { DeviceEntity, GameEntity, StreamProfileEntity, StreamSessionEntity } from '../database/entities';
 import { DeviceEvents } from '../devices/device-events.service';
 import { HostRegistry } from '../realtime/host-registry.service';
 import { RulesDecision, RulesEngineService } from '../rules/rules-engine.service';
-import { iceServersFrom } from './ice-servers';
+import { IceServersService } from './ice-servers';
 import { parseEnd, parseReject, parseSessionId } from './sessions.gateway';
 import { REPORT_MS, REQUEST_TIMEOUT_MS, SessionEvent, SessionsService, toSessionView } from './sessions.service';
 
@@ -116,7 +114,7 @@ describe('SessionsService', () => {
     deviceEvents = new DeviceEvents();
     decision = { allowed: true, reason: null, needsApproval: false, idleTimeoutMinutes: null };
     audit = { log: jest.fn(async () => undefined) };
-    const config = { get: (key: string) => ({ STUN_URLS: 'stun:stun.l.google.com:19302' })[key] };
+    const ice = { get: async () => [{ urls: ['stun:stun.l.google.com:19302'] }] };
     service = new SessionsService(
       sessions as unknown as Repository<StreamSessionEntity>,
       table(devices) as unknown as Repository<DeviceEntity>,
@@ -126,7 +124,7 @@ describe('SessionsService', () => {
       deviceEvents,
       { check: jest.fn(async () => decision) } as unknown as RulesEngineService,
       audit as unknown as AuditService,
-      config as unknown as ConfigService<EnvironmentVariables, true>,
+      ice as unknown as IceServersService,
     );
     service.onModuleInit();
     raised = [];
@@ -364,13 +362,5 @@ describe('session event payloads', () => {
     expect(parseEnd({ sessionId: SESSION, avgLatencyMs: '5' })).toBeNull();
     expect(parseEnd({ sessionId: SESSION, reason: 'The game was closed' })).toEqual({ sessionId: SESSION, reason: 'The game was closed' });
     expect(parseEnd({ sessionId: SESSION, reason: 'x'.repeat(201) })).toBeNull();
-  });
-
-  it('builds the ICE server list from the settings', () => {
-    expect(iceServersFrom({})).toEqual([]);
-    expect(iceServersFrom({ STUN_URLS: 'stun:a, stun:b', TURN_URL: 'turn:t', TURN_USERNAME: 'u', TURN_CREDENTIAL: 'c' })).toEqual([
-      { urls: ['stun:a', 'stun:b'] },
-      { urls: 'turn:t', username: 'u', credential: 'c' },
-    ]);
   });
 });

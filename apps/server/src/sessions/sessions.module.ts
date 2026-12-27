@@ -4,6 +4,7 @@ import { DeviceEntity, GameEntity, StreamProfileEntity, StreamSessionEntity } fr
 import { DevicesModule } from '../devices/devices.module';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { RulesModule } from '../rules/rules.module';
+import { IceServersService } from './ice-servers';
 import { RtcGateway } from './rtc.gateway';
 import { RtcSignallingService } from './rtc-signalling.service';
 import { SessionsController } from './sessions.controller';
@@ -19,7 +20,7 @@ import { SessionsService } from './sessions.service';
     RulesModule,
   ],
   controllers: [SessionsController],
-  providers: [SessionsService, SessionsGateway, RtcSignallingService, RtcGateway],
-  exports: [SessionsService],
+  providers: [IceServersService, SessionsService, SessionsGateway, RtcSignallingService, RtcGateway],
+  exports: [SessionsService, IceServersService],
 })
 export class SessionsModule {}

@@ -377,5 +377,8 @@ of 28 December, together with 253 tries of SQL injection, of which none worked.
 
 - A PC without a page file cannot run a big game next to other big programs. Windows closes the game when the memory is full;
   the app warns about it and shows the reason.
-- A TURN relay was not tried on the live server. The relay path itself is tested with a stand-in (`tests/system/fake-turn.mjs`).
-  Without a relay, a network that blocks direct connections blocks the game stream too. Chat and agent tasks are not affected.
+- Game streams on the live website need a relay when the networks block direct connections. Two sessions of 27 and 28 December never
+  connected: the browser was on another network than the PC, and no relay was used. The server can now use the relay of Cloudflare
+  (`ice-servers.ts`, `DEPLOYMENT.md`, part 2c). It starts to work when the key is set on Render, which `/api/health` shows as
+  `relay: ready`. Until a stream went through it on the live website, only the stand-in relay is tested. Chat and agent tasks never
+  needed one.

@@ -11,7 +11,7 @@ const out = join(dirname(fileURLToPath(import.meta.url)), '../../../docs/API_END
 
 /** What each route does, in one line. A route that is missing here is still listed, with "(no description)". */
 const WHAT = {
-  'GET /api/health': 'Is this copy alive: database, Redis, its name, JWT and revocation counters.',
+  'GET /api/health': 'Is this copy alive: database, Redis, the relay for game streams, its name, JWT and revocation counters.',
   'GET /api/health/ready': '503 until the database (and Redis, when used) answer. Docker waits for it before the load balancer sends a copy any traffic.',
   'GET /api/me': 'The profile of the logged-in user.',
   'PATCH /api/me': 'Change the display name or the picture of the profile.',

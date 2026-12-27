@@ -49,8 +49,8 @@ export class RtcSignallingService implements OnModuleInit, OnModuleDestroy {
     this.subscription?.unsubscribe();
   }
 
-  get iceServers(): IceServers {
-    return this.sessions.iceServers;
+  iceServers(): Promise<IceServers> {
+    return this.sessions.iceServers();
   }
 
   /** Ownership and the active status are read from the database for every offer. */

@@ -43,6 +43,12 @@ services:
           property: connectionString
       - key: STUN_URLS
         value: stun:stun.l.google.com:19302
+      # The relay for game streams between networks that block direct connections (docs/DEPLOYMENT.md, part 2c).
+      - key: TURN_KEY_ID
+        sync: false
+      - key: TURN_KEY_API_TOKEN
+        sync: false
+      # Another TURN server instead of Cloudflare, or as the spare. Several addresses with commas between them.
       - key: TURN_URL
         sync: false
       - key: TURN_USERNAME

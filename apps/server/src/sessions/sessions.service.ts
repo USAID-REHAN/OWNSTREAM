@@ -10,7 +10,6 @@ import {
   OnModuleInit,
   Optional,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   IceServers,
@@ -27,7 +26,6 @@ import {
 import { Observable, Subject, Subscription } from 'rxjs';
 import { In, LessThan, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
-import { EnvironmentVariables } from '../config/env.validation';
 import { DeviceEntity, GameEntity, StreamProfileEntity, StreamSessionEntity } from '../database/entities';
 import { DeviceEvents } from '../devices/device-events.service';
 import { launchTargetError } from '../games/launch-target';
@@ -35,7 +33,7 @@ import { ClusterBus } from '../cluster/cluster-bus.service';
 import { HostRegistry } from '../realtime/host-registry.service';
 import { RulesEngineService } from '../rules/rules-engine.service';
 import { CreateSessionDto, ListSessionsQuery, UpdateSessionDto } from './dto/session.dto';
-import { iceServersFrom } from './ice-servers';
+import { IceServersService } from './ice-servers';
 
 /** A host that has not answered a session request in this time (for example, nobody pressed Allow) fails it. */
 export const REQUEST_TIMEOUT_MS = 2 * 60_000;
@@ -119,8 +117,6 @@ type Ender = 'user' | 'host' | 'server';
 export class SessionsService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('Sessions');
   private readonly events = new Subject<SessionEvent>();
-  /** Addresses that help the browser and the PC to find each other (bonus streaming). */
-  readonly iceServers: IceServers;
   private subscription?: Subscription;
   private timer: NodeJS.Timeout | null = null;
   /** By PC: the moment its running session is checked again. */
@@ -137,16 +133,9 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
     private readonly deviceEvents: DeviceEvents,
     private readonly rules: RulesEngineService,
     private readonly audit: AuditService,
-    config: ConfigService<EnvironmentVariables, true>,
+    private readonly ice: IceServersService,
     @Optional() private readonly bus?: ClusterBus,
-  ) {
-    this.iceServers = iceServersFrom({
-      STUN_URLS: config.get('STUN_URLS', { infer: true }),
-      TURN_URL: config.get('TURN_URL', { infer: true }),
-      TURN_USERNAME: config.get('TURN_USERNAME', { infer: true }),
-      TURN_CREDENTIAL: config.get('TURN_CREDENTIAL', { infer: true }),
-    });
-  }
+  ) {}
 
   onModuleInit(): void {
     this.subscription = this.deviceEvents.hostOffline$.subscribe(({ deviceId }) => {
@@ -269,7 +258,7 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
     if (!session || session.status !== 'requested') return false;
     if (!(await this.move(session, 'active', { startedAt: new Date() }))) return false;
 
-    const ready: SessionReadyPayload = { sessionId: session.id, iceServers: this.iceServers };
+    const ready: SessionReadyPayload = { sessionId: session.id, iceServers: await this.iceServers() };
     this.hosts.emitToUser(session.userId, RealtimeEvent.SessionReady, ready);
     await this.audit.log(session.userId, 'session.started', 'stream_session', session.id, null);
     this.raise('started', session);
@@ -310,9 +299,14 @@ export class SessionsService implements OnModuleInit, OnApplicationBootstrap, On
     return session ? { id: session.id, hostDeviceId: session.hostDeviceId } : null;
   }
 
+  /** Addresses that help the browser and the PC to find each other. */
+  iceServers(): Promise<IceServers> {
+    return this.ice.get();
+  }
+
   async iceServersFor(userId: string, sessionId: string): Promise<{ iceServers: IceServers }> {
     if (!(await this.findActive(userId, sessionId))) throw new NotFoundException('Unknown session, or it is not active');
-    return { iceServers: this.iceServers };
+    return { iceServers: await this.iceServers() };
   }
 
   /** Open sessions of a user, for the Telegram /status command. */

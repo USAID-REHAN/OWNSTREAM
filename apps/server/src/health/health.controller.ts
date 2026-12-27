@@ -5,12 +5,15 @@ import { Public } from '../auth/public.decorator';
 import { SupabaseJwtVerifier } from '../auth/supabase-jwt.service';
 import { RedisService } from '../cluster/redis.service';
 import { RevocationList } from '../cluster/revocation-list.service';
+import { IceServersService } from '../sessions/ice-servers';
 
 export interface HealthResponse {
   status: 'ok';
   db: 'up' | 'down';
   /** 'off' when the server runs as a single copy without Redis. */
   redis: 'up' | 'down' | 'off';
+  /** Whether a game stream can take a relay when the two networks do not allow a direct connection. */
+  relay: 'ready' | 'down' | 'off';
   /** Which copy of the server answered. Behind the load balancer it changes from request to request. */
   node: string;
   uptimeSeconds: number;
@@ -28,17 +31,21 @@ export class HealthController {
     private readonly redis: RedisService,
     private readonly revocations: RevocationList,
     private readonly jwt: SupabaseJwtVerifier,
+    private readonly ice: IceServersService,
   ) {}
 
   /** Always 200 while the process runs, so Render does not restart it because Neon is slow for a moment. */
   @Get()
   async check(): Promise<HealthResponse> {
     const [db, redis] = await Promise.all([this.dbUp(), this.redis.ping()]);
+    // Renews the relay password when it is time, also when nobody plays. The answer does not wait for it.
+    void this.ice.get();
     const { checks, answeredByFilter, falsePositives } = this.revocations.stats;
     return {
       status: 'ok',
       db: db ? 'up' : 'down',
       redis: redis === null ? 'off' : redis ? 'up' : 'down',
+      relay: this.ice.status,
       node: this.redis.nodeId,
       uptimeSeconds: Math.round(process.uptime()),
       jwt: { checkedHere: this.jwt.stats.local, askedSupabase: this.jwt.stats.fallback },

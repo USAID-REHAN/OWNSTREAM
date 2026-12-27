@@ -31,7 +31,7 @@ describe('RtcGateway', () => {
     toSocket = jest.spyOn(registry, 'emitToSocket').mockReturnValue(true);
     events = new Subject();
     const sessions = {
-      iceServers: [{ urls: 'stun:stun.example.com' }],
+      iceServers: async () => [{ urls: 'stun:stun.example.com' }],
       events$: events,
       findActive: jest.fn(async (userId: string, id: string) => (userId === 'user-1' && id === SESSION ? { id, hostDeviceId: HOST } : null)),
     };

@@ -32,7 +32,7 @@ describe('Ownstream API with two accounts', () => {
   });
 
   it('answers health without login and refuses everything else without a valid token', async () => {
-    await t.http.get('/api/health').expect(200);
+    expect((await t.http.get('/api/health').expect(200)).body).toMatchObject({ db: 'up', relay: 'off' });
     await t.http.get('/api/games').expect(401);
     await t.http.get('/api/games').set('Authorization', 'Bearer made-up').expect(401);
     await t.http.get('/api/games').set(bearer(a)).expect(200, []);

@@ -59,7 +59,7 @@ export class RtcGateway {
       await this.audit.log(viewer.userId, `realtime.denied:${RealtimeEvent.RtcOffer}`, 'stream_session', payload.sessionId, null);
       return ackFail('Unknown session, or it is not active');
     }
-    const offer: RtcOfferToHostPayload = { ...payload, iceServers: this.signalling.iceServers };
+    const offer: RtcOfferToHostPayload = { ...payload, iceServers: await this.signalling.iceServers() };
     return this.hosts.emitToHost(pair.hostDeviceId, RealtimeEvent.RtcOffer, offer) ? ackOk() : ackFail('Your PC is offline');
   }
 

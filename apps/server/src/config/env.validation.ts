@@ -85,6 +85,17 @@ export class EnvironmentVariables {
   @IsString()
   TURN_CREDENTIAL?: string;
 
+  /** A TURN key of Cloudflare Realtime. With both, the server makes relay passwords that run out, and TURN_URL is the spare. */
+  @Transform(emptyIsMissing)
+  @IsOptional()
+  @IsString()
+  TURN_KEY_ID?: string;
+
+  @Transform(emptyIsMissing)
+  @IsOptional()
+  @IsString()
+  TURN_KEY_API_TOKEN?: string;
+
   /**
    * redis://... or rediss://... Several copies of the server behind a load balancer share their state through
    * it. Without it the server runs as a single copy and keeps that state in memory.
