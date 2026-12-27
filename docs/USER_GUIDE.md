@@ -121,6 +121,11 @@ In the player:
 | A wider picture | The button next to it, or T |
 | Sound | The button at the bottom left, or M |
 | Change the quality, or see the frame rate | The button with the two sliders |
+| Use a controller | Connect it to the computer with the browser, click the picture and press a button on it. See below |
+
+**With a controller** the left stick walks (W, A, S, D), the right stick moves the mouse, and the triggers are the mouse
+buttons (RT left, LT right). A is Space, B is Ctrl, X is R, Y is E, LB is Q, RB is F, View is Tab, Menu is Esc, and the
+D-pad is the arrow keys. The game sees a keyboard and a mouse, not a controller.
 
 **The session ends** when you choose **End session**, when the game is closed, and one minute after you closed the page.
 A short break of the internet does not end it. The **Sessions** page shows why each session ended.
@@ -138,6 +143,8 @@ Every session is listed on the **Sessions** page, where you can also make qualit
 
 ## 8. Switch between AI and Play
 
+When the PC is busy for a while, the first page and the host app say so and name the reason, for example the processor.
+
 A graphics card cannot do both well at the same time, so the PC is always in one of two modes. Change it on the
 first page or in the host app. The whole app changes its colour with it. If a session is open, you are asked first.
 
@@ -154,6 +161,9 @@ On **Rules** you can:
 - end a session when nobody uses it.
 
 ![Alerts and access rules](images/rules.png)
+
+**Account history**, at the top of this page, lists what happened in your account: pairing, sessions, changed rules, and what
+was approved or refused. Nobody can change this list. Look there if you think that somebody else used your account.
 
 ## 10. On a phone
 

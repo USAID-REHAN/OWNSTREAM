@@ -102,3 +102,15 @@ One entry per working day: what was done, which Jira cards, and which commits.
 - The five backend terms the course asks for: own JWT code (Supabase ES256 and a 15-minute host JWT with HS256), a Bloom filter in front of the revocation list, Redis for the shared state of several server copies and the rate limits, nginx load balancing with two copies in Docker, and the endpoints in Swagger UI and `docs/API_ENDPOINTS.md`.
 - Tried with Docker: requests alternate between the copies, one copy can stop, the rate limit counts for both, a removed PC is refused on the other copy at once, and the server keeps working while Redis is down (that test found a 10-second wait, now fixed).
 - Tests: 30 shared, 274 server, 16 integration, 69 website, 245 host app and 15 system tests pass. Guides, demo script and test results updated (SCRUM-93, SCRUM-94).
+
+## Sun 27 Dec 2026
+
+- Compared the proposal, the design document and the plan with the code. Fortnite and Pro mode are cut from the scope.
+- Added what was still missing: the page Account history with `GET /api/audit-log`, refused steps of the agent in the audit log, a warning when the PC is under heavy load, the warning before a session, and a controller in the player.
+- Fixed the rare case where a question was sent without the persona chosen just before.
+- Mafia: Definitive Edition ran for 5 minutes through the whole system at 1920 x 1080 with sound, 31.9 pictures a second on average (SCRUM-103). Measured in its 3D menu; the PC has too little free memory to load a mission.
+- Tried again: load balancer and Redis with Docker, the stream through a relay, and waking after sleep (simulated).
+- New system test for Telegram: linking, `/status`, `/stop` and the offline alert, with a stand-in for Telegram (SCRUM-102).
+- Added a CI job that installs, opens and removes the packaged app on a clean Windows (SCRUM-84).
+- Final report, backup video of the demonstration, guides and test results updated (SCRUM-93, 94, 95).
+- Tests: 34 shared, 276 server, 17 integration, 82 website, 246 host app, 19 system and 8 stream tests pass.

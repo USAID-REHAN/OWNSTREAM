@@ -1,7 +1,7 @@
 # Ownstream API endpoints
 
 Made by `node apps/server/scripts/api-endpoints.mjs` from the OpenAPI document of the running server
-(54 REST endpoints). The same list can be tried out at **/api/docs** (Swagger UI) on any copy of the
+(55 REST endpoints). The same list can be tried out at **/api/docs** (Swagger UI) on any copy of the
 server; the raw document is at **/api/docs-json**.
 
 ## Logins
@@ -19,6 +19,12 @@ load balancer can be watched at work.
 
 All paths start with `/api`. Bodies are JSON. Unknown fields are refused (400), records of another account
 answer 404, and too many requests answer 429 with `Retry-After`.
+
+### audit-log
+
+| Method | Path | Login | What it does |
+|---|---|---|---|
+| `GET` | `/api/audit-log` | Supabase JWT | What happened in the account, newest first: pairing, sessions, rule changes, refused agent steps. Pages with ?before=<id>&limit=<1 to 100>. |
 
 ### health
 
@@ -161,6 +167,7 @@ connected PCs, chat channels and stream pairs).
 | `agent:run` | server → PC | start an agent task. |
 | `agent:step`, `agent:log_fetch` | PC ↔ browser | encrypted steps of an agent task. |
 | `agent:approval` / `agent:decision` / `agent:finished` | PC ↔ server ↔ browser | a step that needs approval, the answer, the end of the task. |
+| `agent:refused` | PC → server | the PC refused a step (a tool the task may not use, or a path outside its folder). Only the reason, for the history. |
 | `session:request` | server → PC | start this game and stream it. |
 | `session:approve` / `session:reject` | PC → server | the PC started the game, or refused (with the reason). |
 | `session:ready` | server → browser | the stream can be opened. |

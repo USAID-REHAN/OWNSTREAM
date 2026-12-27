@@ -290,3 +290,33 @@ Decisions:
 - Tried with Docker: requests alternate between server1 and server2 (20 and 20 of 40 at once); with server2 stopped all
   go to server1 without an error; 5 pairing codes a minute are allowed in total, not per copy; a PC removed on server1
   has its JWT refused on server2 at once.
+
+## The last gaps, and version 1.0.0 (27 December 2026)
+
+The proposal, the design document and the plan were compared with the code once more.
+
+**Cut from the scope**
+
+- **Fortnite** (a stretch goal of the proposal): not tried. It is the first item on the cut list of the plan.
+- **Pro mode** with Sunshine and Moonlight (bonus): it was built and then removed on 20 December, because Moonlight always shows
+  the whole desktop, and Ownstream shares only games.
+
+**Added**
+
+| What | How | Where |
+|---|---|---|
+| Account history (FR-10) | `GET /api/audit-log` gives the own entries, newest first, in pages (`before`, `limit` up to 100). The page **Account history** turns each action into a sentence | `apps/server/src/audit/`, `apps/web/src/features/history/` |
+| Refused steps of the agent in the audit log (FR-10) | The PC sends `agent:refused` with only the kind of refusal: a tool that is not allowed, or a path outside of the folder. The text of the step stays encrypted between the browser and the PC, so the server never learns the file name | `agent-runner.ts`, `agent-tasks.gateway.ts` |
+| Warning when the PC is under heavy load (proposal 2.7) | Three heartbeats in a row over 90 % processor, 90 % memory, or 95 % graphics card. The graphics card counts only in AI mode, because a game should use all of it | `packages/shared/src/load.ts` |
+| Warning before a session that whoever is signed in can control the games | Was lost on 20 December together with desktop sharing, and is back | `StartSessionDialog.tsx` |
+| Controller in the player (bonus) | The browser turns the controller into the keys and mouse movements that the PC already accepts. A real virtual controller on the PC would need a driver there | `apps/web/src/features/player/gamepad.ts` |
+
+**Fixed:** a question could be sent without the persona that was chosen just before. The website library passes news to the page
+with a timer of 0 ms, and a very fast click came first. The news is now passed on at once (`apps/web/src/api/hooks.ts`).
+
+**Known limits**
+
+- A PC without a page file cannot run a big game next to other big programs. Windows closes the game when the memory is full;
+  the app warns about it and shows the reason.
+- A TURN relay was not tried on the live server. The relay path itself is tested with a stand-in (`tests/system/fake-turn.mjs`).
+  Without a relay, a network that blocks direct connections blocks the game stream too. Chat and agent tasks are not affected.

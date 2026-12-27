@@ -117,4 +117,7 @@ Full Stack Web Development Lab, BSCS 5A, Fall 2026.
 - **[M. Usaidullah Rehan](https://github.com/USAID-REHAN)** (241815) · [Work log](team/usaid/WORKLOG.md)
 - **[M. Bilal](https://github.com/codeBilal-exe)** (241914) · [Work log](team/bilal/WORKLOG.md)
 
+For grading, there are two test accounts on the live website. Their passwords are not in this repository; the team gives them
+to the instructor directly.
+
 Work is tracked on the OWNSTREAM Jira board under the `SCRUM` project key.

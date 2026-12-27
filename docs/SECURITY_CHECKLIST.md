@@ -19,11 +19,11 @@ The 24 checks of the Implementation Plan (section 14), how each one is met, and 
 | 13 | Agent tools cannot leave the folder | The real path of every file is checked, also through links | `agent-files.test.ts`, T13 |
 | 14 | Pause sharing works | Pausing ends the session, closes the chats and disconnects the PC | `mode.test.ts` |
 | 15 | The Telegram webhook checks the secret header | Constant time comparison; a wrong one gets 401 | `telegram.service.spec.ts`, `security.e2e-spec.ts`, live check in November |
-| 16 | The audit log records the important actions | Pairing, unpairing, sessions, rule changes, refused access, Telegram linking and account deletion | `audit` tests, `security.e2e-spec.ts` |
+| 16 | The audit log records the important actions, and the user can read it | Pairing, unpairing, sessions, rule changes, refused access, Telegram linking, account deletion, and what was approved, turned down or refused in an agent task. The page **Account history** shows only the entries of the own account | `audit` tests, `security.e2e-spec.ts` (another user sees none of them), system test |
 | 17 | Passwords are handled only by Supabase | The server never receives a password | Code review |
 | 18 | Errors do not reveal internals | One exception filter; unknown errors answer "Internal server error" | `all-exceptions.filter.spec.ts` |
 | 19 | Dependencies are checked with npm audit | See `TESTING.md` for the result | `npm audit` |
-| 20 | Users are warned that a session gives control of the PC | The text is in the dialog that starts a session | Website |
+| 20 | Users are warned that whoever is signed in can start and control their games | The text is in the dialog that starts a session | Website, system test |
 | 21 | No secrets are built into a Docker image | `.dockerignore` keeps `.env` files out; values are given when a container starts | Search in both images |
 | 22 | The relay never logs, stores or decrypts payloads | It forwards `iv` and `ct` only and has no key | T21, all tables searched for the chat text in T11 |
 | 23 | Fresh keys for each channel, a new IV for each message | `packages/shared/src/e2e.ts` | `e2e.test.ts`, `realtime.test.ts` (T22) |

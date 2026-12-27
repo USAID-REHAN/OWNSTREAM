@@ -25,7 +25,7 @@ About ten minutes. Both members present; the other one answers questions while o
 | 3:00 | Usaid | AI chat with a persona | The model runs on the PC. Compare the safety code in the browser with the one in the host window |
 | 4:30 | Usaid | Render log next to the chat | Only event names and encrypted text pass through the server |
 | 5:30 | Usaid | Agent task on `D:\Notes` | It reads files freely, but has to ask before it writes. Approve it, then open the new file on the PC |
-| 7:00 | Bilal | Alerts and rules: set allowed hours in the past, then press Play | The server refuses, with the reason. Turn the rule off |
+| 7:00 | Bilal | Alerts and rules: set allowed hours in the past, then press Play. Then open **Account history** on the same page | The server refuses, with the reason, and the history keeps it. Nobody can change this list. Turn the rule off |
 | 8:00 | Bilal | Add a game in the host app, see it appear on the website, then play it | Games are added only on the PC. Mode change, launch on the PC, video and input over WebRTC, end the session |
 | 9:30 | Bilal | Close Ownstream Host | The website shows offline and the phone gets a Telegram alert |
 | 10:00 | Usaid | Backend part, below | The five terms the course asks for: endpoints, JWT, Redis, Bloom filter, load balancing |
@@ -36,11 +36,21 @@ Commands for PowerShell; use port 3080 instead of 3000 if that is what `LB_PORT`
 
 | Show | Say |
 |---|---|
-| http://localhost:3000/api/docs | **Endpoints.** Swagger UI made by the server itself from its controllers: 54 REST endpoints, grouped, each with the login it needs. `docs/API_ENDPOINTS.md` is made from the same document, and also lists the Socket.IO events |
+| http://localhost:3000/api/docs | **Endpoints.** Swagger UI made by the server itself from its controllers: 55 REST endpoints, grouped, each with the login it needs. `docs/API_ENDPOINTS.md` is made from the same document, and also lists the Socket.IO events |
 | `1..6 \| % { (Invoke-WebRequest http://localhost:3000/api/health -UseBasicParsing).Headers['X-Served-By'] }` | **Load balancing.** nginx sends each request to the copy with the fewest open connections (`least_conn`), so the answers alternate between server1 and server2. Stop one copy with `docker compose stop server2` and run it again: everything goes to server1, nothing fails |
 | `docker compose exec redis redis-cli KEYS 'ownstream:*'` | **Redis.** Both copies write here: which copy is alive, which PC is connected to which copy, revoked tokens, the rate-limit counts. The Socket.IO Redis adapter passes events between the copies, so a browser on server1 reaches a PC on server2 |
 | In Postman (Ownstream API, F2 Host): **POST /host/token**, then **GET /host/device (JWT)** | **JWT.** The host app swaps its long pairing token for a JWT of 15 minutes, HS256. Paste it into jwt.io: header, payload with `sub`, `aud`, `exp`, and the signature. The website's tokens are Supabase JWTs with ES256, checked with the public keys of Supabase |
 | **DELETE /host/device**, then **GET /host/device (JWT)** again, then http://localhost:3000/api/health | **Bloom filter.** A JWT cannot be taken back by itself, so removed PCs go on a revocation list. Every request asks a Bloom filter first: "surely not revoked" is answered in memory without a lookup. `revocations.answeredByBloomFilter` in the health answer counts how often that happened |
+
+## If something fails
+
+- Play the backup video, `Ownstream_Demo_Video.mp4` (4 minutes, with subtitles). It is not in the repository because of its
+  size, so keep a copy on both laptops and on a USB stick. It shows our website, server and host app on one PC, with the
+  real AI model and a real game. Only the login service is a local stand-in, and the video says so. It has: account, pairing, chat, an agent
+  task, an access rule, the history, Mafia: Definitive Edition, Swagger and the measured results of the load balancer.
+- `node tests/system/load-balancer.mjs` checks the load balancer, Redis, the rate limit and the JWT by itself (the containers
+  have to run, see above).
+- On a network that blocks direct connections, put both computers on one phone hotspot.
 
 ## Questions to expect
 

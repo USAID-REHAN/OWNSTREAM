@@ -1,9 +1,9 @@
 # Postman collection
 
-`Ownstream_API.postman_collection.json` holds every backend request (60 requests). The security tests with two
+`Ownstream_API.postman_collection.json` holds every backend request (63 requests). The security tests with two
 accounts are in their own collection (see the end of this page). The main collection is grouped by module:
 Health, Login, F1 Profile, F2 Host (no login), F2 Devices, F3 Games (host app and website), F4 Stream profiles, F5 Sessions, F6 Conversations,
-F7 Personas, F8 Agent tasks, F9 Alert rules, F9 Telegram and F10 Access rules.
+F7 Personas, F8 Agent tasks, F9 Alert rules, F9 Telegram and F10 Access rules and history.
 
 ## How to use it
 
