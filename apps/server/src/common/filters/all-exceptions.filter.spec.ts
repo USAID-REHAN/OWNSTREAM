@@ -42,4 +42,21 @@ describe('AllExceptionsFilter', () => {
       error: 'Internal Server Error',
     });
   });
+
+  it('answers a request that the web framework cannot read with its own 4xx', () => {
+    const tooLarge = Object.assign(new Error('request entity too large'), { status: 413, expose: true });
+    filter.catch(tooLarge, hostWith(response));
+
+    expect(response.status).toHaveBeenCalledWith(413);
+    expect(response.json).toHaveBeenCalledWith({ statusCode: 413, message: 'request entity too large', error: 'Payload Too Large' });
+  });
+
+  it('answers 400 to a value the database cannot save, without its message', () => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const refused = Object.assign(new Error('null value in column "title" of relation "games"'), { driverError: { code: '23502' } });
+    filter.catch(refused, hostWith(response));
+
+    expect(response.status).toHaveBeenCalledWith(400);
+    expect(JSON.stringify(response.json.mock.calls)).not.toContain('relation');
+  });
 });

@@ -43,6 +43,35 @@ describe('Ownstream API with two accounts', () => {
     expect(JSON.stringify(res.body)).toContain('userId should not exist');
   });
 
+  it('treats SQL in any field as plain text', async () => {
+    const attacker = t.addUser();
+    const devices = 'SELECT count(*)::int AS n FROM devices';
+    const before = await t.db.query(devices);
+    for (const sql of ["' OR '1'='1", "'; DROP TABLE personas; --", "' UNION SELECT 1 --", '%']) {
+      const q = encodeURIComponent(sql);
+      await t.http.get(`/api/games?q=${q}`).set(bearer(attacker)).expect(200, []);
+      await t.http.get(`/api/games?genre=${q}`).set(bearer(attacker)).expect(200, []);
+      await t.http.patch(`/api/games/${q}`).set(bearer(attacker)).send({}).expect(400);
+      await t.http.get('/api/host/games').set('Authorization', `Device ${sql}`).expect(401);
+      const saved = await t.http.post('/api/personas').set(bearer(attacker)).send({ name: sql, systemPrompt: sql }).expect(201);
+      expect(saved.body).toMatchObject({ name: sql, systemPrompt: sql });
+    }
+    expect(await t.db.query(devices)).toEqual(before);
+  });
+
+  it('answers broken input with 4xx and a message, never with a server error', async () => {
+    const user = bearer(t.addUser());
+    const persona = (await t.http.post('/api/personas').set(user).send({ name: 'Helper', systemPrompt: 'Be brief.' }).expect(201)).body;
+    const change = (body: object) => t.http.patch(`/api/personas/${persona.id}`).set(user).send(body);
+    await change({ name: null }).expect(400);
+    await change({ name: 'a\u0000b' }).expect(400);
+    await t.http.get('/api/games?q=a%00b').set(user).expect(400);
+    for (const displayName of [null, '   ', 'a\u0000b']) await t.http.patch('/api/me').set(user).send({ displayName }).expect(400);
+    await change({ systemPrompt: 'a'.repeat(300_000) }).expect(413);
+    await t.http.post('/api/personas').set(user).set('Content-Type', 'application/json; charset=made-up').send('{}').expect(415);
+    await t.http.post('/api/personas').set(user).set('Content-Type', 'application/json').send('{bad').expect(400);
+  });
+
   it('pairs a host; a code works only once (T03) and the token is handed out only once', async () => {
     const created = await t.http.post('/api/host/pairing-code').send({ hostName: 'Desk PC', hostOs: 'Windows 11' }).expect(201);
     const { code, pairingSecret } = created.body as { code: string; pairingSecret: string };

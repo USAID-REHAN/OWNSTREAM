@@ -1,6 +1,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { STATUS_CODES } from 'node:http';
+import { isUnusableValue } from '../db-errors';
 
 export interface ErrorBody {
   statusCode: number;
@@ -30,6 +31,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
   private toBody(exception: unknown): ErrorBody {
     if (!(exception instanceof HttpException)) {
+      // Errors of the web framework itself, such as a body that is too large. "expose" marks a text meant for the client.
+      const { status, expose, message } = (exception ?? {}) as { status?: number; expose?: boolean; message?: string };
+      if (expose && status && status >= 400 && status < 500) {
+        return { statusCode: status, message: message ?? 'Bad request', error: STATUS_CODES[status] ?? 'Error' };
+      }
+      if (isUnusableValue(exception)) {
+        // Logged, because it can also be a mistake of the server.
+        this.logger.warn(`The database refused a value: ${message}`);
+        return { statusCode: HttpStatus.BAD_REQUEST, message: 'A value is missing, too large or has characters that cannot be saved', error: 'Bad Request' };
+      }
       return {
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
         message: 'Internal server error',

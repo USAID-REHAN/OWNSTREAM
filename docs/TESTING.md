@@ -7,8 +7,8 @@ Last full run: 27 and 28 December 2026, version 1.1.0 of the host app.
 | What | Command | Tests | Result |
 |---|---|---|---|
 | Shared package: encryption, message contract, launch targets, stream messages, heavy load | `npm test -w packages/shared` | 35 | pass |
-| Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits | `npm test -w apps/server` | 275 | pass |
-| Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation, and the account history | `npm run test:e2e` | 19 | pass |
+| Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits | `npm test -w apps/server` | 277 | pass |
+| Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation, the account history, SQL in every kind of field, and broken input | `npm run test:e2e` | 21 | pass |
 | Website: pages, settings, encrypted connection and controller | `npm test -w apps/web` | 89 | pass |
 | Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input | `npm test -w apps/host` | 278 | pass |
 | Whole system in a real browser, with stand-ins for Supabase, the AI model and Telegram | `npm run test:system` | 22 | pass |

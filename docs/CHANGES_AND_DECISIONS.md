@@ -369,6 +369,10 @@ more, and Render does not document how many. It now recognises the proxies by th
 ranges of Cloudflare (`apps/server/src/common/client-address.ts`). An address that a visitor writes into the header is ignored.
 Entries that were saved before keep the wrong address.
 
+**Fixed:** broken input, such as an empty value in a required field, a character PostgreSQL cannot store or a body that is too large,
+was refused with "Internal server error". It now gets a 400, 413 or 415 with a message (`all-exceptions.filter.ts`). Found in the audit
+of 28 December, together with 253 tries of SQL injection, of which none worked.
+
 **Known limits**
 
 - A PC without a page file cannot run a big game next to other big programs. Windows closes the game when the memory is full;

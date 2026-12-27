@@ -74,7 +74,7 @@ export class MeService {
 
   async updateProfile(user: AuthUser, dto: UpdateMeDto): Promise<MeResponse> {
     const changes: Partial<Pick<ProfileRow, 'display_name' | 'avatar_url'>> = {};
-    if (dto.displayName !== undefined) changes.display_name = dto.displayName.trim();
+    if (dto.displayName !== undefined) changes.display_name = dto.displayName;
     if (dto.avatarUrl !== undefined) changes.avatar_url = dto.avatarUrl;
     if (Object.keys(changes).length === 0) {
       throw new BadRequestException('Nothing to update');
