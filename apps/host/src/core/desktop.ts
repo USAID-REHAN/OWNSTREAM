@@ -11,6 +11,10 @@ export interface Desktop {
   focus(handle: number): void;
   /** Takes the frame off a window and spreads it over the whole screen. Does nothing when it already fills it. */
   fill(handle: number): void;
+  /** Asks a window to close, as a click on its X does. The program may still ask something, or refuse. */
+  askToClose(handle: number): void;
+  /** Ends this one program at once, and none that it started. What it did not save is lost. */
+  endProgram(pid: number): void;
   /** Gives the screen a size that fits into this one, until restoreSize() or the end of this app. */
   useSize(size: ScreenSize): void;
   restoreSize(): void;

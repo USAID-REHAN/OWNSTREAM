@@ -4,6 +4,8 @@ import { tagged } from './windows-input';
 
 const SNAPSHOT_PROCESSES = 2;
 const QUERY_LIMITED = 0x1000;
+const TERMINATE = 0x0001;
+const WM_CLOSE = 0x0010;
 const OWNER = 4;
 const CLOAKED = 14;
 const ROOT = 2;
@@ -110,6 +112,7 @@ export function windowsDesktop(): Desktop {
   const GetWindowLong = user.func('intptr_t __stdcall GetWindowLongPtrW(intptr_t handle, int index)');
   const SetWindowLong = user.func('intptr_t __stdcall SetWindowLongPtrW(intptr_t handle, int index, intptr_t value)');
   const SetWindowPos = user.func('bool __stdcall SetWindowPos(intptr_t handle, intptr_t after, int x, int y, int width, int height, uint32_t flags)');
+  const PostMessage = user.func('bool __stdcall PostMessageW(intptr_t handle, uint32_t message, uintptr_t first, intptr_t second)');
   const EnumDisplaySettings = user.func('bool __stdcall EnumDisplaySettingsW(const char16_t *device, uint32_t mode, _Inout_ OsMode *info)');
   const ChangeDisplaySettings = user.func('int32_t __stdcall ChangeDisplaySettingsExW(const char16_t *device, _In_ OsMode *mode, void *window, uint32_t flags, void *data)');
   const DwmGetWindowAttribute = dwm.func('int32_t __stdcall DwmGetWindowAttribute(intptr_t handle, uint32_t attribute, _Out_ uint32_t *value, uint32_t size)');
@@ -118,6 +121,7 @@ export function windowsDesktop(): Desktop {
   const NextProcess = kernel.func('bool __stdcall Process32NextW(intptr_t snapshot, _Inout_ OsProcessEntry *entry)');
   const OpenProcess = kernel.func('intptr_t __stdcall OpenProcess(uint32_t access, bool inherit, uint32_t pid)');
   const QueryImageName = kernel.func('bool __stdcall QueryFullProcessImageNameW(intptr_t process, uint32_t flags, void *name, _Inout_ uint32_t *length)');
+  const TerminateProcess = kernel.func('bool __stdcall TerminateProcess(intptr_t process, uint32_t code)');
   const CloseHandle = kernel.func('bool __stdcall CloseHandle(intptr_t handle)');
   const GlobalMemoryStatus = kernel.func('bool __stdcall GlobalMemoryStatusEx(_Inout_ OsMemory *memory)');
 
@@ -225,6 +229,16 @@ export function windowsDesktop(): Desktop {
       SetWindowLong(handle, STYLE, style & ~FRAME);
       SetWindowLong(handle, EX_STYLE, Number(GetWindowLong(handle, EX_STYLE)) & ~EX_FRAME);
       SetWindowPos(handle, 0, left, top, right - left, bottom - top, PLACE);
+    },
+
+    // Post never waits for a game that is busy, Send would.
+    askToClose: (handle) => void PostMessage(handle, WM_CLOSE, 0, 0),
+
+    endProgram(pid) {
+      const program = OpenProcess(TERMINATE, false, pid) as number;
+      if (!program) return;
+      TerminateProcess(program, 1);
+      CloseHandle(program);
     },
 
     useSize(size) {

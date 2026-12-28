@@ -66,7 +66,7 @@ export function ModeSwitch({ hostId, mode }: { hostId: string; mode: AppMode | n
       )}
       {confirming && (
         <ConfirmDialog title="Switch to AI mode?" confirm="End session and switch" onConfirm={() => void choose('ai')} onClose={() => setConfirming(false)}>
-          A session is open on this PC. Switching ends it. The game keeps running on the PC.
+          A session is open on this PC. Switching ends it and closes the game. Save your progress first.
         </ConfirmDialog>
       )}
     </>

@@ -281,6 +281,7 @@ async function main() {
   film.say('The session ends. All keys are released, and the PC keeps the averages for the history.');
   await page.evaluate(() => document.exitPointerLock());
   await click(page.getByRole('button', { name: 'End session' }).first());
+  await click(page.getByRole('dialog').getByRole('button', { name: 'End session' }));
   await waitFor('the end of the session', async () => (await stack.db.query("SELECT 1 FROM stream_sessions WHERE status = 'ended'")).rows.length === 1);
   await pause(2);
   closeGame();

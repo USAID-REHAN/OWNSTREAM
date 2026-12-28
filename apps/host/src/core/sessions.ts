@@ -33,6 +33,8 @@ interface OpenSession {
   closed: AbortController;
   idleTimer: NodeJS.Timeout | null;
   watch: GameWatch | null;
+  /** The game was started, or is being started now. */
+  launched: boolean;
 }
 
 export interface SessionManagerDeps {
@@ -75,6 +77,10 @@ export interface SessionManagerDeps {
 export class SessionManager {
   private current: OpenSession | null = null;
   private graceTimer: NodeJS.Timeout | null = null;
+  /** Resolves when the game of the last session is gone. */
+  private closing: Promise<void> = Promise.resolve();
+  /** Aborted when the next session begins, which must not wait for a game that never came. */
+  private late = new AbortController();
 
   constructor(private readonly deps: SessionManagerDeps) {}
 
@@ -101,7 +107,7 @@ export class SessionManager {
     const refusal = this.deps.refusal() ?? (this.current ? 'Another session is already open on the PC' : null);
     if (refusal) return this.reject(request.sessionId, refusal);
 
-    const session: OpenSession = { request, status: 'asking', startedAt: null, closed: new AbortController(), idleTimer: null, watch: null };
+    const session: OpenSession = { request, status: 'asking', startedAt: null, closed: new AbortController(), idleTimer: null, watch: null, launched: false };
     this.current = session;
     this.deps.log(`Session requested: ${titleOf(request)}`);
     this.deps.onChange();
@@ -128,9 +134,17 @@ export class SessionManager {
     if (sessionId && this.current?.request.sessionId === sessionId && this.current.status !== 'asking') this.deps.engine.onSignal(event, payload);
   }
 
-  /** Ends the open session from this side. Resolves once the server knows, if it can be reached. */
-  end(reason: string): Promise<void> {
-    return this.close(reason, true);
+  /**
+   * Ends the open session from this side. Resolves once the server knows, if it can be reached. The game is closed
+   * too, unless keepGame says that somebody at the PC may go on with it.
+   */
+  end(reason: string, { keepGame = false } = {}): Promise<void> {
+    return this.close(reason, true, keepGame);
+  }
+
+  /** Resolves when the game of the last session is closed, or could not be closed. */
+  gameClosed(): Promise<void> {
+    return this.closing;
   }
 
   /** The session a game still runs in, for the server to recognise it after a break. */
@@ -162,7 +176,12 @@ export class SessionManager {
     if (problem) throw new Refused(problem);
     const folder = await this.deps.gameFolder(game).catch(() => null);
     closed.signal.throwIfAborted();
-    await this.askPermission(session);
+    const deadline = Date.now() + (this.deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS);
+    // The game of the session before must be gone, or it would be taken for a program that has to stay open.
+    this.late.abort();
+    await this.closing;
+    closed.signal.throwIfAborted();
+    await this.askPermission(session, deadline);
 
     session.status = 'starting';
     this.deps.onStatus(sessionId, 'starting');
@@ -211,9 +230,18 @@ export class SessionManager {
         onClosed: (reason) => void this.end(reason),
       });
     }
-    const program = await this.deps.launcher.launch(game);
+    // The session can end while the game is being started, and then the game has to be closed as well.
+    const shell = game.launch === 'command';
+    session.watch?.knows({ root: null, folder, shell });
+    session.launched = true;
+    const program = await this.deps.launcher.launch(game).catch((err: unknown) => {
+      session.launched = false;
+      throw err;
+    });
+    const place = { root: program?.pid ?? null, folder, shell };
+    session.watch?.knows(place);
     closed.signal.throwIfAborted();
-    session.watch?.follow({ root: program?.pid ?? null, folder, shell: game.launch === 'command' });
+    session.watch?.follow(place);
     void program?.exited.then((code) => {
       if (code && this.current === session) this.deps.log(`The program of ${game.title} ended with error 0x${(code >>> 0).toString(16).toUpperCase()}`);
     });
@@ -230,10 +258,9 @@ export class SessionManager {
   }
 
   /** The questions for the person at the PC: may this session start, and may the website start this program? */
-  private async askPermission(session: OpenSession): Promise<void> {
+  private async askPermission(session: OpenSession, deadline: number): Promise<void> {
     const { request, closed } = session;
     const { game } = request;
-    const deadline = Date.now() + (this.deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS);
     const ask = async (kind: 'session' | 'program', title: string, message: string, detail?: string) => {
       if (this.deps.isLocked()) {
         throw new Refused(kind === 'session' ? 'The PC is locked, so nobody can accept this session there' : 'The PC is locked. Start this game once while it is unlocked, and allow it there');
@@ -261,12 +288,12 @@ export class SessionManager {
     }
   }
 
-  private async close(reason: string, report: boolean): Promise<void> {
+  private async close(reason: string, report: boolean, keepGame = false): Promise<void> {
     const session = this.current;
     if (!session || session.closed.signal.aborted) return;
     const { sessionId } = session.request;
     const { status, startedAt } = session;
-    this.forget(session);
+    this.forget(session, keepGame);
     this.deps.log(startedAt ? `Session ended after ${duration(Date.now() - startedAt)}: ${reason}` : `Session request closed: ${reason}`);
     this.deps.onStatus(sessionId, 'ended', reason);
     // While it is still starting, open() stops the engine itself.
@@ -276,16 +303,28 @@ export class SessionManager {
     await this.deps.outbox.post(RealtimeEvent.SessionEnd, payload);
   }
 
-  private forget(session: OpenSession): void {
+  private forget(session: OpenSession, keepGame = false): void {
     if (session.idleTimer) clearInterval(session.idleTimer);
     if (this.current === session) this.current = null;
     this.serverBack();
     if (session.watch) {
       session.watch.stop();
       this.deps.desktop?.restoreSize();
+      if (session.launched && !keepGame) this.closing = this.closeGame(session.watch, titleOf(session.request));
     }
     session.closed.abort();
     this.deps.onChange();
+  }
+
+  /** The server already knows that the session is over, so nobody waits for this except the next user of the PC. */
+  private async closeGame(watch: GameWatch, title: string): Promise<void> {
+    this.late = new AbortController();
+    const end = await watch.closeGame(this.late.signal);
+    if (end === 'closed') this.deps.log(`Closed ${title}`);
+    if (end === 'forced') this.deps.log(`${title} did not close by itself, so it was closed by force`);
+    if (end === 'kept') this.deps.log(`${title} was already open before the session, so it stays open`);
+    if (end === 'unknown') this.deps.log(`${title} was not found on the PC, so there was nothing to close`);
+    if (end === 'failed') this.deps.log(`${title} could not be closed. Close it on the PC. It may run as administrator`);
   }
 
   private async stopEngine(): Promise<{ avgFps?: number; avgLatencyMs?: number }> {

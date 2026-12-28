@@ -120,7 +120,7 @@ after(async () => {
   await browser?.close();
   if (games) rmSync(games, { recursive: true, force: true });
   await host?.stop();
-  // A game goes on when its session ends, so the test has to close what it opened.
+  // The app closes a game when its session ends, but not when somebody quits the app, as here.
   for (const { pid } of host?.events.filter((e) => e.event === 'game') ?? []) {
     try {
       process.kill(pid);

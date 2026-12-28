@@ -153,6 +153,12 @@ D-pad is the arrow keys. The game sees a keyboard and a mouse, not a controller.
 **The session ends** when you choose **End session**, when the game is closed, and one minute after you closed the page.
 A short break of the internet does not end it. The **Sessions** page shows why each session ended.
 
+**The game closes with its session**, from Ownstream Host 1.3.0 on, so save your progress first. The PC asks the game to close, as a click
+on its X does. A game that is still open after 15 seconds, for example because it asks "Do you want to quit?", is closed by force, and
+then everything you did not save is lost. The same happens when the PC switches to AI mode or you pause sharing. A game that was already
+open before the session stays open, and so does the game when somebody quits Ownstream Host on the PC. A game that runs as administrator
+cannot be closed by the app: the activity list of the app says so.
+
 **While you play** the screen of the gaming PC changes to 1920 x 1080 and the game fills it, because a 4K picture is too
 much for a smooth stream. Your own size comes back when the session ends. In the settings of the game, choose 1920 x 1080
 and **Borderless** or **Windowed**: a game in "exclusive" full screen cannot be captured.

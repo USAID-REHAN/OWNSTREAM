@@ -8,6 +8,10 @@ export class FakeDesktop implements Desktop {
   underPointer = 4;
   free = 20;
   readonly calls: string[] = [];
+  /** Programs that ignore the request to close, as a game with an open question does. */
+  readonly stubborn = new Set<number>();
+  /** Programs that Windows does not let this app end. */
+  readonly untouchable = new Set<number>();
 
   start(pid: number, parent: number, path: string | null): void {
     this.programs.push({ pid, parent, path });
@@ -33,4 +37,13 @@ export class FakeDesktop implements Desktop {
   fill = (handle: number) => void this.calls.push(`fill ${handle}`);
   useSize = ({ width, height }: ScreenSize) => void this.calls.push(`size ${width}x${height}`);
   restoreSize = () => void this.calls.push('size back');
+  askToClose = (handle: number) => {
+    this.calls.push(`close ${handle}`);
+    const pid = this.windows.find((window) => window.handle === handle)?.pid;
+    if (pid !== undefined && !this.stubborn.has(pid)) this.end(pid);
+  };
+  endProgram = (pid: number) => {
+    this.calls.push(`force ${pid}`);
+    if (!this.untouchable.has(pid)) this.end(pid);
+  };
 }

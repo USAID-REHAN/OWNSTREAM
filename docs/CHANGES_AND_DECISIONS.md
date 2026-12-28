@@ -398,6 +398,18 @@ of 28 December, together with 253 tries of SQL injection, of which none worked.
   like that. Ctrl+Alt+Del cannot be kept back by any program. When the Task Manager comes to the front, or the app ends while the PC
   is locked, the guard calls the lock of Windows. That stops a running stream, which is better than an open PC.
 
+**The game closes with its session (28 December, host app 1.3.0)**
+
+- Until now a session only stopped the picture and the controls, and the game went on. It kept the memory and the graphics card, which
+  the AI needs, and anybody at the PC could play on.
+- `GameWatch.closeGame` posts `WM_CLOSE` to every window of the game. After 15 seconds it ends the programs of the game that are left.
+  Only the game itself is closed: never a program that ran before the session, and never a browser that the game opened.
+- The server hears about the end at once. The next session and the switch to AI mode wait until the game is gone, 22 seconds at most for
+  the switch.
+- Steam may still be starting a game when its session is already over, so the app waits 30 seconds for it and closes it then.
+- Quitting the app leaves the game open, because then somebody is at the PC.
+- The website asks before it ends a running session, because progress that is not saved can be lost.
+
 **Known limits**
 
 - A PC without a page file cannot run a big game next to other big programs. Windows closes the game when the memory is full;

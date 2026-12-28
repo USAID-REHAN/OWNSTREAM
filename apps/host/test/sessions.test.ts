@@ -294,6 +294,112 @@ describe('game sessions', () => {
       await until(() => desktop.calls.at(-1) === 'size back', 'the size of the screen');
     });
 
+    describe('closes the game with its session', () => {
+      const text = () => host.controller.state.activity.map((line) => line.text).join('\n');
+
+      it.each(['website', 'app'])('when the %s ends it', async (side) => {
+        const id = await play();
+        await opensWindow();
+        if (side === 'website') host.server.endSession(id);
+        else await host.controller.run({ cmd: 'end_session' });
+        await until(() => desktop.calls.includes('close 10'), 'the game to be asked');
+        await until(() => /Closed Mafia/.test(text()), 'the note');
+        expect(desktop.calls).not.toContain(`force ${PROGRAM}`);
+      });
+
+      it('by force when it does not close, and says that', async () => {
+        const id = await play();
+        await opensWindow();
+        desktop.stubborn.add(PROGRAM);
+        host.server.endSession(id);
+        await until(() => /Mafia did not close by itself, so it was closed by force/.test(text()), 'the note');
+        expect(desktop.programs).toHaveLength(1);
+      });
+
+      it('and says it when Windows does not allow that', async () => {
+        const id = await play();
+        await opensWindow();
+        desktop.stubborn.add(PROGRAM);
+        desktop.untouchable.add(PROGRAM);
+        host.server.endSession(id);
+        await until(() => /Mafia could not be closed/.test(text()), 'the note');
+      });
+
+      it('also when the connection stays away', async () => {
+        await play();
+        await opensWindow();
+        await host.server.stop();
+        await until(() => desktop.calls.includes('close 10'), 'the game to be asked');
+      });
+
+      it('and says it when the game was open before and stays open', async () => {
+        desktop = new FakeDesktop();
+        desktop.start(400, 4, EXE);
+        desktop.open(9, 400);
+        await start({ desktop, gameFolder: async () => FOLDER });
+        const id = host.server.requestSession({ game: host.server.game('steam', STEAM) });
+        await becomes(id, 'active');
+        host.server.endSession(id);
+        await until(() => /Mafia was already open before the session, so it stays open/.test(text()), 'the note');
+        expect(desktop.calls).not.toContain('close 9');
+      });
+
+      it('tells the server at once, without waiting for the game', async () => {
+        const id = await play();
+        await opensWindow();
+        desktop.stubborn.add(PROGRAM);
+        await host.controller.run({ cmd: 'end_session' });
+        expect(session(id).status).toBe('ended');
+        expect(desktop.programs).toHaveLength(2);
+      });
+
+      it('also when it ends while the game is being started', async () => {
+        desktop = new FakeDesktop();
+        await start({ desktop, gameFolder: async () => FOLDER });
+        let started = () => undefined as void;
+        host.system.openExternal = () => new Promise<void>((done) => (started = done));
+        const id = host.server.requestSession({ game: host.server.game('steam', STEAM) });
+        await until(() => desktop.calls.includes('size 1920x1080'), 'the start');
+        await sleep(20);
+        host.server.endSession(id);
+        await until(() => host.controller.state.session === null, 'the end');
+        started();
+        desktop.start(PROGRAM, 4, EXE);
+        desktop.open(10, PROGRAM);
+        await until(() => desktop.calls.includes('close 10'), 'the game to be closed');
+      });
+
+      it('before the next session starts its game', async () => {
+        const first = await play();
+        await opensWindow();
+        desktop.stubborn.add(PROGRAM);
+        host.server.endSession(first);
+        await until(() => host.controller.state.session === null, 'the end');
+        const launches = host.system.launches.length;
+        const second = host.server.requestSession({ game: host.server.game('steam', STEAM) });
+        await sleep(25);
+        expect(host.system.launches).toHaveLength(launches);
+        await becomes(second, 'active');
+        expect(desktop.calls).toContain(`force ${PROGRAM}`);
+      });
+
+      it('before the PC is in AI mode, because both need the graphics card', async () => {
+        await play();
+        await opensWindow();
+        desktop.stubborn.add(PROGRAM);
+        await host.controller.run({ cmd: 'mode', mode: 'ai' });
+        expect(desktop.programs).toHaveLength(1);
+      });
+
+      it('but not when somebody quits the app', async () => {
+        await play();
+        await opensWindow();
+        await host.controller.stop();
+        await sleep(50);
+        expect(desktop.calls.filter((call) => /^(close|force)/.test(call))).toEqual([]);
+      });
+    });
+
     it('gives the screen its size back when the game does not start', async () => {
       desktop = new FakeDesktop();
       await start({ desktop, gameFolder: async () => FOLDER });

@@ -91,6 +91,8 @@ const STREAMING_MESSAGE = 'The PC switched to Play mode';
 const PAUSED_MESSAGE = 'Sharing was paused on the PC';
 /** Saying goodbye to the server must not hold up the person who pressed Pause or Quit. */
 const GOODBYE_MS = 4_000;
+/** A game gets 15 seconds to close by itself. The website waits a minute for the other mode. */
+const GAME_CLOSE_MS = 22_000;
 
 /**
  * The host app without its window: puts the parts together and passes every event to the right one.
@@ -304,7 +306,11 @@ export class HostController {
     this.modes = new ModeMachine(
       {
         leaveAi: () => this.leaveAi(),
-        leaveStreaming: async () => void (await atMost(GOODBYE_MS, this.sessions.end('the PC switched to AI mode'))),
+        leaveStreaming: async () => {
+          await atMost(GOODBYE_MS, this.sessions.end('the PC switched to AI mode'));
+          // The model does not fit next to a game, also when the session ended just before.
+          await atMost(GAME_CLOSE_MS, this.sessions.gameClosed());
+        },
         announce: (mode, didChange) => this.announceMode(mode, didChange),
         onChange: changed,
       },
@@ -351,7 +357,8 @@ export class HostController {
     if (this.ollamaTimer) clearInterval(this.ollamaTimer);
     this.pairing.stop();
     this.ollama.stop();
-    await this.endEverything('the app was closed', 'Ownstream Host was closed on the PC');
+    // Somebody is at the PC and closes only this app, so the game stays.
+    await this.endEverything('the app was closed', 'Ownstream Host was closed on the PC', true);
     this.connection.stop();
   }
 
@@ -668,8 +675,8 @@ export class HostController {
   }
 
   /** Ends the session, the chats and the agent task, and gives the server a moment to hear about it. */
-  private async endEverything(sessionReason: string, message: string): Promise<void> {
-    const goodbyes: Promise<unknown>[] = [this.sessions.end(sessionReason)];
+  private async endEverything(sessionReason: string, message: string, keepGame = false): Promise<void> {
+    const goodbyes: Promise<unknown>[] = [this.sessions.end(sessionReason, { keepGame })];
     const chats = this.chat.cancelAll(message);
     if (this.agent.view) {
       // Same reason as in leaveAi(): a PC that is about to disconnect must not be sent the next task.

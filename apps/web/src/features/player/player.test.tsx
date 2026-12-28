@@ -1,5 +1,5 @@
 import { InputMessage, RealtimeEvent } from '@ownstream/shared';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakePc } from '@/test/fake-pc';
@@ -171,8 +171,17 @@ describe('PlayerPage', () => {
   it('ends the session, and closes the connection when the page is left', async () => {
     const { pc, calls, unmount } = await openPlayer();
     await waitFor(() => expect(offers(pc)).toHaveLength(1));
-    await userEvent.setup().click(screen.getByRole('button', { name: 'End session' }));
-    expect(calls).toContainEqual({ route: 'PATCH /sessions/s1', body: { action: 'end' } });
+    const user = userEvent.setup();
+    const end = { route: 'PATCH /sessions/s1', body: { action: 'end' } };
+    await user.click(screen.getByRole('button', { name: 'End session' }));
+    const dialog = screen.getByRole('dialog', { name: 'End this session?' });
+    expect(dialog).toHaveTextContent(/Save your progress in the game first/);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(calls).not.toContainEqual(end);
+
+    await user.click(screen.getByRole('button', { name: 'End session' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'End session' }));
+    expect(calls).toContainEqual(end);
     unmount();
     expect(FakeConnection.all.at(-1)?.closed).toBe(true);
   });

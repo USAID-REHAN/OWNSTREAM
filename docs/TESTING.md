@@ -10,7 +10,7 @@ Last full run: 28 December 2026, version 1.2.0 of the host app. The stream test 
 | Server, unit tests: also JWT, Bloom filter, two copies sharing state through Redis, shared rate limits, the relay for game streams | `npm test -w apps/server` | 291 | pass |
 | Server, integration tests with a real Postgres: also the JWT of the PC from issue to revocation, the account history, SQL in every kind of field, broken input, and the password check for a locked PC | `npm run test:e2e` | 22 | pass |
 | Website: pages, settings, encrypted connection, controller, and answers as files | `npm test -w apps/web` | 136 | pass |
-| Host app: games, settings, chat, agent, modes, sessions, the window of the game, pairing, storage, stream input, the lock | `npm test -w apps/host` | 298 | pass |
+| Host app: games, settings, chat, agent, modes, sessions, the window of the game and closing it, pairing, storage, stream input, the lock | `npm test -w apps/host` | 324 | pass |
 | Whole system in a real browser, with stand-ins for Supabase, the AI model and Telegram | `npm run test:system` | 29 | pass |
 | Built in stream on the gaming laptop: a stand-in game in a real window, with its sound, and WebRTC | `npm run test:stream` | 8 | pass, also with `FULL_SCREEN=1`, and with `RELAY_ONLY=1`, where everything goes through a relay |
 

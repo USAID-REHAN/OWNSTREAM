@@ -37,6 +37,12 @@ const NO_WINDOW_TICKS = 90;
 /** Steam and Epic may update the game first. */
 const FIRST_WINDOW_TICKS = 300;
 
+/** A game that was asked to close gets this long, then it is ended. */
+const CLOSE_TICKS = 15;
+const FORCE_TICKS = 5;
+/** Steam may still be starting the game when its session is already over. */
+const LATE_TICKS = 30;
+
 /** Smaller windows are tray helpers and splash pictures without any use. */
 const MIN_WIDTH = 200;
 const MIN_HEIGHT = 150;
@@ -53,21 +59,36 @@ const LITTLE_GB = 6;
 /** Below this Windows may close the game at any moment. */
 const NO_MEMORY_GB = 1.5;
 
+/** How closing a game went. Gone: it was closed already. Kept: it ran before the session. Unknown: it was never found. */
+export type GameEnd = 'gone' | 'closed' | 'forced' | 'failed' | 'kept' | 'unknown';
+
+export interface GamePlace {
+  root: number | null;
+  folder: string | null;
+  shell?: boolean;
+}
+
 /**
  * Follows one game from its start to its end: finds its window, also when a launcher opens the real game, and
  * notices when it was closed. Programs belong to the game when they lie in its folder, or when the game started them
  * and they are a game too. A browser that a game opens is not. Nothing else is ever shown to the browser.
  */
 export class GameWatch {
-  private readonly before: ReadonlySet<number>;
+  /** Programs that ran before the game was started, as long as they run. */
+  private readonly before: Set<number>;
   private timer: NodeJS.Timeout | null = null;
   private root: number | null = null;
+  private rootPath: string | null = null;
+  /** The root was not running at some time, so its number may belong to another program now. */
+  private rootMissed = false;
   private shell = false;
   private folder: string | null = null;
   private pids: ReadonlySet<number> = new Set();
   private paths = new Map<number, string | null>();
   private current: WindowInfo | null = null;
   private seen = false;
+  /** A program of the game was running at some time. */
+  private ran = false;
   private ticks = 0;
   private withoutProgram = 0;
   private withoutWindow = 0;
@@ -88,12 +109,17 @@ export class GameWatch {
    * The game was started: root is the program the app started itself, folder the place the game is installed in.
    * With shell the root is the command line of Windows, which only starts the game.
    */
-  follow({ root, folder, shell = false }: { root: number | null; folder: string | null; shell?: boolean }): void {
+  follow(place: GamePlace): void {
+    this.knows(place);
+    this.timer = setInterval(() => this.look(), this.options.tickMs ?? TICK_MS);
+    this.look();
+  }
+
+  /** Only says what belongs to the game. Enough to close a game whose session ended while it was started. */
+  knows({ root, folder, shell = false }: GamePlace): void {
     this.root = root;
     this.shell = shell;
     this.folder = folder && isGameFolder(folder) ? `${win32.normalize(folder).replace(/\\+$/, '').toLowerCase()}\\` : null;
-    this.timer = setInterval(() => this.look(), this.options.tickMs ?? TICK_MS);
-    this.look();
   }
 
   stop(): void {
@@ -101,9 +127,60 @@ export class GameWatch {
     this.timer = null;
   }
 
+  /**
+   * Closes the game: first as a click on its X does, and by force when that did not help. Programs that ran before
+   * the session stay open, also when they are the same game. With the signal it stops waiting for a game that has
+   * not started yet.
+   */
+  closeGame(signal?: AbortSignal): Promise<GameEnd> {
+    this.stop();
+    const asked = new Set<number>();
+    let running = 0;
+    let empty = 0;
+    return new Promise((resolve) => {
+      const done = (end: GameEnd) => {
+        this.stop();
+        resolve(end);
+      };
+      const step = () => {
+        // Looked up every time: a launcher hands over to the game, and Windows reuses the numbers of programs.
+        const all = [...this.programs(this.desktop.processes())];
+        const pids = new Set(all.filter((pid) => !this.before.has(pid)));
+        if (!pids.size) {
+          empty += 1;
+          const enough = this.seen ? 1 : this.ran ? GONE_TICKS : LATE_TICKS;
+          if (empty >= enough || (signal?.aborted && !this.ran)) done(running > CLOSE_TICKS ? 'forced' : running ? 'closed' : all.length ? 'kept' : this.ran ? 'gone' : 'unknown');
+          return;
+        }
+        this.ran = true;
+        empty = 0;
+        running += 1;
+        if (running > CLOSE_TICKS + FORCE_TICKS) return done('failed');
+        for (const { handle } of this.desktop.windowsOf(pids)) {
+          if (asked.has(handle)) continue;
+          asked.add(handle);
+          this.seen = true;
+          this.desktop.askToClose(handle);
+        }
+        if (running > CLOSE_TICKS) pids.forEach((pid) => this.desktop.endProgram(pid));
+      };
+      // The next session waits for this, so it has to end whatever happens.
+      const safely = () => {
+        try {
+          step();
+        } catch {
+          done('failed');
+        }
+      };
+      this.timer = setInterval(safely, this.options.tickMs ?? TICK_MS);
+      safely();
+    });
+  }
+
   private look(): void {
     this.ticks += 1;
     this.pids = this.programs(this.desktop.processes());
+    if (this.pids.size) this.ran = true;
     const window = this.pick(this.desktop.windowsOf(this.pids));
     this.memory.push(this.desktop.freeMemoryGb());
     if (this.memory.length > 10) this.memory.shift();
@@ -122,6 +199,13 @@ export class GameWatch {
   private programs(processes: ProcessInfo[]): ReadonlySet<number> {
     this.paths = new Map(processes.map(({ pid, path }) => [pid, path]));
     const parents = new Map(processes.map(({ pid, parent }) => [pid, parent]));
+    // Windows gives the number of a program that ended to the next one.
+    for (const pid of this.before) if (!this.paths.has(pid)) this.before.delete(pid);
+    if (this.root !== null) {
+      const path = this.paths.get(this.root);
+      if (path === undefined || (path && this.rootPath && path !== this.rootPath)) this.rootMissed = true;
+      this.rootPath ??= path ?? null;
+    }
     const startedByUs = (pid: number): boolean => {
       // Windows reuses the numbers of old programs, so a circle is possible.
       for (let at = pid, steps = 0; steps < 20; steps++) {
@@ -136,8 +220,9 @@ export class GameWatch {
       if (pid === process.pid) return false;
       if (this.folder !== null && path?.toLowerCase().startsWith(this.folder)) return true;
       if (this.root === null || this.before.has(pid) || !startedByUs(pid)) return false;
-      // The root was checked before it was started.
-      return pid === this.root ? !this.shell : path !== null && this.options.isGame(path);
+      // The root was checked before it was started, but whoever got its number later was not.
+      if (pid === this.root && !this.rootMissed) return !this.shell;
+      return path !== null && this.options.isGame(path);
     };
     return new Set(processes.filter(belongs).map(({ pid }) => pid));
   }

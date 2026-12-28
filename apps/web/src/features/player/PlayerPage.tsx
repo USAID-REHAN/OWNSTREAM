@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '@/api/client';
 import { useDevices, useSave, useSession } from '@/api/hooks';
@@ -6,7 +6,7 @@ import type { StreamSession } from '@/api/types';
 import { cx, formatDateTime, formatLength } from '@/lib/format';
 import { isOpen, SESSION_STATUS } from '@/sessions/text';
 import { Button, buttonClass } from '@/ui/controls';
-import { ErrorNotice, Loading, Notice, Pill, toast, toastError } from '@/ui/feedback';
+import { ConfirmDialog, ErrorNotice, Loading, Notice, Pill, toast, toastError } from '@/ui/feedback';
 import { GUTTER, Page, Panel, useTitle } from '@/ui/layout';
 import { useRoomView } from '@/room/room-state';
 import { StreamPlayer } from './StreamPlayer';
@@ -17,12 +17,30 @@ export function PlayerPage() {
   const { data: devices } = useDevices();
   const end = useSave((id: string) => api<StreamSession>(`/sessions/${id}`, { method: 'PATCH', body: { action: 'end' } }), 'sessions');
   const pcName = devices?.find((d) => d.id === session?.hostDeviceId)?.name ?? 'your PC';
+  const [confirming, setConfirming] = useState(false);
+  const endNow = (id: string) => {
+    setConfirming(false);
+    end.mutate(id, { onSuccess: () => toast('Session ended'), onError: toastError });
+  };
+  // Only a running game can lose progress. A request that waits for the PC is cancelled at once.
   const endButton = session && isOpen(session.status) && (
-    <Button look="danger" busy={end.isPending} onClick={() => end.mutate(session.id, { onSuccess: () => toast('Session ended'), onError: toastError })}>
+    <Button look="danger" busy={end.isPending} onClick={() => (session.status === 'active' ? setConfirming(true) : endNow(session.id))}>
       End session
     </Button>
   );
-  if (session?.status === 'active') return <Player session={session} pcName={pcName} endButton={endButton} />;
+  if (session?.status === 'active') {
+    return (
+      <>
+        <Player session={session} pcName={pcName} endButton={endButton} />
+        {/* Not inside the player: its controls switch themselves off when the mouse rests. */}
+        {confirming && (
+          <ConfirmDialog title="End this session?" confirm="End session" onConfirm={() => endNow(session.id)} onClose={() => setConfirming(false)}>
+            Save your progress in the game first. Ownstream Host 1.3.0 and newer also closes {session.gameTitle ?? 'the game'} on {pcName}.
+          </ConfirmDialog>
+        )}
+      </>
+    );
+  }
 
   return (
     <Page
@@ -58,8 +76,8 @@ function Player({ session, pcName, endButton }: { session: StreamSession; pcName
           <div>
             <h1 className="text-[1.6rem]">{title}</h1>
             <p className="mt-1 max-w-[75ch] text-sm text-muted">
-              Only the game on {pcName} is shown and controlled here, never the rest of the PC. The session ends by itself a minute after
-              you leave this page.
+              Only the game on {pcName} is shown and controlled here, never the rest of the PC. Save your progress before you leave this
+              page: the session ends by itself a minute later, and the game closes with it.
             </p>
           </div>
           {endButton}

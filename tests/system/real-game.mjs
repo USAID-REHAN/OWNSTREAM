@@ -173,6 +173,7 @@ async function main() {
   await page.evaluate(() => document.exitPointerLock());
   await page.mouse.move(640, 340);
   await page.getByRole('button', { name: 'End session' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'End session' }).click();
   await waitFor('the end of the session', async () => (await stack.db.query("SELECT 1 FROM stream_sessions WHERE status = 'ended'")).rows.length === 1).catch(() => shot('4-end'));
   console.log('saved in the database:', (await stack.db.query('SELECT status, avg_fps, avg_latency_ms FROM stream_sessions')).rows);
 }

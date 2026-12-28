@@ -50,6 +50,7 @@ describe('DashboardPage', () => {
     await screen.findByText('Online');
     await user.click(await screen.findByRole('radio', { name: 'AI' }));
     expect(pc.mode).toBe('streaming');
+    expect(screen.getByRole('dialog')).toHaveTextContent(/closes the game\. Save your progress first/);
     await user.click(screen.getByRole('button', { name: 'End session and switch' }));
     await waitFor(() => expect(pc.mode).toBe('ai'));
   });
